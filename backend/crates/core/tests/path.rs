@@ -9,10 +9,27 @@ fn accepts_valid_paths() {
 
 #[test]
 fn rejects_invalid_paths() {
-    for p in ["", "/mods/a.jar", "C:/a.jar", "mods\\a.jar", "mods/../a.jar", "mods/./a.jar", "mods/sub/a.jar", "mods/", "mods//a.jar"] {
+    for p in [
+        "",
+        "/mods/a.jar",
+        "C:/a.jar",
+        "mods\\a.jar",
+        "mods/../a.jar",
+        "mods/./a.jar",
+        "mods/sub/a.jar",
+        "mods/",
+        "mods//a.jar",
+    ] {
         assert!(validate_item_path(ItemKind::Mod, p).is_err(), "mod {p:?}");
     }
-    for p in ["saves/a", "mods/a.jar", "config", "config/", "config/../x", "c:/config/a"] {
+    for p in [
+        "saves/a",
+        "mods/a.jar",
+        "config",
+        "config/",
+        "config/../x",
+        "c:/config/a",
+    ] {
         assert!(validate_item_path(ItemKind::File, p).is_err(), "file {p:?}");
     }
 }

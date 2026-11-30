@@ -69,7 +69,10 @@ pub struct Env {
 }
 
 impl Env {
-    pub const BOTH: Env = Env { client: EnvSupport::Required, server: EnvSupport::Required };
+    pub const BOTH: Env = Env {
+        client: EnvSupport::Required,
+        server: EnvSupport::Required,
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

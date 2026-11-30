@@ -25,7 +25,10 @@ pub struct Manifest {
 
 /// `<base>/api/v1/gateways/<id>/files/<sha512>`
 pub fn gateway_file_url(public_base_url: &str, gateway_id: &str, sha512: &str) -> String {
-    format!("{}/api/v1/gateways/{gateway_id}/files/{sha512}", public_base_url.trim_end_matches('/'))
+    format!(
+        "{}/api/v1/gateways/{gateway_id}/files/{sha512}",
+        public_base_url.trim_end_matches('/')
+    )
 }
 
 impl Lockfile {

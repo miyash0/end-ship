@@ -8,7 +8,10 @@ pub fn mod_item(id: &str, path: &str, mod_id: Option<&str>, client: EnvSupport) 
         kind: ItemKind::Mod,
         path: path.into(),
         download: Download::Url(format!("https://cdn/{id}.jar")),
-        hashes: Hashes { sha1: "s1".into(), sha512: format!("h{id}") },
+        hashes: Hashes {
+            sha1: "s1".into(),
+            sha512: format!("h{id}"),
+        },
         size: 1,
         requirement: Requirement::Required,
         reason: InstallReason::Explicit,
@@ -17,8 +20,14 @@ pub fn mod_item(id: &str, path: &str, mod_id: Option<&str>, client: EnvSupport) 
         comment: None,
         mod_info: Some(ModInfo {
             mod_id: mod_id.map(Into::into),
-            version: ModVersion { modrinth_version_id: Some("v".into()), version_number: "1".into() },
-            env: Env { client, server: EnvSupport::Required },
+            version: ModVersion {
+                modrinth_version_id: Some("v".into()),
+                version_number: "1".into(),
+            },
+            env: Env {
+                client,
+                server: EnvSupport::Required,
+            },
             depends_on: vec![],
             incompatible_with: vec![],
         }),

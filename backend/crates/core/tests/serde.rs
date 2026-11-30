@@ -64,7 +64,10 @@ fn file_item_roundtrips() {
 
 #[test]
 fn loader_serializes_lowercase() {
-    assert_eq!(serde_json::to_string(&Loader::NeoForge).unwrap(), "\"neoforge\"");
+    assert_eq!(
+        serde_json::to_string(&Loader::NeoForge).unwrap(),
+        "\"neoforge\""
+    );
     assert_eq!(Loader::NeoForge.as_str(), "neoforge");
 }
 

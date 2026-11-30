@@ -8,7 +8,8 @@ fn jar(files: &[(&str, &str)]) -> Vec<u8> {
     {
         let mut z = zip::ZipWriter::new(&mut buf);
         for (name, body) in files {
-            z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
             z.write_all(body.as_bytes()).unwrap();
         }
         z.finish().unwrap();
@@ -30,7 +31,13 @@ fn fabric_client_only() {
     assert_eq!(m.version, "1.2.0");
     assert_eq!(m.depends, vec!["fabric-api"]);
     assert_eq!(m.incompatible, vec!["optifabric"]);
-    assert_eq!(m.env, Env { client: EnvSupport::Required, server: EnvSupport::Unsupported });
+    assert_eq!(
+        m.env,
+        Env {
+            client: EnvSupport::Required,
+            server: EnvSupport::Unsupported
+        }
+    );
 }
 
 #[test]
@@ -45,13 +52,22 @@ fn quilt() {
     assert_eq!(m.loader, Loader::Quilt);
     assert_eq!(m.mod_id, "qmod");
     assert_eq!(m.depends, vec!["qsl"]);
-    assert_eq!(m.env, Env { client: EnvSupport::Unsupported, server: EnvSupport::Required });
+    assert_eq!(
+        m.env,
+        Env {
+            client: EnvSupport::Unsupported,
+            server: EnvSupport::Required
+        }
+    );
 }
 
 #[test]
 fn forge_jar_version_from_manifest() {
     let j = jar(&[
-        ("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nImplementation-Version: 3.4.5\r\n"),
+        (
+            "META-INF/MANIFEST.MF",
+            "Manifest-Version: 1.0\r\nImplementation-Version: 3.4.5\r\n",
+        ),
         (
             "META-INF/mods.toml",
             r#"modLoader="javafml"
@@ -105,7 +121,10 @@ type="incompatible"
 
 #[test]
 fn no_metadata() {
-    assert!(matches!(parse_jar(&jar(&[("a.txt", "x")])), Err(JarError::NoMetadata)));
+    assert!(matches!(
+        parse_jar(&jar(&[("a.txt", "x")])),
+        Err(JarError::NoMetadata)
+    ));
 }
 
 #[test]

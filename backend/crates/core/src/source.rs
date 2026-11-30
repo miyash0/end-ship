@@ -78,14 +78,20 @@ pub enum SourceError {
 
 /// MOD の取得元（v1 は Modrinth のみ）。
 pub trait ModSource: Send + Sync {
-    fn project(&self, id_or_slug: &str) -> impl Future<Output = Result<Project, SourceError>> + Send;
+    fn project(
+        &self,
+        id_or_slug: &str,
+    ) -> impl Future<Output = Result<Project, SourceError>> + Send;
     fn versions(
         &self,
         project_id: &str,
         loaders: &[&str],
         mc_version: &str,
     ) -> impl Future<Output = Result<Vec<Version>, SourceError>> + Send;
-    fn version(&self, version_id: &str) -> impl Future<Output = Result<Version, SourceError>> + Send;
+    fn version(
+        &self,
+        version_id: &str,
+    ) -> impl Future<Output = Result<Version, SourceError>> + Send;
     fn versions_by_sha512(
         &self,
         hashes: &[String],

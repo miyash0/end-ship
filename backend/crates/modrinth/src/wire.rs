@@ -1,5 +1,7 @@
 //! Modrinth の JSON。想定外の値でも解析を失敗させない。
-use es_core::{Dependency, DependencyType, EnvSupport, Hashes, Project, Version, VersionFile, VersionType};
+use es_core::{
+    Dependency, DependencyType, EnvSupport, Hashes, Project, Version, VersionFile, VersionType,
+};
 use serde::Deserialize;
 
 fn env(s: &str) -> EnvSupport {
@@ -23,7 +25,13 @@ pub struct WProject {
 
 impl From<WProject> for Project {
     fn from(w: WProject) -> Self {
-        Project { id: w.id, slug: w.slug, title: w.title, client_side: env(&w.client_side), server_side: env(&w.server_side) }
+        Project {
+            id: w.id,
+            slug: w.slug,
+            title: w.title,
+            client_side: env(&w.client_side),
+            server_side: env(&w.server_side),
+        }
     }
 }
 
@@ -95,7 +103,10 @@ impl From<WVersion> for Version {
                     filename: f.filename,
                     primary: f.primary,
                     size: f.size,
-                    hashes: Hashes { sha1: f.hashes.sha1.to_lowercase(), sha512: f.hashes.sha512.to_lowercase() },
+                    hashes: Hashes {
+                        sha1: f.hashes.sha1.to_lowercase(),
+                        sha512: f.hashes.sha512.to_lowercase(),
+                    },
                 })
                 .collect(),
             dependencies: w

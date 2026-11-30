@@ -7,3 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+es-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+es-modrinth = { workspace = true, features = ["fake"] }

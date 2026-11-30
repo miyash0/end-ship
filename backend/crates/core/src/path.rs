@@ -12,7 +12,12 @@ pub struct PathError {
 
 /// 項目のパスを検証する（Gateway とクライアントの両方で使う）。
 pub fn validate_item_path(kind: ItemKind, path: &str) -> Result<(), PathError> {
-    let err = |reason| Err(PathError { path: path.to_string(), reason });
+    let err = |reason| {
+        Err(PathError {
+            path: path.to_string(),
+            reason,
+        })
+    };
     if path.is_empty() {
         return err("empty");
     }
@@ -26,7 +31,10 @@ pub fn validate_item_path(kind: ItemKind, path: &str) -> Result<(), PathError> {
         return err("drive letter or colon");
     }
     let parts: Vec<&str> = path.split('/').collect();
-    if parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
+    if parts
+        .iter()
+        .any(|p| p.is_empty() || *p == "." || *p == "..")
+    {
         return err("empty, '.' or '..' component");
     }
     match kind {

@@ -51,11 +51,23 @@ impl Drop for FakeHandle {
 
 /// テストで使う Project を作る。
 pub fn project(id: &str, slug: &str, client: EnvSupport, server: EnvSupport) -> Project {
-    Project { id: id.into(), slug: slug.into(), title: slug.into(), client_side: client, server_side: server }
+    Project {
+        id: id.into(),
+        slug: slug.into(),
+        title: slug.into(),
+        client_side: client,
+        server_side: server,
+    }
 }
 
 /// テストで使う Version を作る（release、ファイル 1 つ、依存なし）。ファイルは `add_version` が作り直す。
-pub fn version(id: &str, project_id: &str, number: &str, loaders: &[&str], games: &[&str]) -> Version {
+pub fn version(
+    id: &str,
+    project_id: &str,
+    number: &str,
+    loaders: &[&str],
+    games: &[&str],
+) -> Version {
     Version {
         id: id.into(),
         project_id: project_id.into(),
@@ -70,7 +82,11 @@ pub fn version(id: &str, project_id: &str, number: &str, loaders: &[&str], games
 }
 
 fn insert_version(d: &mut Data, base: &str, mut v: Version, jar: Vec<u8>) {
-    let filename = v.files.first().map(|f| f.filename.clone()).unwrap_or_else(|| format!("{}-{}.jar", v.project_id, v.version_number));
+    let filename = v
+        .files
+        .first()
+        .map(|f| f.filename.clone())
+        .unwrap_or_else(|| format!("{}-{}.jar", v.project_id, v.version_number));
     v.files = vec![VersionFile {
         url: format!("{base}/cdn/{}/{filename}", v.id),
         filename: filename.clone(),
@@ -89,7 +105,9 @@ impl FakeModrinth {
     }
     pub fn add_project(&mut self, p: Project) {
         self.data.slugs.insert(p.slug.clone(), p.id.clone());
-        self.data.projects.insert(p.id.clone(), serde_json::to_value(&p).unwrap());
+        self.data
+            .projects
+            .insert(p.id.clone(), serde_json::to_value(&p).unwrap());
     }
     /// 解析の頑健さを確かめるため、任意の JSON を Project として返す。
     pub fn add_raw_project(&mut self, id: &str, json: Value) {
@@ -124,18 +142,30 @@ impl FakeModrinth {
         let task = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
-        FakeHandle { base, data, _task: task }
+        FakeHandle {
+            base,
+            data,
+            _task: task,
+        }
     }
 }
 
 type St = State<Arc<RwLock<Data>>>;
 
 fn not_found() -> Response {
-    (StatusCode::NOT_FOUND, Json(serde_json::json!({"error":"not_found"}))).into_response()
+    (
+        StatusCode::NOT_FOUND,
+        Json(serde_json::json!({"error":"not_found"})),
+    )
+        .into_response()
 }
 
 fn resolve_id(d: &Data, id: &str) -> Option<String> {
-    if d.projects.contains_key(id) { Some(id.to_string()) } else { d.slugs.get(id).cloned() }
+    if d.projects.contains_key(id) {
+        Some(id.to_string())
+    } else {
+        d.slugs.get(id).cloned()
+    }
 }
 
 async fn get_project(State(s): St, Path(id): Path<String>) -> Response {
@@ -146,18 +176,33 @@ async fn get_project(State(s): St, Path(id): Path<String>) -> Response {
     }
 }
 
-async fn get_versions(State(s): St, Path(id): Path<String>, Query(q): Query<HashMap<String, String>>) -> Response {
+async fn get_versions(
+    State(s): St,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
     let d = s.read().unwrap();
-    let Some(id) = resolve_id(&d, &id) else { return not_found() };
-    let list = |k: &str| -> Option<Vec<String>> { q.get(k).and_then(|v| serde_json::from_str(v).ok()) };
+    let Some(id) = resolve_id(&d, &id) else {
+        return not_found();
+    };
+    let list =
+        |k: &str| -> Option<Vec<String>> { q.get(k).and_then(|v| serde_json::from_str(v).ok()) };
     let loaders = list("loaders");
     let games = list("game_versions");
     let vs: Vec<&Version> = d
         .versions
         .iter()
         .filter(|v| v.project_id == id)
-        .filter(|v| loaders.as_ref().is_none_or(|l| v.loaders.iter().any(|x| l.contains(x))))
-        .filter(|v| games.as_ref().is_none_or(|g| v.game_versions.iter().any(|x| g.contains(x))))
+        .filter(|v| {
+            loaders
+                .as_ref()
+                .is_none_or(|l| v.loaders.iter().any(|x| l.contains(x)))
+        })
+        .filter(|v| {
+            games
+                .as_ref()
+                .is_none_or(|g| v.game_versions.iter().any(|x| g.contains(x)))
+        })
         .collect();
     Json(serde_json::to_value(vs).unwrap()).into_response()
 }
@@ -172,10 +217,17 @@ async fn get_version(State(s): St, Path(id): Path<String>) -> Response {
 
 async fn post_version_files(State(s): St, Json(body): Json<Value>) -> Response {
     let d = s.read().unwrap();
-    let hashes: Vec<String> = body.get("hashes").and_then(|h| serde_json::from_value(h.clone()).ok()).unwrap_or_default();
+    let hashes: Vec<String> = body
+        .get("hashes")
+        .and_then(|h| serde_json::from_value(h.clone()).ok())
+        .unwrap_or_default();
     let mut out = serde_json::Map::new();
     for h in hashes {
-        if let Some(v) = d.versions.iter().find(|v| v.files.iter().any(|f| f.hashes.sha512 == h)) {
+        if let Some(v) = d
+            .versions
+            .iter()
+            .find(|v| v.files.iter().any(|f| f.hashes.sha512 == h))
+        {
             out.insert(h, serde_json::to_value(v).unwrap());
         }
     }

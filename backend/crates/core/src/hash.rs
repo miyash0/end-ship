@@ -33,7 +33,10 @@ impl Hasher {
     }
     pub fn finish(self) -> (Hashes, u64) {
         (
-            Hashes { sha1: hex::encode(self.sha1.finalize()), sha512: hex::encode(self.sha512.finalize()) },
+            Hashes {
+                sha1: hex::encode(self.sha1.finalize()),
+                sha512: hex::encode(self.sha512.finalize()),
+            },
             self.size,
         )
     }

@@ -18,8 +18,12 @@ impl std::fmt::Display for Conflict {
         let join = |v: &[ItemId]| v.iter().map(|i| i.as_str()).collect::<Vec<_>>().join(", ");
         match self {
             Conflict::SamePath { path, items } => write!(f, "same path {path}: {}", join(items)),
-            Conflict::SameModId { mod_id, items } => write!(f, "same mod id {mod_id}: {}", join(items)),
-            Conflict::Incompatible { item, with } => write!(f, "{item} is incompatible with {with}"),
+            Conflict::SameModId { mod_id, items } => {
+                write!(f, "same mod id {mod_id}: {}", join(items))
+            }
+            Conflict::Incompatible { item, with } => {
+                write!(f, "{item} is incompatible with {with}")
+            }
         }
     }
 }
@@ -36,19 +40,28 @@ pub fn check_items(items: &[Item]) -> Result<(), Vec<Conflict>> {
     }
     for (path, ids) in by_path {
         if ids.len() > 1 {
-            errs.push(Conflict::SamePath { path: path.into(), items: ids });
+            errs.push(Conflict::SamePath {
+                path: path.into(),
+                items: ids,
+            });
         }
     }
     for (mod_id, ids) in by_mod {
         if ids.len() > 1 {
-            errs.push(Conflict::SameModId { mod_id: mod_id.into(), items: ids });
+            errs.push(Conflict::SameModId {
+                mod_id: mod_id.into(),
+                items: ids,
+            });
         }
     }
     for i in items {
         if let Some(m) = &i.mod_info {
             for w in &m.incompatible_with {
                 if items.iter().any(|o| &o.item_id == w) {
-                    errs.push(Conflict::Incompatible { item: i.item_id.clone(), with: w.clone() });
+                    errs.push(Conflict::Incompatible {
+                        item: i.item_id.clone(),
+                        with: w.clone(),
+                    });
                 }
             }
         }
