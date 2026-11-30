@@ -44,6 +44,18 @@ pub struct State {
     pub files: BTreeMap<ItemId, FileEntry>,
     /// 前回組み立てた mods/ の中身
     pub mods_dir: Vec<String>,
+    /// 自分もサーバも変えたため、どちらを使うか決めていないファイル（file-sync 4.3）
+    #[serde(default)]
+    pub conflicts: Vec<ConflictEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConflictEntry {
+    pub item_id: ItemId,
+    /// minecraft/ からの相対パス
+    pub path: String,
+    /// `.end-ship/incoming/<path>` に置いたサーバの新しい版
+    pub incoming_sha512: String,
 }
 
 impl Default for State {
@@ -55,6 +67,7 @@ impl Default for State {
             user: BTreeMap::new(),
             files: BTreeMap::new(),
             mods_dir: Vec::new(),
+            conflicts: Vec::new(),
         }
     }
 }
@@ -67,6 +80,15 @@ pub fn managed_dir(instance: &Path) -> PathBuf {
 }
 pub fn user_dir(instance: &Path) -> PathBuf {
     meta_dir(instance).join("user")
+}
+pub fn base_dir(instance: &Path) -> PathBuf {
+    meta_dir(instance).join("base")
+}
+pub fn incoming_dir(instance: &Path) -> PathBuf {
+    meta_dir(instance).join("incoming")
+}
+pub fn overwritten_dir(instance: &Path) -> PathBuf {
+    meta_dir(instance).join("overwritten")
 }
 pub fn game_dir(instance: &Path) -> PathBuf {
     instance.join("minecraft")

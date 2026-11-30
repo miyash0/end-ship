@@ -25,8 +25,81 @@ pub struct SyncPlan {
     /// 同期後の Gateway 管理の MOD の合計サイズ
     pub total_bytes: u64,
     pub changes: Changes,
-    /// M4 まで扱わない kind = file の項目
+    /// 使っていない（以前の版との互換のため残す）
     pub skipped_files: Vec<ItemId>,
+    /// 配布ファイルの扱い（file-sync 4.3）
+    pub files: Vec<(es_core::Item, FileAction)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileAction {
+    /// 置く（新しく、またはサーバだけが変えた）
+    Place,
+    /// 常に揃える: 自分の版を退避して上書きする
+    Overwrite,
+    /// 既に同じ中身がある: 記録だけ取る
+    Record,
+    /// 初回だけ配る: ユーザが削除した
+    MarkDeleted,
+    /// 自分もサーバも変えた
+    Conflict,
+    /// 何もしない
+    Keep,
+}
+
+impl FileAction {
+    fn needs_download(self) -> bool {
+        matches!(
+            self,
+            FileAction::Place | FileAction::Overwrite | FileAction::Conflict
+        )
+    }
+}
+
+/// file-sync 4.3 の判定
+fn decide(i: &es_core::Item, st: &State, instance: &Path) -> FileAction {
+    let abs = state::game_dir(instance).join(&i.path);
+    let current = if abs.is_file() {
+        sha512_of(&abs).ok()
+    } else {
+        None
+    };
+    let new = &i.hashes.sha512;
+    let always = i
+        .file
+        .as_ref()
+        .is_some_and(|f| f.policy == es_core::SyncPolicy::Always);
+    let rec = st.files.get(&i.item_id);
+    if always {
+        return if current.as_ref() == Some(new) {
+            if rec.is_some() {
+                FileAction::Keep
+            } else {
+                FileAction::Record
+            }
+        } else if current.is_some() {
+            FileAction::Overwrite
+        } else {
+            FileAction::Place
+        };
+    }
+    match (rec, current) {
+        (None, None) => FileAction::Place,
+        (None, Some(c)) if &c == new => FileAction::Record,
+        (None, Some(_)) => FileAction::Conflict,
+        (Some(r), _) if r.deleted_by_user => FileAction::Keep,
+        (Some(_), None) => FileAction::MarkDeleted,
+        (Some(r), Some(c)) => {
+            let user_changed = c != r.placed_sha512;
+            let server_changed = new != &r.placed_sha512;
+            match (user_changed, server_changed) {
+                (_, false) => FileAction::Keep,
+                (false, true) => FileAction::Place,
+                (true, true) if &c == new => FileAction::Record,
+                (true, true) => FileAction::Conflict,
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -77,11 +150,21 @@ pub fn plan(
         total_bytes: 0,
         changes: Changes::default(),
         skipped_files: vec![],
+        files: vec![],
     };
     let mut wanted_files = BTreeSet::new();
     for i in m.items.iter().filter(|i| selected.contains(&i.item_id)) {
         if i.kind == ItemKind::File {
-            p.skipped_files.push(i.item_id.clone());
+            let action = decide(i, st, instance);
+            match st.files.get(&i.item_id) {
+                None => p.changes.added += 1,
+                Some(r) if r.placed_sha512 != i.hashes.sha512 => p.changes.updated += 1,
+                _ => {}
+            }
+            if action.needs_download() {
+                p.download_bytes += i.size;
+            }
+            p.files.push((i.clone(), action));
             continue;
         }
         p.total_bytes += i.size;
@@ -187,6 +270,29 @@ pub async fn apply(
         }
         done += i.size;
     }
+    let file_staging = meta.join("staging-files");
+    let _ = std::fs::remove_dir_all(&file_staging);
+    std::fs::create_dir_all(&file_staging)?;
+    for (i, action) in plan.files.iter().filter(|(_, a)| a.needs_download()) {
+        let _ = action;
+        progress(Progress::Download {
+            file: i.path.clone(),
+            done,
+            total: plan.download_bytes,
+        });
+        let es_core::Download::Url(url) = &i.download else {
+            return Err(Error::InvalidManifest(format!("{} has no URL", i.item_id)));
+        };
+        if let Err(e) = gw
+            .download(url, &i.hashes, &file_staging.join(&i.hashes.sha512))
+            .await
+        {
+            let _ = std::fs::remove_dir_all(&staging);
+            let _ = std::fs::remove_dir_all(&file_staging);
+            return Err(e.into());
+        }
+        done += i.size;
+    }
     progress(Progress::Assemble);
     // 3. 取ったものを managed/ に移し、不要なものを消す
     for i in &plan.download {
@@ -196,7 +302,95 @@ pub async fn apply(
     for name in &plan.delete {
         let _ = std::fs::remove_file(managed.join(name));
     }
-    assemble(instance, m, selected, lookup)
+    assemble(instance, m, selected, lookup)?;
+    let st = apply_files(instance, m, selected, plan, &file_staging);
+    let _ = std::fs::remove_dir_all(&file_staging);
+    st
+}
+
+fn write_atomic(dest: &Path, src: &Path) -> std::io::Result<()> {
+    if let Some(p) = dest.parent() {
+        std::fs::create_dir_all(p)?;
+    }
+    let tmp = dest.with_file_name(format!(
+        ".{}.end-ship-tmp",
+        dest.file_name().unwrap_or_default().to_string_lossy()
+    ));
+    std::fs::copy(src, &tmp)?;
+    std::fs::rename(tmp, dest)
+}
+
+/// 配布ファイルを置き、state.json の files と conflicts を更新する
+fn apply_files(
+    instance: &Path,
+    m: &Manifest,
+    selected: &BTreeSet<ItemId>,
+    plan: &SyncPlan,
+    staged: &Path,
+) -> Result<State> {
+    let mut st = State::load(instance)?;
+    let game = state::game_dir(instance);
+    let base = state::base_dir(instance);
+    for (i, action) in &plan.files {
+        let abs = game.join(&i.path);
+        let incoming = staged.join(&i.hashes.sha512);
+        let policy = i
+            .file
+            .as_ref()
+            .map(|f| f.policy)
+            .unwrap_or(es_core::SyncPolicy::Once);
+        let entry = |deleted: bool| crate::state::FileEntry {
+            path: i.path.clone(),
+            policy,
+            placed_sha512: i.hashes.sha512.clone(),
+            base: format!(".end-ship/base/{}", i.path),
+            deleted_by_user: deleted,
+        };
+        st.conflicts.retain(|c| c.item_id != i.item_id);
+        match action {
+            FileAction::Place | FileAction::Overwrite => {
+                if *action == FileAction::Overwrite && abs.exists() {
+                    write_atomic(&state::overwritten_dir(instance).join(&i.path), &abs)?;
+                }
+                write_atomic(&abs, &incoming)?;
+                write_atomic(&base.join(&i.path), &incoming)?;
+                st.files.insert(i.item_id.clone(), entry(false));
+            }
+            FileAction::Record => {
+                write_atomic(&base.join(&i.path), &abs)?;
+                st.files.insert(i.item_id.clone(), entry(false));
+            }
+            FileAction::MarkDeleted => {
+                let mut e = st
+                    .files
+                    .get(&i.item_id)
+                    .cloned()
+                    .unwrap_or_else(|| entry(true));
+                e.deleted_by_user = true;
+                st.files.insert(i.item_id.clone(), e);
+            }
+            FileAction::Conflict => {
+                write_atomic(&state::incoming_dir(instance).join(&i.path), &incoming)?;
+                st.conflicts.push(crate::state::ConflictEntry {
+                    item_id: i.item_id.clone(),
+                    path: i.path.clone(),
+                    incoming_sha512: i.hashes.sha512.clone(),
+                });
+            }
+            FileAction::Keep => {}
+        }
+    }
+    // 配布されなくなったファイルは、ファイルを残して記録だけ外す
+    let still: BTreeSet<&ItemId> = m
+        .items
+        .iter()
+        .filter(|i| i.kind == ItemKind::File && selected.contains(&i.item_id))
+        .map(|i| &i.item_id)
+        .collect();
+    st.files.retain(|id, _| still.contains(id));
+    st.conflicts.retain(|c| still.contains(&c.item_id));
+    st.save(instance)?;
+    Ok(st)
 }
 
 /// mods/ を組み立て直す（取得は済んでいる前提）。ユーザ MOD を追加・削除したあとにも使う

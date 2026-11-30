@@ -221,3 +221,30 @@ pub fn fabric_jar(mod_id: &str, env: &str, depends: &[&str]) -> Vec<u8> {
     }
     buf.into_inner()
 }
+
+impl FakeGateway {
+    /// CDN にファイルを置き、kind = file の項目を作る
+    pub fn file_item(&self, id: &str, path: &str, content: &[u8], policy: SyncPolicy) -> Item {
+        let key = Hashes::of(content).sha512;
+        self.state
+            .lock()
+            .unwrap()
+            .blobs
+            .insert(key.clone(), content.to_vec());
+        Item {
+            item_id: ItemId::custom(id),
+            kind: ItemKind::File,
+            path: path.into(),
+            download: Download::Url(format!("{}/cdn/{key}", self.base)),
+            hashes: Hashes::of(content),
+            size: content.len() as u64,
+            requirement: Requirement::Required,
+            reason: InstallReason::Explicit,
+            title: path.into(),
+            tags: vec![],
+            comment: None,
+            mod_info: None,
+            file: Some(FileInfo { policy }),
+        }
+    }
+}
