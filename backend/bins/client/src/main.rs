@@ -1,5 +1,5 @@
-// Windows のリリースビルドでコンソールを出さない
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Windows では console サブシステムのままにする（端末が CLI の終了を待ち、終了コードを受け取れるように）。
+// GUI として起動したときは、自分のために作られたコンソールだけを閉じる
 
 mod cli;
 mod commands;
@@ -30,13 +30,13 @@ fn main() -> ExitCode {
     let cli = cli::Cli::parse();
     let Some(command) = cli.command else {
         // サブコマンドが無いときは GUI
+        hide_own_console();
         tauri::Builder::default()
             .run(tauri::generate_context!())
             .expect("failed to run the End Ship GUI");
         return ExitCode::SUCCESS;
     };
     // サブコマンドがあるときは Tauri を初期化しない（画面の無い環境でも動かすため）
-    attach_parent_console();
     let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
     match rt.block_on(commands::run(cli.g, command)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -51,16 +51,18 @@ fn main() -> ExitCode {
     }
 }
 
-/// Windows のリリースビルドは GUI サブシステムなので、端末から CLI として実行したときは
-/// 親プロセスのコンソールにつなぎ、出力が見えるようにする
+/// エクスプローラから起動したとき（コンソールを使うのが自分だけのとき）は、そのコンソールを閉じる。
+/// 端末から起動したときは端末を残す
 #[cfg(windows)]
-fn attach_parent_console() {
-    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
-    // 親にコンソールが無い（エクスプローラから起動した）場合は失敗するが、そのままでよい
+fn hide_own_console() {
+    use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
+    let mut pids = [0u32; 2];
     unsafe {
-        AttachConsole(ATTACH_PARENT_PROCESS);
+        if GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) == 1 {
+            FreeConsole();
+        }
     }
 }
 
 #[cfg(not(windows))]
-fn attach_parent_console() {}
+fn hide_own_console() {}

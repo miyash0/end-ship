@@ -7,7 +7,7 @@
   "client.list.header": { "ja": "名前\tGateway ID\tバージョン\t同期済み\tアドレス" },
   "client.never_synced": { "ja": "未同期" },
   "client.removed": { "ja": "%{name} を削除しました。" },
-  "client.remove.confirm": { "ja": "%{name} のプロファイルとインスタンス（自分の MOD を含む）を削除しますか？" },
+  "client.remove.confirm": { "ja": "%{name} のプロファイルとインスタンスを削除しますか？自分の MOD、ワールド（saves）、スクリーンショット、ゲームの設定も消えます。" },
   "client.updated": { "ja": "更新しました。" },
   "client.token.prompt": { "ja": "新しい token を標準入力から読みます。" },
   "client.token.replaced": { "ja": "token を差し替えました。" },

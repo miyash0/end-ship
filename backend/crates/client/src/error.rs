@@ -4,6 +4,8 @@ use crate::gateway::GatewayError;
 pub enum Error {
     #[error(transparent)]
     Gateway(#[from] GatewayError),
+    #[error("invalid connection code: {0}")]
+    InvalidCode(String),
     #[error("this gateway is already added")]
     AlreadyAdded,
     #[error("no gateway matches {0}")]

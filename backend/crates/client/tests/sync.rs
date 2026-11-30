@@ -188,3 +188,20 @@ async fn second_sync_downloads_only_changes() {
         vec!["a2.jar", "b.jar", "c.jar"]
     );
 }
+
+#[tokio::test]
+async fn managed_files_left_in_mods_are_not_taken_as_user_mods() {
+    let g = FakeGateway::start().await;
+    manifest(&g, 2);
+    let t = tempfile::tempdir().unwrap();
+    let mut st = run(&g, t.path(), &BTreeMap::new()).await.unwrap();
+    // mods/ を組み立てたあと、記録する前に落ちた状態
+    st.mods_dir.clear();
+    st.save(t.path()).unwrap();
+    run(&g, t.path(), &BTreeMap::new()).await.unwrap();
+    assert!(files(&t.path().join(".end-ship/user")).is_empty());
+    assert_eq!(
+        files(&t.path().join("minecraft/mods")),
+        vec!["a.jar", "b.jar"]
+    );
+}

@@ -50,6 +50,23 @@ impl Client {
         code: ConnectionCode,
         display_name: Option<String>,
     ) -> Result<AddResult> {
+        let id_ok = !code.gateway_id.is_empty()
+            && code.gateway_id.len() <= 64
+            && code
+                .gateway_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        if !id_ok {
+            return Err(Error::InvalidCode(format!(
+                "gateway id {:?} is not allowed",
+                code.gateway_id
+            )));
+        }
+        if !(code.base_url.starts_with("http://") || code.base_url.starts_with("https://")) {
+            return Err(Error::InvalidCode(
+                "address must start with http:// or https://".into(),
+            ));
+        }
         let base = code.base_url.trim_end_matches('/').to_string();
         let existing = self.profiles().await?;
         if existing
@@ -129,11 +146,11 @@ impl Client {
             .call(move |c| db::profiles::get(c, &k))
             .await?
             .ok_or_else(|| Error::ProfileNotFound(key.into()))?;
+        self.tokens.delete(key)?;
         let inst = self.data.instance(&p.instance_id);
         if inst.exists() {
             std::fs::remove_dir_all(&inst)?;
         }
-        self.tokens.delete(key)?;
         let k = key.to_string();
         self.db.call(move |c| db::profiles::delete(c, &k)).await?;
         Ok(())

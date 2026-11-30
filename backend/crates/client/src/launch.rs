@@ -84,6 +84,31 @@ impl Client {
         })
     }
 
+    /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない（data-model 8.1）
+    async fn remember(&self, key: &str, r: &std::result::Result<(), GatewayError>) -> Result<()> {
+        let v = match r {
+            Ok(()) => "ok".to_string(),
+            Err(GatewayError::Disabled(m)) => format!("disabled:{m}"),
+            Err(GatewayError::Unauthorized) => "unauthorized".to_string(),
+            Err(_) => return Ok(()),
+        };
+        self.set_setting(&format!("last_status:{key}"), &v).await
+    }
+
+    async fn refused_offline(&self, key: &str) -> Result<()> {
+        match self
+            .setting(&format!("last_status:{key}"))
+            .await?
+            .as_deref()
+        {
+            Some("unauthorized") => Err(GatewayError::Unauthorized.into()),
+            Some(s) if s.starts_with("disabled:") => {
+                Err(GatewayError::Disabled(s["disabled:".len()..].to_string()).into())
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// マニフェストを取り、同期の計画を立てる（何も書かない）
     pub async fn prepare(
         &self,
@@ -95,8 +120,15 @@ impl Client {
             return Err(Error::GameRunning);
         }
         let gateway = self.gateway(profile).await?;
-        let remote = gateway.profile().await?;
-        let manifest = gateway.manifest().await?;
+        let fetched =
+            async { Ok::<_, GatewayError>((gateway.profile().await?, gateway.manifest().await?)) }
+                .await;
+        self.remember(
+            &profile.key,
+            &fetched.as_ref().map(|_| ()).map_err(Clone::clone),
+        )
+        .await?;
+        let (remote, manifest) = fetched?;
         let choices = self.choices(&profile.key).await?;
         let selected = sync::selected(&manifest, &choices);
         let state = State::load(&inst)?;
@@ -138,6 +170,7 @@ impl Client {
         if backend.is_running(&inst) {
             return Err(Error::GameRunning);
         }
+        self.refused_offline(&profile.key).await?;
         if State::load(&inst)?.revision == 0 {
             return Err(Error::NeverSynced);
         }

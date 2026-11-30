@@ -95,3 +95,20 @@ async fn wrong_token_is_rejected_and_set_updates() {
         Err(es_client::gateway::GatewayError::Unauthorized)
     ));
 }
+
+#[tokio::test]
+async fn unsafe_gateway_ids_are_rejected() {
+    let t = tempfile::tempdir().unwrap();
+    let c = client(&t).await;
+    for id in ["..", "a\\b", "a/b", ""] {
+        let code = ConnectionCode {
+            base_url: "http://127.0.0.1:1".into(),
+            gateway_id: id.into(),
+            token: "es_x".into(),
+        };
+        assert!(
+            matches!(c.add_gateway(code, None).await, Err(Error::InvalidCode(_))),
+            "{id}"
+        );
+    }
+}

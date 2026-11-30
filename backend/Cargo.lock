@@ -1114,6 +1114,7 @@ dependencies = [
  "axum",
  "chrono",
  "directories",
+ "dunce",
  "es-api",
  "es-core",
  "es-jar",

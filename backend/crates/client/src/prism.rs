@@ -310,8 +310,16 @@ impl LaunchBackend for PrismBackend {
 pub fn is_game_running(instance_dir: &Path) -> bool {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let game = state::game_dir(instance_dir);
-    let game = std::fs::canonicalize(&game).unwrap_or(game);
-    let needle = game.to_string_lossy().into_owned();
+    // Windows の canonicalize は \\?\ を付けるので、付けない dunce を使う
+    let game = dunce::canonicalize(&game).unwrap_or(game);
+    let norm = |s: &str| {
+        if cfg!(windows) {
+            s.to_lowercase().replace('/', "\\")
+        } else {
+            s.to_string()
+        }
+    };
+    let needle = norm(&game.to_string_lossy());
     let mut sys = System::new();
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,

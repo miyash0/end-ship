@@ -147,3 +147,50 @@ async fn running_game_blocks_sync_and_launch() {
     assert!(r.launched.lock().unwrap().is_empty());
     assert_eq!(g.state.lock().unwrap().manifest_calls, 0);
 }
+
+#[tokio::test]
+async fn offline_launch_is_refused_after_the_gateway_said_disabled() {
+    let (g, _t, c, key) = setup().await;
+    let r = Recorder::default();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    g.state.lock().unwrap().disabled = Some("停止中".into());
+    assert!(
+        c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+            .await
+            .is_err()
+    );
+    let e = c
+        .launch(
+            &key,
+            LaunchOptions {
+                offline: true,
+                no_sync: false,
+            },
+            &r,
+            &|_| {},
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(e, Error::Gateway(es_client::gateway::GatewayError::Disabled(m)) if m == "停止中")
+    );
+    assert_eq!(r.launched.lock().unwrap().len(), 1);
+    // 有効に戻れば、また起動できる
+    g.state.lock().unwrap().disabled = None;
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    c.launch(
+        &key,
+        LaunchOptions {
+            offline: true,
+            no_sync: false,
+        },
+        &r,
+        &|_| {},
+    )
+    .await
+    .unwrap();
+}

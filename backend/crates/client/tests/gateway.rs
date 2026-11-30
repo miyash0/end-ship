@@ -98,3 +98,24 @@ fn plain_http_detection() {
     assert!(is_plain_remote("http://100.64.0.1:25590"));
     assert!(is_plain_remote("http://mc.example.com"));
 }
+
+#[tokio::test]
+async fn gateway_file_urls_are_rebased_onto_the_profile_url() {
+    let g = FakeGateway::start().await;
+    let body = b"custom".to_vec();
+    let h = Hashes::of(&body);
+    g.state
+        .lock()
+        .unwrap()
+        .blobs
+        .insert(h.sha512.clone(), body.clone());
+    let c = client(&g, TOKEN);
+    let t = tempfile::tempdir().unwrap();
+    // 公開 URL が未設定の Gateway は、待ち受けアドレス（0.0.0.0 など）で URL を作る
+    let url = format!(
+        "http://0.0.0.0:1/api/v1/gateways/survival/files/{}",
+        h.sha512
+    );
+    c.download(&url, &h, &t.path().join("c.jar")).await.unwrap();
+    assert_eq!(std::fs::read(t.path().join("c.jar")).unwrap(), body);
+}

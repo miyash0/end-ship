@@ -191,9 +191,22 @@ pub async fn apply(
     let mut st = State::load(instance)?;
     // 2. 記録に無い mods/ のファイルは、ユーザが置いたものとして user/ に移す
     let ours: BTreeSet<&String> = st.mods_dir.iter().collect();
+    let managed_sha: BTreeMap<&str, &str> = st
+        .managed
+        .values()
+        .map(|m| (m.file_name.as_str(), m.sha512.as_str()))
+        .collect();
     for e in std::fs::read_dir(&mods)?.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         if !e.path().is_file() || ours.contains(&name) {
+            continue;
+        }
+        // 記録する前に落ちた場合など、Gateway 管理の MOD と同じ中身なら自分のものとして扱う
+        if managed_sha
+            .get(name.as_str())
+            .is_some_and(|sha| sha512_of(&e.path()).is_ok_and(|h| h == *sha))
+        {
+            std::fs::remove_file(e.path())?;
             continue;
         }
         let dest = unique_name(&user, &name);
@@ -245,9 +258,23 @@ pub async fn apply(
     }
     st.user = users;
 
-    // 5. mods/ を組み立て直す
-    for name in &st.mods_dir {
-        let _ = std::fs::remove_file(mods.join(name));
+    // 5. mods/ を組み立て直す。途中で落ちても次回に自分のものと分かるよう、先に記録する
+    let mut planned: BTreeSet<String> = st.mods_dir.iter().cloned().collect();
+    planned.extend(st.managed.values().map(|e| e.file_name.clone()));
+    planned.extend(
+        st.user
+            .iter()
+            .filter(|(_, u)| u.enabled)
+            .map(|(n, _)| n.clone()),
+    );
+    let previous = std::mem::replace(&mut st.mods_dir, planned.into_iter().collect());
+    st.save(instance)?;
+    for name in &previous {
+        match std::fs::remove_file(mods.join(name)) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
     }
     let mut built = Vec::new();
     for e in st.managed.values() {

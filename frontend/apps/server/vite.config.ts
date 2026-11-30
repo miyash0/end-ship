@@ -12,7 +12,10 @@ export default defineConfig({
     watch: { usePolling: process.env.VITE_POLL === "1" },
     // 管理 API は常駐している Gateway に転送する（Host を 127.0.0.1 にするため changeOrigin）
     proxy: {
-      "/admin/api": { target: process.env.VITE_ADMIN_API ?? "http://127.0.0.1:25591", changeOrigin: true },
+      "/admin/api": {
+        target: process.env.VITE_ADMIN_API ?? "http://127.0.0.1:25591",
+        changeOrigin: true,
+      },
     },
   },
   test: { environment: "jsdom", globals: true, setupFiles: ["./src/test-setup.ts"] },

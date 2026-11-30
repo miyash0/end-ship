@@ -92,7 +92,13 @@ impl State {
         let dir = meta_dir(instance);
         std::fs::create_dir_all(&dir)?;
         let tmp = dir.join("state.json.tmp");
-        std::fs::write(&tmp, serde_json::to_vec_pretty(self).expect("serializable"))?;
+        {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(&serde_json::to_vec_pretty(self).expect("serializable"))?;
+            // 電源が落ちても空の state.json を残さない
+            f.sync_all()?;
+        }
         std::fs::rename(tmp, dir.join("state.json"))
     }
 }

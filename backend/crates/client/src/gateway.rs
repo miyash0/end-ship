@@ -40,6 +40,8 @@ pub fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(10))
+        // 止まった CDN で launch が固まらないよう、受信が途切れたら諦める
+        .read_timeout(Duration::from_secs(60))
         .build()
         .expect("reqwest client")
 }
@@ -135,6 +137,14 @@ impl GatewayClient {
         hashes: &Hashes,
         dest: &Path,
     ) -> Result<(), GatewayError> {
+        // Gateway が配るファイルの URL は、Gateway の公開 URL の設定によって待ち受けアドレスなどになるので、
+        // このプロファイルの URL に付け替える
+        let marker = format!("/api/v1/gateways/{}/files/", self.gateway_id);
+        let url = match url.find(&marker) {
+            Some(pos) => format!("{}{}", self.base, &url[pos..]),
+            None => url.to_string(),
+        };
+        let url = url.as_str();
         let mut req = self.http.get(url);
         if url.starts_with(&format!("{}/api/", self.base)) {
             req = req.bearer_auth(&self.token);
