@@ -11,9 +11,11 @@ services:
     volumes:
       - ../..:/work
       - cargo-registry:/home/dev/.cargo/registry
+      - pnpm-store:/home/dev/.local/share/pnpm
     working_dir: /work
     environment:
       CI: "${CI:-}"
+      npm_config_store_dir: /home/dev/.local/share/pnpm/store
 
   web:
     extends: dev
@@ -24,3 +26,4 @@ services:
 
 volumes:
   cargo-registry: {}
+  pnpm-store: {}

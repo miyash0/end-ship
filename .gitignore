@@ -2,3 +2,4 @@ backend/target/
 node_modules/
 dist/
 .env
+backend/bins/client/gen/

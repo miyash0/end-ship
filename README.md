@@ -17,7 +17,7 @@ UID=$(id -u) GID=$(id -g) docker compose -f docker/dev/compose.yaml run --rm dev
 ```
 
 - リポジトリのルートはコンテナの `/work` にマウントされます
-- cargo のレジストリは名前付きボリュームに置きます
+- cargo のレジストリと pnpm のストアは名前付きボリュームに置きます
 - `pnpm install` はコンテナの中だけで実行してください。`frontend/node_modules` にはコンテナ（Linux）向けのネイティブ依存が入るため、ホストで実行すると入れ替わってしまいます
 - ビルド成果物（`backend/target/`、`frontend/**/dist/`）はホストからも参照できます
 

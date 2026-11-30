@@ -35,5 +35,5 @@ RUN rustup component add rustfmt clippy \
  && chmod -R a+w /usr/local/rustup
 
 USER dev
-RUN mkdir -p /home/dev/.cargo/registry
+RUN mkdir -p /home/dev/.cargo/registry /home/dev/.local/share/pnpm
 WORKDIR /work
