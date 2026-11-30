@@ -1,6 +1,7 @@
 //! es-core: End Ship と End Ship Gateway が共有する型と規則。
 
 mod check;
+mod connection;
 mod hash;
 mod item;
 mod lock;
@@ -9,6 +10,7 @@ mod source;
 mod types;
 
 pub use check::*;
+pub use connection::*;
 pub use hash::*;
 pub use item::*;
 pub use lock::*;
