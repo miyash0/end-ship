@@ -34,5 +34,7 @@ tempfile.workspace = true
 [dev-dependencies]
 es-modrinth = { workspace = true, features = ["fake"] }
 tower.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
 http-body-util.workspace = true
 zip.workspace = true
