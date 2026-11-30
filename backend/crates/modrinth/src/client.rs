@@ -74,8 +74,24 @@ impl ModrinthClient {
     }
 }
 
+/// URL のパスに入れる ID・slug は英数字と `_` `-` `.` だけを許す。
+fn check_id(id: &str) -> Result<&str, SourceError> {
+    if !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
+        && id != "."
+        && id != ".."
+    {
+        Ok(id)
+    } else {
+        Err(SourceError::NotFound(id.to_string()))
+    }
+}
+
 impl ModSource for ModrinthClient {
     async fn project(&self, id_or_slug: &str) -> Result<Project, SourceError> {
+        let id_or_slug = check_id(id_or_slug)?;
         let req = self
             .http
             .get(format!("{}/v2/project/{id_or_slug}", self.base));
@@ -91,6 +107,7 @@ impl ModSource for ModrinthClient {
         loaders: &[&str],
         mc_version: &str,
     ) -> Result<Vec<Version>, SourceError> {
+        let project_id = check_id(project_id)?;
         let req = self
             .http
             .get(format!("{}/v2/project/{project_id}/version", self.base))
@@ -106,6 +123,7 @@ impl ModSource for ModrinthClient {
     }
 
     async fn version(&self, version_id: &str) -> Result<Version, SourceError> {
+        let version_id = check_id(version_id)?;
         let req = self
             .http
             .get(format!("{}/v2/version/{version_id}", self.base));

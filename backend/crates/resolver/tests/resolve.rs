@@ -367,3 +367,138 @@ async fn pinned_version_is_used_and_custom_items_pass_through() {
     );
     assert!(items.contains(&custom));
 }
+
+#[tokio::test]
+async fn explicit_optional_needed_by_required_becomes_required() {
+    let mut f = FakeModrinth::new();
+    proj(&mut f, "A");
+    proj(&mut f, "B");
+    f.add_version(
+        ver(
+            "a1",
+            "A",
+            vec![dep(Some("B"), None, DependencyType::Required)],
+        ),
+        b"a".to_vec(),
+    );
+    f.add_version(ver("b1", "B", vec![]), b"b".to_vec());
+    let (r, _h) = run(
+        f,
+        target(Loader::Fabric),
+        vec![
+            entry("A", Requirement::Required),
+            entry("B", Requirement::Optional),
+        ],
+    )
+    .await;
+    let items = r.unwrap();
+    assert_eq!(find(&items, "B").requirement, Requirement::Required);
+    assert_eq!(find(&items, "B").reason, InstallReason::Explicit);
+}
+
+#[tokio::test]
+async fn pinned_dependency_overrides_unpinned_choice() {
+    let mut f = FakeModrinth::new();
+    for p in ["API", "M"] {
+        proj(&mut f, p);
+    }
+    let mut old = ver("api-old", "API", vec![]);
+    old.date_published = "2020-01-01T00:00:00Z".into();
+    f.add_version(old, b"o".to_vec());
+    f.add_version(ver("api-new", "API", vec![]), b"n".to_vec());
+    f.add_version(
+        ver(
+            "m1",
+            "M",
+            vec![dep(Some("API"), Some("api-old"), DependencyType::Required)],
+        ),
+        b"m".to_vec(),
+    );
+    // API（固定なし）を先に処理させる
+    let (r, _h) = run(
+        f,
+        target(Loader::Fabric),
+        vec![
+            entry("API", Requirement::Required),
+            entry("M", Requirement::Required),
+        ],
+    )
+    .await;
+    let items = r.unwrap();
+    assert_eq!(
+        find(&items, "API")
+            .mod_info
+            .as_ref()
+            .unwrap()
+            .version
+            .modrinth_version_id
+            .as_deref(),
+        Some("api-old")
+    );
+}
+
+#[tokio::test]
+async fn pinned_dependency_for_wrong_loader_is_rejected() {
+    let mut f = FakeModrinth::new();
+    proj(&mut f, "A");
+    proj(&mut f, "B");
+    f.add_version(
+        ver(
+            "a1",
+            "A",
+            vec![dep(Some("B"), Some("b-forge"), DependencyType::Required)],
+        ),
+        b"a".to_vec(),
+    );
+    f.add_version(
+        fake::version("b-forge", "B", "1", &["forge"], &["1.21.1"]),
+        b"b".to_vec(),
+    );
+    let (r, _h) = run(
+        f,
+        target(Loader::Fabric),
+        vec![entry("A", Requirement::Required)],
+    )
+    .await;
+    assert!(
+        matches!(r, Err(ResolveError::NoCompatibleVersion { .. })),
+        "{r:?}"
+    );
+}
+
+#[tokio::test]
+async fn unsafe_filename_from_source_is_rejected() {
+    let mut f = FakeModrinth::new();
+    proj(&mut f, "A");
+    let mut v = ver("a1", "A", vec![]);
+    v.files = vec![VersionFile {
+        url: String::new(),
+        filename: "../evil.jar".into(),
+        primary: true,
+        size: 0,
+        hashes: Hashes::of(b""),
+    }];
+    f.add_version(v, b"a".to_vec());
+    let (r, _h) = run(
+        f,
+        target(Loader::Fabric),
+        vec![entry("A", Requirement::Required)],
+    )
+    .await;
+    assert!(matches!(r, Err(ResolveError::InvalidFile { .. })), "{r:?}");
+}
+
+#[tokio::test]
+async fn unknown_explicit_project_is_project_not_found() {
+    let f = FakeModrinth::new();
+    let (r, _h) = run(
+        f,
+        target(Loader::Fabric),
+        vec![entry("typo", Requirement::Required)],
+    )
+    .await;
+    assert!(
+        matches!(r, Err(ResolveError::ProjectNotFound { ref project }) if project == "typo"),
+        "{r:?}"
+    );
+}

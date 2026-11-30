@@ -44,9 +44,10 @@ pub fn parse_jar(bytes: &[u8]) -> Result<JarMeta, JarError> {
     let mut zip =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| JarError::Zip(e.to_string()))?;
     let mut read = |name: &str| -> Option<String> {
-        let mut f = zip.by_name(name).ok()?;
+        let f = zip.by_name(name).ok()?;
         let mut s = String::new();
-        f.read_to_string(&mut s).ok()?;
+        // 細工された jar でメモリを使い切らないよう、メタデータは 1 MiB までしか読まない
+        f.take(1 << 20).read_to_string(&mut s).ok()?;
         Some(s)
     };
     let manifest_version = read("META-INF/MANIFEST.MF").and_then(|m| {
