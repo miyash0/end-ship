@@ -7,6 +7,7 @@ mod output;
 mod serve;
 mod service;
 mod ui;
+mod update;
 
 use std::process::ExitCode;
 

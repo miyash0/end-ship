@@ -20,6 +20,9 @@ pub async fn run(cli: Cli) -> CmdResult {
         } => crate::serve::serve(data, listen, admin_listen, g.verbose).await,
         Command::Version => {
             println!("{} {}", env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"));
+            if let Some((v, page)) = crate::update::check().await {
+                println!("{}", t!("common.update_available", version = v, url = page));
+            }
             Ok(())
         }
         Command::Completions { shell } => {

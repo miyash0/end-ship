@@ -120,5 +120,8 @@
     "theirs": "Gateway",
     "binary": "自分の版 {{mine}} · Gateway の版 {{theirs}}",
     "continue": "この内容で続ける"
+  },
+  "update": {
+    "available": "新しい版 {{version}} が出ています。配布ページから取得してください:"
   }
 }

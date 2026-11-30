@@ -74,6 +74,11 @@ pub async fn serve(
             );
         }
     }
+    tokio::spawn(async {
+        if let Some((v, page)) = crate::update::check().await {
+            tracing::info!("{}", t!("common.update_available", version = v, url = page));
+        }
+    });
     let public = tokio::net::TcpListener::bind(public_addr).await?;
     let admin = tokio::net::TcpListener::bind(admin_addr).await?;
     tracing::info!(

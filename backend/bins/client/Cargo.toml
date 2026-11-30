@@ -28,6 +28,7 @@ tracing-subscriber.workspace = true
 tracing-appender.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+reqwest.workspace = true
 sysinfo.workspace = true
 
 [dev-dependencies]

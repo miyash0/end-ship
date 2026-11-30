@@ -5,6 +5,7 @@ mod cli;
 mod commands;
 mod gui;
 mod output;
+mod update;
 
 use std::process::ExitCode;
 

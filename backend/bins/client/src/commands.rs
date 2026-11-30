@@ -52,6 +52,9 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
     match cmd {
         Command::Version => {
             println!("{} {}", env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"));
+            if let Some((v, page)) = crate::update::check().await {
+                println!("{}", t!("common.update_available", version = v, url = page));
+            }
             return Ok(());
         }
         Command::Completions { shell } => {

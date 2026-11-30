@@ -68,6 +68,7 @@ export type ProgressEvent = {
 
 export const api = {
   list: () => invoke<GatewayRow[]>("list_gateways"),
+  updateAvailable: () => invoke<{ version: string; url: string } | null>("update_available"),
   status: (key: string) => invoke<Status>("gateway_status", { key }),
   add: (a: { code?: string; url?: string; id?: string; token?: string }) =>
     invoke<{ key: string; plain_http: boolean; token_fallback: boolean }>("add_gateway", a),

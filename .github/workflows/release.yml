@@ -15,6 +15,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # 新しい版の通知の確認先（バイナリに埋め込む）
+  END_SHIP_RELEASES_API: https://api.github.com/repos/${{ github.repository }}/releases/latest
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:

@@ -8,6 +8,7 @@ mod lock;
 mod path;
 mod source;
 mod types;
+mod update;
 
 pub use check::*;
 pub use connection::*;
@@ -17,3 +18,4 @@ pub use lock::*;
 pub use path::*;
 pub use source::*;
 pub use types::*;
+pub use update::*;

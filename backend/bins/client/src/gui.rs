@@ -107,6 +107,20 @@ fn row(
     }
 }
 
+#[derive(Serialize)]
+pub struct UpdateOut {
+    version: String,
+    url: String,
+}
+
+/// 新しい版があれば知らせる（自動では更新しない）
+#[tauri::command]
+async fn update_available() -> Res<Option<UpdateOut>> {
+    Ok(crate::update::check()
+        .await
+        .map(|(version, url)| UpdateOut { version, url }))
+}
+
 #[tauri::command]
 async fn list_gateways(g: tauri::State<'_, Arc<Gui>>) -> Res<Vec<GatewayRow>> {
     let mut out = Vec::new();
@@ -494,6 +508,7 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            update_available,
             list_gateways,
             gateway_status,
             add_gateway,

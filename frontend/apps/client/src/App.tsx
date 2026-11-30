@@ -25,6 +25,13 @@ export function App() {
   const [progress, setProgress] = useState<Record<string, ProgressEvent>>({});
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
+  useEffect(() => {
+    api
+      .updateAvailable()
+      .then(setUpdate)
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     const list = await api.list();
@@ -84,6 +91,12 @@ export function App() {
         {error && (
           <p className="error" role="alert">
             {error}
+          </p>
+        )}
+        {update && (
+          <p className="s muted">
+            {t("update.available", { version: update.version })}{" "}
+            <span className="mono">{update.url}</span>
           </p>
         )}
         {rows && rows.length === 0 && <p className="muted">{t("gateways.empty")}</p>}

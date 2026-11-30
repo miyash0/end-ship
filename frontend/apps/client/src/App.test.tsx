@@ -54,6 +54,7 @@ function lastPlay(): HTMLElement {
 beforeEach(() => {
   calls.length = 0;
   handlers = {
+    update_available: () => null,
     list_gateways: () => [
       row("survival", "みんなのサバイバル"),
       row("creative", "建築クリエイティブ"),

@@ -31,6 +31,7 @@ directories.workspace = true
 
 [dev-dependencies]
 assert_cmd.workspace = true
+axum.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 es-modrinth = { workspace = true, features = ["fake"] }
