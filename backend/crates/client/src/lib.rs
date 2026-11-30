@@ -5,6 +5,7 @@ pub mod db;
 mod error;
 pub mod gateway;
 pub mod paths;
+pub mod prism;
 pub mod secrets;
 pub mod state;
 pub mod sync;

@@ -34,3 +34,10 @@ tempfile.workspace = true
 [dev-dependencies]
 axum.workspace = true
 tempfile.workspace = true
+reqwest.workspace = true
+toml.workspace = true
+tar.workspace = true
+flate2.workspace = true
+sha2.workspace = true
+hex.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,23 @@
+# End Ship が自動取得する Prism Launcher（mod-source-and-launch 5.1）。
+# 版を上げるときは https://github.com/PrismLauncher/PrismLauncher/releases の sha256 と合わせて更新する。
+version = "11.1.1"
+
+[assets.windows-x86_64]
+url = "https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-Windows-MSVC-Portable-11.1.1.zip"
+sha256 = "ab35a770fb06d89d2ccc098079db5db329fb4e68f42b72babd8b095efde3d2d7"
+exe = "prismlauncher.exe"
+
+[assets.linux-x86_64]
+url = "https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-Linux-Qt6-Portable-11.1.1.tar.gz"
+sha256 = "e21949a8101c1803dbc6f67a2cdad48ba80ede1c133f0d1f2a89da07af09e823"
+exe = "PrismLauncher"
+
+[assets.macos-aarch64]
+url = "https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-macOS-11.1.1.zip"
+sha256 = "15126a7df57acb4f37fe581dad68cb03c7bb60b70eb82345f8bb3246235600c6"
+exe = "Prism Launcher.app/Contents/MacOS/prismlauncher"
+
+[assets.macos-x86_64]
+url = "https://github.com/PrismLauncher/PrismLauncher/releases/download/11.1.1/PrismLauncher-macOS-11.1.1.zip"
+sha256 = "15126a7df57acb4f37fe581dad68cb03c7bb60b70eb82345f8bb3246235600c6"
+exe = "Prism Launcher.app/Contents/MacOS/prismlauncher"
