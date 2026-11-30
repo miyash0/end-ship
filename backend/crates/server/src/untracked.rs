@@ -35,12 +35,14 @@ impl<S: ModSource + 'static> App<S> {
                 continue;
             }
             let name = e.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
+            // 読み込まれない名前（.jar.disabled など）は対象外
+            if name.starts_with('.') || !name.to_ascii_lowercase().ends_with(".jar") {
                 continue;
             }
             let sha = sha512_of_file(&path)?;
             let reason = match recorded.get(&format!("mods/{name}")) {
                 Some(r) if r.sha512 == sha => continue,
+                Some(_) if ignored.contains(&sha) => continue,
                 Some(_) => "modified",
                 None if ignored.contains(&sha) => continue,
                 None => "unmanaged",
@@ -99,6 +101,62 @@ impl<S: ModSource + 'static> App<S> {
         }
         files.sort_by(|a, b| a.file.cmp(&b.file));
         Ok(UntrackedResponse { files })
+    }
+
+    /// Gateway が置いたのに手で変えられたファイルを、Gateway の版に戻す
+    pub async fn restore(&self, id: &str, file: &str) -> Result<()> {
+        let _g = self.change_lock.lock().await;
+        let server = self.server(id).await?;
+        let path = format!("mods/{file}");
+        let (id2, p2) = (id.to_string(), path.clone());
+        let row = self
+            .db
+            .call(move |c| {
+                Ok(db::installed::list(c, &id2)?
+                    .into_iter()
+                    .find(|r| r.path == p2))
+            })
+            .await?
+            .ok_or_else(|| {
+                crate::error::Error::new(
+                    409,
+                    "not_managed",
+                    format!("{path} was not placed by the Gateway"),
+                )
+            })?;
+        let id2 = id.to_string();
+        let lock = self
+            .db
+            .call(move |c| db::revisions::latest(c, &id2))
+            .await?
+            .map(|r| r.lock)
+            .ok_or_else(|| crate::error::Error::internal("no revision"))?;
+        let item = lock
+            .items
+            .iter()
+            .find(|i| i.path == path && i.hashes.sha512 == row.sha512)
+            .ok_or_else(|| {
+                crate::error::Error::new(
+                    409,
+                    "not_managed",
+                    format!("{path} is not in the latest revision"),
+                )
+            })?;
+        let src = match &item.download {
+            es_core::Download::Url(u) => {
+                crate::store::fetch_jar(&self.http, &self.data, u, &item.hashes).await?
+            }
+            es_core::Download::GatewayFile(sha) => self.data.stored_file(sha),
+        };
+        let abs = PathBuf::from(&server.dir).join(&path);
+        let tmp = abs.with_file_name(format!(".{file}.end-ship-tmp"));
+        std::fs::copy(&src, &tmp)?;
+        if sha512_of_file(&tmp)? != row.sha512 {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(crate::error::Error::internal("stored copy is corrupted"));
+        }
+        std::fs::rename(&tmp, &abs)?;
+        Ok(())
     }
 
     /// 「取り込まない」を選んだファイル。次から一覧に出さない（ファイルは消さない）

@@ -84,6 +84,8 @@ export const api = {
     ),
   outdated: (id: string) => request<OutdatedItem[]>("GET", `/gateways/${id}/outdated`),
   untracked: (id: string) => request<UntrackedResponse>("GET", `/gateways/${id}/untracked`),
+  restore: (id: string, file: string) =>
+    request<unknown>("POST", `/gateways/${id}/untracked/restore`, { file }),
   ignore: (id: string, sha512: string) =>
     request<unknown>("POST", `/gateways/${id}/untracked/ignore`, { sha512 }),
   config: () => request<ConfigResponse>("GET", "/config"),

@@ -127,6 +127,8 @@ async fn file<S: ModSource + 'static>(
         .items
         .iter()
         .find(|i| matches!(&i.download, Download::GatewayFile(s) if s == &sha512))
+        // サーバ専用のファイルはクライアントに渡さない
+        .filter(|i| i.env().client != es_core::EnvSupport::Unsupported)
         .ok_or_else(not_found)?;
     let path = app.data.stored_file(&sha512);
     let bytes = tokio::fs::read(&path).await.map_err(|_| not_found())?;

@@ -812,6 +812,17 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                 table(&t!("server.untracked.header"), &rows);
             }
         }
+        Command::Untracked(UntrackedCmd::Restore { id, file }) => {
+            let _: Value = c
+                .post(
+                    &format!("/gateways/{id}/untracked/restore"),
+                    &serde_json::json!({ "file": file }),
+                )
+                .await?;
+            if !g.quiet {
+                println!("{}", t!("server.updated"));
+            }
+        }
         Command::Untracked(UntrackedCmd::Import { id, skip, r#as, w }) => {
             let r: UntrackedResponse = c.get(&format!("/gateways/{id}/untracked")).await?;
             let mut decided: std::collections::BTreeMap<String, String> =
@@ -824,7 +835,8 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
             }
             let mut ops = Vec::new();
             let mut undecided = Vec::new();
-            for f in r.files.iter().filter(|f| f.reason != "missing") {
+            // 手で変えられた Gateway のファイルは取り込まない（untracked restore で戻す）
+            for f in r.files.iter().filter(|f| f.reason == "unmanaged") {
                 let kind = match (decided.get(&f.file).map(String::as_str), &f.modrinth) {
                     (Some("skip"), _) => {
                         let _: Value = c

@@ -52,6 +52,7 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
         .route("/gateways/{id}/outdated", get(outdated::<S>))
         .route("/gateways/{id}/untracked", get(untracked::<S>))
         .route("/gateways/{id}/untracked/ignore", post(ignore::<S>))
+        .route("/gateways/{id}/untracked/restore", post(restore::<S>))
         .route("/detect", post(detect))
         .route("/config", get(config::<S>).patch(set_config::<S>))
         .route(
@@ -361,4 +362,18 @@ async fn outdated<S: ModSource + 'static>(
     Path(id): Path<String>,
 ) -> Result<Json<Vec<OutdatedItem>>> {
     Ok(Json(app.outdated(&id).await?))
+}
+
+#[derive(Deserialize)]
+struct RestoreRequest {
+    file: String,
+}
+
+async fn restore<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+    Json(r): Json<RestoreRequest>,
+) -> Result<Json<serde_json::Value>> {
+    app.restore(&id, &r.file).await?;
+    Ok(Json(serde_json::json!({})))
 }

@@ -214,11 +214,13 @@ test("imports unmanaged files after choosing how to handle unknown ones", async 
   ]);
 });
 
-test("checking for updates previews an update of everything", async () => {
+test("checking for updates lets the admin pick what to update", async () => {
   await openDetail();
   fireEvent.click(screen.getByRole("button", { name: "更新を確認" }));
+  expect(await screen.findByRole("checkbox", { name: "Sodium" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "更新" }));
   await waitFor(() => expect(changeBodies().length).toBeGreaterThan(0));
-  expect(changeBodies()[0]?.ops).toEqual([{ op: "update", item_ids: null }]);
+  expect(changeBodies()[0]?.ops).toEqual([{ op: "update", item_ids: ["modrinth:AAAA"] }]);
 });
 
 test("uploading a jar previews adding it as a custom mod", async () => {

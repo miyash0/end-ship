@@ -75,7 +75,10 @@ pub fn preview(prev: Option<&Lockfile>, next: &Lockfile) -> Preview {
                 to: version_of(n),
             }),
             Some(o)
-                if o.requirement != n.requirement || o.tags != n.tags || o.comment != n.comment =>
+                if o.requirement != n.requirement
+                    || o.tags != n.tags
+                    || o.comment != n.comment
+                    || o.env() != n.env() =>
             {
                 p.modified.push(brief(n))
             }
@@ -676,7 +679,7 @@ fn entries_from_lock(lock: &Lockfile, current: &[EntryRow]) -> Vec<EntryRow> {
                     current_sha512: Some(i.hashes.sha512.clone()),
                     folder_path: (i.kind == ItemKind::File).then(|| i.path.clone()),
                     requirement: i.requirement,
-                    env_override: None,
+                    env_override: Some(i.env()),
                     policy: i.file.as_ref().map(|f| {
                         if f.policy == SyncPolicy::Always {
                             "always".into()

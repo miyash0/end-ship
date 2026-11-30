@@ -269,6 +269,11 @@ pub enum UntrackedCmd {
     List {
         id: String,
     },
+    /// Gateway が置いたのに手で変えられたファイルを、Gateway の版に戻す
+    Restore {
+        id: String,
+        file: String,
+    },
     /// 取り込む。Modrinth で見つかったものは既定ですべて取り込む
     Import {
         id: String,

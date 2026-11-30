@@ -26,7 +26,18 @@ export function Untracked(props: {
       })
       .catch((e) => setError(errorText(e)));
   }, [id]);
-  const importable = files?.filter((f) => f.reason !== "missing") ?? [];
+  // 手で変えられた Gateway のファイルは取り込まず、「戻す」だけを出す
+  const importable = files?.filter((f) => f.reason === "unmanaged") ?? [];
+  const restore = async (file: string) => {
+    setError(null);
+    try {
+      await api.restore(id, file);
+      const r = await api.untracked(id);
+      setFiles(r.files);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
   const undecided = importable.some((f) => !f.modrinth && !choice[f.file]);
   const submit = async () => {
     setError(null);
@@ -63,7 +74,7 @@ export function Untracked(props: {
               {files.map((f) => (
                 <tr key={f.file}>
                   <td>
-                    {f.modrinth && (
+                    {f.modrinth && f.reason === "unmanaged" && (
                       <input
                         type="checkbox"
                         aria-label={`${t("untracked.import")}: ${f.file}`}
@@ -88,7 +99,12 @@ export function Untracked(props: {
                   </td>
                   <td className="mono">{f.modrinth?.version_number ?? f.meta?.version ?? "—"}</td>
                   <td>
-                    {!f.modrinth && f.reason !== "missing" && (
+                    {f.reason === "modified" && (
+                      <button type="button" onClick={() => restore(f.file)}>
+                        {t("untracked.restore")}
+                      </button>
+                    )}
+                    {!f.modrinth && f.reason === "unmanaged" && (
                       <select
                         aria-label={`${t("untracked.how")}: ${f.file}`}
                         value={choice[f.file] ?? ""}

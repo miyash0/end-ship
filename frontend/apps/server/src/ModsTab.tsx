@@ -1,6 +1,6 @@
-import type { ChangeOp, Item } from "@end-ship/api-types";
+import type { ChangeOp, Item, OutdatedItem } from "@end-ship/api-types";
 import { useTranslation } from "@end-ship/i18n";
-import { Icon, IconButton, Toggle } from "@end-ship/ui";
+import { Icon, IconButton, Modal, Toggle } from "@end-ship/ui";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { onClient, onServer } from "./util";
@@ -31,6 +31,8 @@ export function ModsTab(props: {
   const [note, setNote] = useState<string | null>(null);
   const [untracked, setUntracked] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [outdated, setOutdated] = useState<OutdatedItem[] | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => {
     api
       .untracked(props.id)
@@ -62,7 +64,10 @@ export function ModsTab(props: {
     try {
       const o = await api.outdated(props.id);
       if (o.length === 0) setNote(t("mods.upToDate"));
-      else onChange([{ op: "update", item_ids: null }]);
+      else {
+        setOutdated(o);
+        setSelected(o.map((x) => x.item_id));
+      }
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     }
@@ -165,6 +170,54 @@ export function ModsTab(props: {
         </p>
       )}
       {note && <p className="s muted">{note}</p>}
+      {outdated && (
+        <Modal
+          title={t("outdated.title")}
+          lead={t("outdated.lead")}
+          closeLabel={t("common.close")}
+          onClose={() => setOutdated(null)}
+          actions={
+            <button
+              type="button"
+              className="primary"
+              disabled={selected.length === 0}
+              onClick={() => {
+                setOutdated(null);
+                onChange([{ op: "update", item_ids: selected }]);
+              }}
+            >
+              {t("outdated.update")}
+            </button>
+          }
+        >
+          <table className="rows">
+            <tbody>
+              {outdated.map((o) => (
+                <tr key={o.item_id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={o.title}
+                      checked={selected.includes(o.item_id)}
+                      onChange={(e) =>
+                        setSelected(
+                          e.currentTarget.checked
+                            ? [...selected, o.item_id]
+                            : selected.filter((x) => x !== o.item_id),
+                        )
+                      }
+                    />
+                  </td>
+                  <td>{o.title}</td>
+                  <td className="mono muted">
+                    {o.from} → {o.to}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Modal>
+      )}
       {items.length === 0 ? (
         <p className="muted">{t("mods.empty")}</p>
       ) : (

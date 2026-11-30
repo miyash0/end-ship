@@ -16,8 +16,9 @@ pub struct CustomFileRow {
 
 pub fn insert(c: &Connection, r: &CustomFileRow) -> DbResult<()> {
     c.execute(
-        "INSERT OR IGNORE INTO custom_files (sha512, sha1, size, original_name, jar_meta_json, stored_path, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO custom_files (sha512, sha1, size, original_name, jar_meta_json, stored_path, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (sha512) DO UPDATE SET created_at = excluded.created_at",
         params![r.sha512, r.sha1, r.size, r.original_name, r.jar_meta_json, r.stored_path, r.created_at],
     )?;
     Ok(())

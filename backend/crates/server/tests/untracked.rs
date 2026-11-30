@@ -114,3 +114,91 @@ async fn modified_and_missing_gateway_files_are_reported() {
         "{reasons:?}"
     );
 }
+
+#[tokio::test]
+async fn server_only_import_stays_server_only_after_rollback_and_another_change() {
+    let env = setup().await;
+    register(&env, "s").await;
+    std::fs::write(
+        env.server_dir.join("mods/anticheat.jar"),
+        fabric_jar("anticheat", "*"),
+    )
+    .unwrap();
+    let r = env
+        .app
+        .change(
+            "s",
+            req(vec![ChangeOp::Import {
+                file: "anticheat.jar".into(),
+                r#as: ImportAs::ServerOnly,
+            }]),
+        )
+        .await
+        .unwrap();
+    let rev = r.revision.unwrap();
+    let id = env.app.detail("s").await.unwrap().items[0].item_id.clone();
+    env.app
+        .change("s", req(vec![ChangeOp::Remove { item_id: id }]))
+        .await
+        .unwrap();
+    env.app
+        .change("s", req(vec![ChangeOp::Rollback { revision: rev }]))
+        .await
+        .unwrap();
+    env.app
+        .change(
+            "s",
+            req(vec![ChangeOp::AddModrinth {
+                project: "delta".into(),
+                requirement: es_core::Requirement::Required,
+                tags: vec![],
+                comment: None,
+            }]),
+        )
+        .await
+        .unwrap();
+    let m = env.app.manifest("s").await.unwrap();
+    assert!(
+        m.items.iter().all(|i| i.title != "anticheat"),
+        "server-only mod leaked to clients"
+    );
+}
+
+#[tokio::test]
+async fn a_hand_modified_gateway_file_can_be_restored() {
+    let env = setup().await;
+    register(&env, "s").await;
+    env.app
+        .change(
+            "s",
+            req(vec![ChangeOp::AddModrinth {
+                project: "delta".into(),
+                requirement: es_core::Requirement::Required,
+                tags: vec![],
+                comment: None,
+            }]),
+        )
+        .await
+        .unwrap();
+    std::fs::write(env.server_dir.join("mods/DDDD-4.0.0.jar"), b"edited").unwrap();
+    env.app.restore("s", "DDDD-4.0.0.jar").await.unwrap();
+    assert_eq!(
+        std::fs::read(env.server_dir.join("mods/DDDD-4.0.0.jar")).unwrap(),
+        fabric_jar("delta", "*")
+    );
+    assert!(env.app.untracked("s").await.unwrap().files.is_empty());
+    // 管理外のファイルは戻せない
+    std::fs::write(env.server_dir.join("mods/hand.jar"), b"x").unwrap();
+    assert_eq!(
+        env.app.restore("s", "hand.jar").await.unwrap_err().code,
+        "not_managed"
+    );
+}
+
+#[tokio::test]
+async fn non_jar_files_are_not_listed() {
+    let env = setup().await;
+    register(&env, "s").await;
+    std::fs::write(env.server_dir.join("mods/x.jar.disabled"), b"x").unwrap();
+    assert!(env.app.untracked("s").await.unwrap().files.is_empty());
+}
