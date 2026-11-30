@@ -85,7 +85,10 @@ pub async fn serve(
         )
     );
     let p = axum::serve(public, es_server::http::public_router(app.clone()));
-    let a = axum::serve(admin, es_server::http::admin_router(app.clone()));
+    let a = axum::serve(
+        admin,
+        es_server::http::admin_router_with_ui(app.clone(), Some(crate::ui::assets())),
+    );
     tokio::select! {
         r = p => r?,
         r = a => r?,

@@ -18,7 +18,23 @@ use crate::error::{Error, Result};
 
 type St<S> = State<Arc<App<S>>>;
 
+/// 管理画面のファイル（パス → 中身と Content-Type）。バイナリが埋め込んだものを渡す
+pub type UiAssets = Arc<dyn Fn(&str) -> Option<(Vec<u8>, &'static str)> + Send + Sync>;
+
 pub fn admin_router<S: ModSource + 'static>(app: Arc<App<S>>) -> axum::Router {
+    admin_router_with_ui(app, None)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Auth {
+    Bearer,
+    Cookie,
+}
+
+pub fn admin_router_with_ui<S: ModSource + 'static>(
+    app: Arc<App<S>>,
+    ui: Option<UiAssets>,
+) -> axum::Router {
     let api = axum::Router::new()
         .route("/gateways", get(list::<S>).post(register::<S>))
         .route(
@@ -34,11 +50,53 @@ pub fn admin_router<S: ModSource + 'static>(app: Arc<App<S>>) -> axum::Router {
         .route("/gateways/{id}/discard", post(discard::<S>))
         .route("/gateways/{id}/revisions", get(revisions::<S>))
         .route("/detect", post(detect))
-        .route("/config", get(config::<S>).patch(set_config::<S>));
+        .route("/config", get(config::<S>).patch(set_config::<S>))
+        .route("/gui-token", post(gui_token::<S>))
+        .route("/session", post(session::<S>));
+    let ui = ui.unwrap_or_else(|| Arc::new(|_: &str| None));
     axum::Router::new()
         .nest("/admin/api/v1", api)
+        .fallback(move |uri: axum::http::Uri| {
+            let ui = ui.clone();
+            async move { serve_ui(&ui, uri.path()) }
+        })
         .layer(middleware::from_fn_with_state(app.clone(), guard::<S>))
         .with_state(app)
+}
+
+fn serve_ui(ui: &UiAssets, path: &str) -> Response {
+    use axum::response::IntoResponse;
+    let rel = path.trim_start_matches('/');
+    let rel = if rel.is_empty() { "index.html" } else { rel };
+    // SPA なので、知らないパスは index.html を返す（API の 404 は除く）
+    let found = ui(rel).or_else(|| {
+        if rel.starts_with("admin/api/") || rel.starts_with("assets/") {
+            None
+        } else {
+            ui("index.html")
+        }
+    });
+    match found {
+        Some((body, ct)) => ([(axum::http::header::CONTENT_TYPE, ct)], body).into_response(),
+        None if rel == "index.html" => (
+            [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            "<!doctype html><meta charset=utf-8><p>The admin UI is not built into this binary.</p>",
+        )
+            .into_response(),
+        None => Error::not_found("not_found", "not found").into_response(),
+    }
+}
+
+fn cookie_session(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get_all("cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .find_map(|kv| {
+            let (k, v) = kv.trim().split_once('=')?;
+            (k == crate::session::COOKIE).then(|| v.to_string())
+        })
 }
 
 /// DNS rebinding 対策として、Host がループバックの名前であることを確かめる。
@@ -68,7 +126,7 @@ pub fn loopback_host(host: &str) -> bool {
 async fn guard<S: ModSource + 'static>(
     State(app): St<S>,
     headers: HeaderMap,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Result<Response> {
     let host = headers
@@ -82,16 +140,72 @@ async fn guard<S: ModSource + 'static>(
             "admin API only accepts loopback Host headers",
         ));
     }
-    let ok = bearer(&headers)
-        .is_some_and(|t| bool::from(t.as_bytes().ct_eq(app.admin_token().as_bytes())));
-    if !ok {
+    let path = req.uri().path().to_string();
+    // 管理画面のファイルと、セッションの交換は認証なし
+    if !path.starts_with("/admin/api/") || path == "/admin/api/v1/session" {
+        return Ok(next.run(req).await);
+    }
+    let auth = if bearer(&headers)
+        .is_some_and(|t| bool::from(t.as_bytes().ct_eq(app.admin_token().as_bytes())))
+    {
+        Auth::Bearer
+    } else if cookie_session(&headers).is_some_and(|s| app.sessions.valid(&s)) {
+        // cookie で認証するときは、GET 以外にカスタムヘッダを求める（CSRF 対策）
+        let safe = matches!(
+            *req.method(),
+            axum::http::Method::GET | axum::http::Method::HEAD
+        );
+        if !safe && headers.get("x-end-ship").and_then(|v| v.to_str().ok()) != Some("1") {
+            return Err(Error::new(403, "csrf", "missing X-End-Ship header"));
+        }
+        Auth::Cookie
+    } else {
         return Err(Error::new(
             401,
             "unauthorized",
             "missing or invalid admin token",
         ));
-    }
+    };
+    req.extensions_mut().insert(auth);
     Ok(next.run(req).await)
+}
+
+#[derive(Deserialize)]
+struct SessionRequest {
+    token: String,
+}
+
+async fn session<S: ModSource + 'static>(
+    State(app): St<S>,
+    Json(r): Json<SessionRequest>,
+) -> Result<Response> {
+    use axum::response::IntoResponse;
+    let s = app
+        .sessions
+        .exchange(&r.token)
+        .ok_or_else(|| Error::new(401, "unauthorized", "invalid or expired login link"))?;
+    let cookie = format!(
+        "{}={s}; HttpOnly; SameSite=Strict; Path=/",
+        crate::session::COOKIE
+    );
+    Ok((
+        axum::http::StatusCode::NO_CONTENT,
+        [(axum::http::header::SET_COOKIE, cookie)],
+    )
+        .into_response())
+}
+
+async fn gui_token<S: ModSource + 'static>(
+    State(app): St<S>,
+    axum::Extension(auth): axum::Extension<Auth>,
+) -> Result<Json<GuiTokenResponse>> {
+    // 画面のセッションから新しいログインのリンクは作らせない
+    if auth != Auth::Bearer {
+        return Err(Error::new(401, "unauthorized", "admin token required"));
+    }
+    Ok(Json(GuiTokenResponse {
+        token: app.issue_gui_token(),
+    }))
 }
 
 async fn list<S: ModSource + 'static>(State(app): St<S>) -> Result<Json<Vec<GatewaySummary>>> {

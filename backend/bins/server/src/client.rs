@@ -30,6 +30,13 @@ impl AdminClient {
         })
     }
 
+    pub fn addr(&self) -> String {
+        format!(
+            "127.0.0.1:{}",
+            self.addr.rsplit(':').next().unwrap_or_default()
+        )
+    }
+
     async fn send<T: DeserializeOwned>(&self, req: reqwest::RequestBuilder) -> Result<T, Exit> {
         // 管理 API は Host がループバックの名前でないと拒否するので、常に 127.0.0.1 を名乗る
         let host = format!(

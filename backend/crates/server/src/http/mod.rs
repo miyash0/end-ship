@@ -2,7 +2,7 @@
 mod admin;
 mod public;
 
-pub use admin::admin_router;
+pub use admin::{UiAssets, admin_router, admin_router_with_ui};
 pub use public::public_router;
 
 use axum::Json;

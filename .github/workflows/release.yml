@@ -42,6 +42,18 @@ jobs:
       OUT: end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      # 管理画面をバイナリに埋め込むため、先にビルドする
+      - name: Build the admin UI
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm --filter @end-ship/server build
       - name: Install musl tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools

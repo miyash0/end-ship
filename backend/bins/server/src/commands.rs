@@ -183,6 +183,29 @@ async fn change(
 
 async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
     match cmd {
+        Command::Gui { no_open } => {
+            let r: GuiTokenResponse = c.post("/gui-token", &Value::Null).await?;
+            let url = format!("http://{}/#t={}", c.addr(), r.token);
+            if g.json {
+                json(&serde_json::json!({ "url": url }));
+            } else {
+                println!("{}\n{url}", t!("server.gui.url"));
+            }
+            if !no_open {
+                let opener = if cfg!(windows) {
+                    "explorer"
+                } else if cfg!(target_os = "macos") {
+                    "open"
+                } else {
+                    "xdg-open"
+                };
+                let _ = std::process::Command::new(opener)
+                    .arg(&url)
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+            }
+        }
         Command::List => {
             let list: Vec<GatewaySummary> = c.get("/gateways").await?;
             if g.json {

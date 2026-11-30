@@ -15,6 +15,7 @@ export type { FileInfo } from "./FileInfo";
 export type { GatewayDetail } from "./GatewayDetail";
 export type { GatewayProfile } from "./GatewayProfile";
 export type { GatewaySummary } from "./GatewaySummary";
+export type { GuiTokenResponse } from "./GuiTokenResponse";
 export type { Hashes } from "./Hashes";
 export type { InfoResponse } from "./InfoResponse";
 export type { InstallReason } from "./InstallReason";

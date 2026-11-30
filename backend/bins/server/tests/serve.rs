@@ -159,6 +159,17 @@ async fn register_add_and_list_through_the_admin_api() {
         "optional"
     );
 
+    let (code, stdout, _) = out(cli(&g).args(["gui", "--no-open", "--json"]));
+    assert_eq!(code, 0);
+    let url = serde_json::from_str::<serde_json::Value>(&stdout).unwrap()["url"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        url.starts_with("http://127.0.0.1:") && url.contains("/#t="),
+        "{url}"
+    );
+
     let (code, stdout, _) = out(cli(&g).args(["token", "rotate", "s", "-y"]));
     assert_eq!(code, 0);
     assert!(stdout.contains("endship://"));

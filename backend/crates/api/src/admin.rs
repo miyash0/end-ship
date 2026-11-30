@@ -246,3 +246,8 @@ pub struct ConfigSetRequest {
     pub key: String,
     pub value: String,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct GuiTokenResponse {
+    pub token: String,
+}

@@ -62,6 +62,12 @@ pub enum Command {
         #[arg(long)]
         admin_listen: Option<std::net::SocketAddr>,
     },
+    /// 管理画面を開く（一時的なログイン用の URL を表示する）
+    Gui {
+        /// ブラウザを開かない
+        #[arg(long)]
+        no_open: bool,
+    },
     /// 設定
     #[command(subcommand)]
     Config(ConfigCmd),

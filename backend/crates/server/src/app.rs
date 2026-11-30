@@ -18,6 +18,7 @@ pub struct App<S> {
     pub source: S,
     pub http: reqwest::Client,
     admin_token: String,
+    pub(crate) sessions: crate::session::Sessions,
     /// 構成の変更は 1 つずつ行う
     pub(crate) change_lock: tokio::sync::Mutex<()>,
     /// token の最終使用日時を書いた時刻（毎リクエストで書かないため）
@@ -43,6 +44,7 @@ impl<S: ModSource + 'static> App<S> {
             .map_err(|e| Error::internal(e.to_string()))?;
         let admin_token = crate::admin_token::load_or_create(&data)?;
         Ok(Arc::new(App {
+            sessions: Default::default(),
             admin_token,
             db,
             data,
@@ -52,6 +54,14 @@ impl<S: ModSource + 'static> App<S> {
             change_lock: tokio::sync::Mutex::new(()),
             touched: Mutex::new(HashMap::new()),
         }))
+    }
+
+    pub fn issue_gui_token(&self) -> String {
+        self.sessions.issue(crate::session::GUI_TOKEN_TTL)
+    }
+
+    pub fn issue_gui_token_with_ttl(&self, ttl: std::time::Duration) -> String {
+        self.sessions.issue(ttl)
     }
 
     pub fn admin_token(&self) -> &str {
