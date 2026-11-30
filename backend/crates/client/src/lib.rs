@@ -6,6 +6,8 @@ mod error;
 pub mod gateway;
 pub mod paths;
 pub mod secrets;
+pub mod state;
+pub mod sync;
 pub mod version;
 
 pub use client::{AddResult, Client};

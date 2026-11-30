@@ -1,0 +1,235 @@
+//! MOD の同期（mod-source-and-launch 5.5、5.7）
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use es_core::{ItemId, ItemKind, Manifest, Requirement, validate_item_path};
+
+use crate::error::{Error, Result};
+use crate::gateway::GatewayClient;
+use crate::state::{self, ManagedEntry, State, UserEntry};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Changes {
+    pub added: usize,
+    pub updated: usize,
+    pub removed: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct SyncPlan {
+    /// 取得する項目（item_id の順）
+    pub download: Vec<es_core::Item>,
+    /// 消す managed のファイル名
+    pub delete: Vec<String>,
+    pub download_bytes: u64,
+    /// 同期後の Gateway 管理の MOD の合計サイズ
+    pub total_bytes: u64,
+    pub changes: Changes,
+    /// M4 まで扱わない kind = file の項目
+    pub skipped_files: Vec<ItemId>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Progress {
+    Download { file: String, done: u64, total: u64 },
+    Assemble,
+}
+
+/// 必須 ＋ 選んだ任意 ＋ それらの depends_on の閉包
+pub fn selected(m: &Manifest, choices: &BTreeMap<ItemId, bool>) -> BTreeSet<ItemId> {
+    let by_id: BTreeMap<&ItemId, &es_core::Item> = m.items.iter().map(|i| (&i.item_id, i)).collect();
+    let mut out = BTreeSet::new();
+    let mut stack: Vec<&ItemId> = m
+        .items
+        .iter()
+        .filter(|i| i.requirement == Requirement::Required || choices.get(&i.item_id) == Some(&true))
+        .map(|i| &i.item_id)
+        .collect();
+    while let Some(id) = stack.pop() {
+        if out.insert(id.clone())
+            && let Some(item) = by_id.get(id)
+            && let Some(mi) = &item.mod_info
+        {
+            stack.extend(mi.depends_on.iter().filter(|d| by_id.contains_key(d)));
+        }
+    }
+    out
+}
+
+/// 何を取って何を消すかを計算する（何も書かない）
+pub fn plan(m: &Manifest, selected: &BTreeSet<ItemId>, st: &State, instance: &Path) -> Result<SyncPlan> {
+    for i in &m.items {
+        validate_item_path(i.kind, &i.path).map_err(|e| Error::InvalidManifest(e.to_string()))?;
+    }
+    let managed = state::managed_dir(instance);
+    let mut p = SyncPlan {
+        download: vec![],
+        delete: vec![],
+        download_bytes: 0,
+        total_bytes: 0,
+        changes: Changes::default(),
+        skipped_files: vec![],
+    };
+    let mut wanted_files = BTreeSet::new();
+    for i in m.items.iter().filter(|i| selected.contains(&i.item_id)) {
+        if i.kind == ItemKind::File {
+            p.skipped_files.push(i.item_id.clone());
+            continue;
+        }
+        p.total_bytes += i.size;
+        wanted_files.insert(i.file_name().to_string());
+        let have = st.managed.get(&i.item_id);
+        let present = have.is_some_and(|h| h.sha512 == i.hashes.sha512 && managed.join(&h.file_name).exists() && h.file_name == i.file_name());
+        match have {
+            None => p.changes.added += 1,
+            Some(h) if h.sha512 != i.hashes.sha512 => p.changes.updated += 1,
+            _ => {}
+        }
+        if !present {
+            p.download_bytes += i.size;
+            p.download.push(i.clone());
+        }
+    }
+    for (id, h) in &st.managed {
+        let still = m.items.iter().any(|i| &i.item_id == id && selected.contains(id) && i.kind == ItemKind::Mod);
+        if !still {
+            p.changes.removed += 1;
+        }
+        if !wanted_files.contains(&h.file_name) {
+            p.delete.push(h.file_name.clone());
+        }
+    }
+    Ok(p)
+}
+
+fn unique_name(dir: &Path, name: &str) -> PathBuf {
+    let candidate = dir.join(name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) => (s.to_string(), format!(".{e}")),
+        None => (name.to_string(), String::new()),
+    };
+    (1..).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !p.exists()).expect("some free name")
+}
+
+fn link_or_copy(src: &Path, dst: &Path) -> std::io::Result<()> {
+    if std::fs::hard_link(src, dst).is_err() {
+        std::fs::copy(src, dst)?;
+    }
+    Ok(())
+}
+
+fn sha512_of(path: &Path) -> std::io::Result<String> {
+    Ok(es_core::Hashes::of(&std::fs::read(path)?).sha512)
+}
+
+/// 取得 → user/ への移動 → 不要分の削除 → mods/ の組み立て → state.json の保存
+pub async fn apply(
+    plan: &SyncPlan,
+    m: &Manifest,
+    selected: &BTreeSet<ItemId>,
+    gw: &GatewayClient,
+    instance: &Path,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<State> {
+    let meta = state::meta_dir(instance);
+    let managed = state::managed_dir(instance);
+    let user = state::user_dir(instance);
+    let mods = state::mods_dir(instance);
+    let staging = meta.join("staging");
+    for d in [&managed, &user, &mods] {
+        std::fs::create_dir_all(d)?;
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    std::fs::create_dir_all(&staging)?;
+
+    // 1. すべて staging に取る。1 つでも失敗したら何も変えない
+    let mut done = 0;
+    for i in &plan.download {
+        progress(Progress::Download { file: i.file_name().to_string(), done, total: plan.download_bytes });
+        let url = match &i.download {
+            es_core::Download::Url(u) => u.clone(),
+            es_core::Download::GatewayFile(_) => return Err(Error::InvalidManifest(format!("{} has no URL", i.item_id))),
+        };
+        if let Err(e) = gw.download(&url, &i.hashes, &staging.join(i.file_name())).await {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(e.into());
+        }
+        done += i.size;
+    }
+    progress(Progress::Assemble);
+
+    let mut st = State::load(instance)?;
+    // 2. 記録に無い mods/ のファイルは、ユーザが置いたものとして user/ に移す
+    let ours: BTreeSet<&String> = st.mods_dir.iter().collect();
+    for e in std::fs::read_dir(&mods)?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !e.path().is_file() || ours.contains(&name) {
+            continue;
+        }
+        let dest = unique_name(&user, &name);
+        std::fs::rename(e.path(), &dest)?;
+    }
+    // 3. 取ったものを managed/ に移し、不要なものを消す
+    for i in &plan.download {
+        std::fs::rename(staging.join(i.file_name()), managed.join(i.file_name()))?;
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    for name in &plan.delete {
+        let _ = std::fs::remove_file(managed.join(name));
+    }
+    st.managed = m
+        .items
+        .iter()
+        .filter(|i| i.kind == ItemKind::Mod && selected.contains(&i.item_id))
+        .map(|i| (i.item_id.clone(), ManagedEntry { file_name: i.file_name().to_string(), sha512: i.hashes.sha512.clone() }))
+        .collect();
+
+    // 4. user/ の記録を実際のファイルに合わせる
+    let mut users = BTreeMap::new();
+    for e in std::fs::read_dir(&user)?.flatten() {
+        if !e.path().is_file() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().into_owned();
+        let sha = sha512_of(&e.path())?;
+        let prev = st.user.get(&name).filter(|u| u.sha512 == sha).cloned();
+        let entry = prev.unwrap_or_else(|| UserEntry {
+            mod_id: std::fs::read(e.path()).ok().and_then(|b| es_jar::parse_jar(&b).ok()).map(|j| j.mod_id),
+            sha512: sha,
+            enabled: true,
+            disabled_reason: None,
+            override_: false,
+        });
+        users.insert(name, entry);
+    }
+    st.user = users;
+
+    // 5. mods/ を組み立て直す
+    for name in &st.mods_dir {
+        let _ = std::fs::remove_file(mods.join(name));
+    }
+    let mut built = Vec::new();
+    for e in st.managed.values() {
+        link_or_copy(&managed.join(&e.file_name), &mods.join(&e.file_name))?;
+        built.push(e.file_name.clone());
+    }
+    for (name, u) in &st.user {
+        if u.enabled && !built.contains(name) {
+            link_or_copy(&user.join(name), &mods.join(name))?;
+            built.push(name.clone());
+        }
+    }
+    built.sort();
+    st.mods_dir = built;
+    st.revision = m.revision;
+    st.save(instance)?;
+    Ok(st)
+}
+
+/// 前回同期したリビジョンからの変更の数（config-change 3.6）。何も取らずに数える。
+pub fn changes_since(m: &Manifest, selected: &BTreeSet<ItemId>, st: &State, instance: &Path) -> Result<Changes> {
+    Ok(plan(m, selected, st, instance)?.changes)
+}
