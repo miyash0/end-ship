@@ -5,6 +5,7 @@
 services:
   minecraft:
     image: itzg/minecraft-server
+    restart: unless-stopped
     environment:
       EULA: "TRUE"
       TYPE: FABRIC
@@ -17,6 +18,7 @@ services:
       - mc-data:/data
 
   gateway:
+    restart: unless-stopped
     build:
       context: .
       args:

@@ -19,6 +19,8 @@ pub struct App<S> {
     pub http: reqwest::Client,
     admin_token: String,
     pub(crate) sessions: crate::session::Sessions,
+    /// 新しい版（serve が起動時に確認して入れる。管理画面に出す）
+    pub update: RwLock<Option<es_api::admin::UpdateInfo>>,
     /// 構成の変更は 1 つずつ行う
     pub(crate) change_lock: tokio::sync::Mutex<()>,
     /// token の最終使用日時を書いた時刻（毎リクエストで書かないため）
@@ -45,6 +47,7 @@ impl<S: ModSource + 'static> App<S> {
         let admin_token = crate::admin_token::load_or_create(&data)?;
         Ok(Arc::new(App {
             sessions: Default::default(),
+            update: RwLock::new(None),
             admin_token,
             db,
             data,

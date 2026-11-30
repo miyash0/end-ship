@@ -13,6 +13,7 @@ import type {
   TokenResponse,
   UntrackedResponse,
   UpdateGatewayRequest,
+  UpdateInfo,
   UploadResponse,
 } from "@end-ship/api-types";
 
@@ -88,6 +89,7 @@ export const api = {
     request<unknown>("POST", `/gateways/${id}/untracked/restore`, { file }),
   ignore: (id: string, sha512: string) =>
     request<unknown>("POST", `/gateways/${id}/untracked/ignore`, { sha512 }),
+  releaseInfo: () => request<UpdateInfo | null>("GET", "/update"),
   config: () => request<ConfigResponse>("GET", "/config"),
   setConfig: (key: string, value: string) =>
     request<ConfigResponse>("PATCH", "/config", { key, value }),

@@ -120,6 +120,7 @@ function routes(c: Call): unknown {
   if (c.path.startsWith("/uploads"))
     return { sha512: "up", size: 3, file_name: "tool.jar", meta: null };
   if (c.path === "/gateways/survival/untracked/ignore") return {};
+  if (c.path === "/update") return { version: "9.9.9", url: "https://example.invalid/r" };
   if (c.path === "/config")
     return { listen: "127.0.0.1:25590", admin_listen: "127.0.0.1:25591", public_url: null };
   return undefined;
@@ -255,4 +256,9 @@ test("adds a distributed file from the files tab", async () => {
       requirement: "required",
     },
   ]);
+});
+
+test("shows a newer Gateway release", async () => {
+  render(<App />);
+  expect(await screen.findByText(/新しい版 9.9.9 が出ています/)).toBeInTheDocument();
 });

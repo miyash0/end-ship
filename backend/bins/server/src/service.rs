@@ -1,4 +1,7 @@
 //! OS のサービスとしての登録（gateway-process-and-deployment 4.1）
+//! - Linux: systemd。システムのサービスは MC サーバと同じユーザ（--run-as）で、データは /var/lib/end-ship-gateway
+//! - Mac: root なら LaunchDaemon（UserName 付き。ログインしていなくても動く）、そうでなければ LaunchAgent
+//! - Windows: タスク スケジューラ（起動時に開始、時間の上限なし、失敗したら再起動）
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -10,34 +13,43 @@ use crate::{CmdResult, Exit};
 pub const NAME: &str = "end-ship-gateway";
 const LAUNCHD_LABEL: &str = "io.github.end-ship.gateway";
 const WINDOWS_TASK: &str = "End Ship Gateway";
+pub const SYSTEM_DATA_DIR: &str = "/var/lib/end-ship-gateway";
 
 fn systemd_quote(s: &str) -> String {
-    format!(
-        "\"{}\"",
-        s.replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('%', "%%")
-    )
+    let e = s
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('%', "%%")
+        .replace('$', "$$")
+        .replace('\n', " ");
+    format!("\"{e}\"")
 }
 
 fn xml(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 pub fn systemd_unit(exe: &Path, data: &Path, run_as: Option<&str>, user_mode: bool) -> String {
+    let d = data.to_string_lossy();
     let mut s = String::from(
         "[Unit]\nDescription=End Ship Gateway\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n",
     );
+    // CLI も同じデータディレクトリを使えるよう、環境変数でも渡す
+    s.push_str(&format!(
+        "Environment={}\n",
+        systemd_quote(&format!("END_SHIP_GATEWAY_DATA_DIR={d}"))
+    ));
     s.push_str(&format!(
         "ExecStart={} --data-dir {} serve\n",
         systemd_quote(&exe.to_string_lossy()),
-        systemd_quote(&data.to_string_lossy())
+        systemd_quote(&d)
     ));
     s.push_str("Restart=on-failure\nRestartSec=5\n");
     if !user_mode && let Some(u) = run_as {
-        s.push_str(&format!("User={u}\n"));
+        s.push_str(&format!("User={}\n", u.trim()));
     }
     s.push_str(&format!(
         "\n[Install]\nWantedBy={}\n",
@@ -50,8 +62,11 @@ pub fn systemd_unit(exe: &Path, data: &Path, run_as: Option<&str>, user_mode: bo
     s
 }
 
-pub fn launchd_plist(exe: &Path, data: &Path) -> String {
+pub fn launchd_plist(exe: &Path, data: &Path, run_as: Option<&str>) -> String {
     let log = data.join("logs").join("launchd.log");
+    let user = run_as
+        .map(|u| format!("  <key>UserName</key>\n  <string>{}</string>\n", xml(u)))
+        .unwrap_or_default();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -59,7 +74,7 @@ pub fn launchd_plist(exe: &Path, data: &Path) -> String {
 <dict>
   <key>Label</key>
   <string>{LAUNCHD_LABEL}</string>
-  <key>ProgramArguments</key>
+{user}  <key>ProgramArguments</key>
   <array>
     <string>{}</string>
     <string>--data-dir</string>
@@ -81,27 +96,47 @@ pub fn launchd_plist(exe: &Path, data: &Path) -> String {
     )
 }
 
-pub fn windows_task_args(exe: &Path, data: &Path) -> Vec<String> {
-    let tr = format!(
-        "\"{}\" --data-dir \"{}\" serve",
-        exe.display(),
-        data.display()
-    );
-    [
-        "/Create",
-        "/F",
-        "/TN",
-        WINDOWS_TASK,
-        "/SC",
-        "ONSTART",
-        "/RU",
-        "SYSTEM",
-        "/TR",
-        &tr,
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect()
+/// タスク スケジューラの定義（XML）。時間の上限を外し、失敗したら再起動する
+pub fn windows_task_xml(exe: &Path, data: &Path, run_as: &str) -> String {
+    // 末尾の \ は引用符を壊すので落とす
+    let d = data.to_string_lossy().trim_end_matches('\\').to_string();
+    let args = format!("--data-dir \"{d}\" serve");
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Triggers>
+    <BootTrigger><Enabled>true</Enabled></BootTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{}</UserId>
+      <LogonType>S4U</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>999</Count>
+    </RestartOnFailure>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{}</Command>
+      <Arguments>{}</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"#,
+        xml(run_as),
+        xml(&exe.to_string_lossy()),
+        xml(&args)
+    )
 }
 
 fn current_platform() -> Platform {
@@ -112,6 +147,15 @@ fn current_platform() -> Platform {
     } else {
         Platform::Linux
     }
+}
+
+fn is_root() -> bool {
+    !cfg!(windows)
+        && Command::new("id")
+            .arg("-u")
+            .output()
+            .ok()
+            .is_some_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
 }
 
 fn run(cmd: &str, args: &[&str]) -> CmdResult {
@@ -140,11 +184,37 @@ fn systemd_path(user_mode: bool) -> PathBuf {
     }
 }
 
-fn launchd_path() -> PathBuf {
-    directories::BaseDirs::new()
-        .map(|b| b.home_dir().join("Library/LaunchAgents"))
+fn launchd_path(system: bool) -> PathBuf {
+    if system {
+        PathBuf::from(format!("/Library/LaunchDaemons/{LAUNCHD_LABEL}.plist"))
+    } else {
+        directories::BaseDirs::new()
+            .map(|b| b.home_dir().join("Library/LaunchAgents"))
+            .unwrap_or_default()
+            .join(format!("{LAUNCHD_LABEL}.plist"))
+    }
+}
+
+fn current_user() -> String {
+    std::env::var("USERNAME")
+        .or_else(|_| std::env::var("USER"))
         .unwrap_or_default()
-        .join(format!("{LAUNCHD_LABEL}.plist"))
+}
+
+/// 消す。無いものは成功とみなし、それ以外の失敗は報告する
+fn remove(path: &Path) -> CmdResult {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(Exit::Fail(
+            t!(
+                "server.service.write_failed",
+                path = path.display(),
+                error = e
+            )
+            .into(),
+        )),
+    }
 }
 
 pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
@@ -157,21 +227,53 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
             run_as,
         } => {
             let platform = platform.unwrap_or_else(current_platform);
-            // システムのサービスの既定のデータディレクトリ
-            let data = match (&data_flag, platform, user) {
-                (Some(d), _, _) => std::path::absolute(d)?,
-                (None, Platform::Linux, false) => PathBuf::from("/var/lib/end-ship-gateway"),
-                (None, _, _) => es_server::paths::DataDir::resolve(None)
+            if !print && platform != current_platform() {
+                return Err(Exit::Fail("--platform is only for --print".into()));
+            }
+            let run_as = run_as
+                .or_else(|| std::env::var("SUDO_USER").ok())
+                .filter(|u| !u.trim().is_empty());
+            let system = match platform {
+                Platform::Linux => !user,
+                Platform::Macos => run_as.is_some() || (!print && is_root()),
+                Platform::Windows => false,
+            };
+            if !print && user && is_root() {
+                return Err(Exit::Fail(t!("server.service.user_as_root").into()));
+            }
+            // root でサーバを動かさない（MC サーバと同じユーザで動かす。spec 4.3）
+            if system
+                && !print
+                && platform != Platform::Windows
+                && run_as.as_deref().is_none_or(|u| u == "root")
+            {
+                return Err(Exit::Fail(t!("server.service.need_run_as").into()));
+            }
+            let data = match (&data_flag, system) {
+                (Some(d), _) => std::path::absolute(d)?,
+                (None, true) if platform == Platform::Linux => PathBuf::from(SYSTEM_DATA_DIR),
+                (None, _) => es_server::paths::DataDir::resolve(None)
                     .root()
                     .to_path_buf(),
             };
-            let run_as = run_as.or_else(|| std::env::var("SUDO_USER").ok());
             match platform {
                 Platform::Linux => {
                     let unit = systemd_unit(&exe, &data, run_as.as_deref(), user);
                     if print {
                         print!("{unit}");
                         return Ok(());
+                    }
+                    if system {
+                        // データディレクトリを作り、サービスを動かすユーザのものにする
+                        std::fs::create_dir_all(&data)?;
+                        run(
+                            "chown",
+                            &[
+                                "-R",
+                                &format!("{0}:", run_as.as_deref().unwrap_or_default()),
+                                &data.to_string_lossy(),
+                            ],
+                        )?;
                     }
                     let path = systemd_path(user);
                     if let Some(p) = path.parent() {
@@ -201,18 +303,41 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
                             data = data.display()
                         )
                     );
+                    if user {
+                        println!("{}", t!("server.service.linger"));
+                    } else {
+                        println!(
+                            "{}",
+                            t!(
+                                "server.service.cli_hint",
+                                user = run_as.as_deref().unwrap_or_default(),
+                                data = data.display()
+                            )
+                        );
+                    }
                 }
                 Platform::Macos => {
-                    let plist = launchd_plist(&exe, &data);
+                    let plist =
+                        launchd_plist(&exe, &data, if system { run_as.as_deref() } else { None });
                     if print {
                         print!("{plist}");
                         return Ok(());
                     }
-                    let path = launchd_path();
+                    let path = launchd_path(system);
                     if let Some(p) = path.parent() {
                         std::fs::create_dir_all(p)?;
                     }
                     std::fs::create_dir_all(data.join("logs"))?;
+                    if system {
+                        run(
+                            "chown",
+                            &[
+                                "-R",
+                                run_as.as_deref().unwrap_or_default(),
+                                &data.to_string_lossy(),
+                            ],
+                        )?;
+                    }
                     std::fs::write(&path, plist)?;
                     run("launchctl", &["load", "-w", &path.to_string_lossy()])?;
                     println!(
@@ -223,25 +348,38 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
                             data = data.display()
                         )
                     );
+                    if !system {
+                        println!("{}", t!("server.service.agent_note"));
+                    }
                 }
                 Platform::Windows => {
-                    let args = windows_task_args(&exe, &data);
+                    let who = run_as.unwrap_or_else(current_user);
+                    let task = windows_task_xml(&exe, &data, &who);
                     if print {
-                        println!(
-                            "schtasks {}",
-                            args.iter()
-                                .map(|a| if a.contains(' ') {
-                                    format!("\"{}\"", a.replace('"', "\\\""))
-                                } else {
-                                    a.clone()
-                                })
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                        );
+                        print!("{task}");
                         return Ok(());
                     }
-                    let a: Vec<&str> = args.iter().map(String::as_str).collect();
-                    run("schtasks", &a)?;
+                    let file = std::env::temp_dir().join("end-ship-gateway-task.xml");
+                    // schtasks は UTF-16 の XML を読む
+                    let mut bytes = vec![0xFF, 0xFE];
+                    for u in task.encode_utf16() {
+                        bytes.extend_from_slice(&u.to_le_bytes());
+                    }
+                    std::fs::write(&file, bytes)?;
+                    let r = run(
+                        "schtasks",
+                        &[
+                            "/Create",
+                            "/F",
+                            "/TN",
+                            WINDOWS_TASK,
+                            "/XML",
+                            &file.to_string_lossy(),
+                        ],
+                    );
+                    let _ = std::fs::remove_file(&file);
+                    r?;
+                    run("schtasks", &["/Run", "/TN", WINDOWS_TASK])?;
                     println!(
                         "{}",
                         t!(
@@ -256,22 +394,29 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
         ServiceCmd::Uninstall { user } => match current_platform() {
             Platform::Linux => {
                 let ctl: Vec<&str> = if user { vec!["--user"] } else { vec![] };
-                let _ = run(
-                    "systemctl",
-                    &[ctl.as_slice(), &["disable", "--now", NAME]].concat(),
-                );
                 let path = systemd_path(user);
-                let _ = std::fs::remove_file(&path);
-                let _ = run("systemctl", &[ctl.as_slice(), &["daemon-reload"]].concat());
+                if path.exists() {
+                    run(
+                        "systemctl",
+                        &[ctl.as_slice(), &["disable", "--now", NAME]].concat(),
+                    )?;
+                }
+                remove(&path)?;
+                run("systemctl", &[ctl.as_slice(), &["daemon-reload"]].concat())?;
                 println!("{}", t!("server.service.removed"));
             }
             Platform::Macos => {
-                let path = launchd_path();
-                let _ = run("launchctl", &["unload", "-w", &path.to_string_lossy()]);
-                let _ = std::fs::remove_file(path);
+                for system in [true, false] {
+                    let path = launchd_path(system);
+                    if path.exists() {
+                        run("launchctl", &["unload", "-w", &path.to_string_lossy()])?;
+                        remove(&path)?;
+                    }
+                }
                 println!("{}", t!("server.service.removed"));
             }
             Platform::Windows => {
+                let _ = run("schtasks", &["/End", "/TN", WINDOWS_TASK]);
                 run("schtasks", &["/Delete", "/F", "/TN", WINDOWS_TASK])?;
                 println!("{}", t!("server.service.removed"));
             }
@@ -279,10 +424,10 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
         ServiceCmd::Status { user } => match current_platform() {
             Platform::Linux => {
                 let ctl: Vec<&str> = if user { vec!["--user"] } else { vec![] };
-                run(
-                    "systemctl",
-                    &[ctl.as_slice(), &["status", "--no-pager", NAME]].concat(),
-                )?;
+                // 止まっているときも状態を表示したいので、終了コードは見ない
+                let _ = Command::new("systemctl")
+                    .args([ctl.as_slice(), &["status", "--no-pager", NAME]].concat())
+                    .status();
             }
             Platform::Macos => run("launchctl", &["list", LAUNCHD_LABEL])?,
             Platform::Windows => run("schtasks", &["/Query", "/TN", WINDOWS_TASK])?,

@@ -10,19 +10,21 @@
    REPO=<owner>/<repo> VERSION=0.1.0 docker compose up -d
    ```
 
-2. サーバを登録する（MC サーバのデータは Gateway のコンテナの `/server` に見えています）
-
-   ```sh
-   docker compose exec gateway end-ship-gateway register survival --dir /server --name "みんなのサバイバル"
-   ```
-
-   表示された接続コードを参加者に共有します。公開 URL を設定していないと、接続コードはコンテナの待ち受けアドレスを指します。先に設定してください。
+2. 公開 URL を設定する（接続コードに入ります。設定しないと、接続コードはコンテナの待ち受けアドレスを指してしまいます）
 
    ```sh
    docker compose exec gateway end-ship-gateway config set public_url https://mc.example.com/endship
    ```
 
-3. 管理画面を開く
+3. MC サーバの初回の起動が終わってから（`libraries/` ができてから）、サーバを登録する。MC サーバのデータは Gateway のコンテナの `/server` に見えています
+
+   ```sh
+   docker compose exec gateway end-ship-gateway register survival --dir /server --name "みんなのサバイバル"
+   ```
+
+   表示された接続コードを参加者に共有します。バージョンを検出できないときは `--mc 1.21.1 --loader fabric --loader-version <版>` を付けます。
+
+4. 管理画面を開く
 
    ```sh
    docker compose exec gateway end-ship-gateway gui --no-open

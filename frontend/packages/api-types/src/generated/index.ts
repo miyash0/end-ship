@@ -47,4 +47,5 @@ export type { TokenResponse } from "./TokenResponse";
 export type { UntrackedFile } from "./UntrackedFile";
 export type { UntrackedResponse } from "./UntrackedResponse";
 export type { UpdateGatewayRequest } from "./UpdateGatewayRequest";
+export type { UpdateInfo } from "./UpdateInfo";
 export type { UploadResponse } from "./UploadResponse";

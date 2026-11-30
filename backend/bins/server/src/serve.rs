@@ -74,9 +74,14 @@ pub async fn serve(
             );
         }
     }
-    tokio::spawn(async {
+    let a2 = app.clone();
+    tokio::spawn(async move {
         if let Some((v, page)) = crate::update::check().await {
             tracing::info!("{}", t!("common.update_available", version = v, url = page));
+            *a2.update.write().unwrap() = Some(es_api::admin::UpdateInfo {
+                version: v,
+                url: page,
+            });
         }
     });
     let public = tokio::net::TcpListener::bind(public_addr).await?;

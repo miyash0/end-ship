@@ -353,3 +353,9 @@ pub struct OutdatedItem {
     pub from: String,
     pub to: String,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub url: String,
+}

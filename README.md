@@ -19,7 +19,7 @@ Minecraft サーバの MOD 構成を、参加者のクライアントへ配布�
    end-ship-gateway serve
    ```
 
-   公開 API は既定で `127.0.0.1:25590`、管理画面は `127.0.0.1:25591` で待ち受けます。公開 API は、リバースプロキシ・Tailscale Serve / Funnel・ポート開放などで外に出してください（Gateway は通信を暗号化しません）。常駐させるには `end-ship-gateway service install`（Linux は `sudo` で実行するとシステムのサービス、`--user` でユーザのサービス）
+   公開 API は既定で `127.0.0.1:25590`、管理画面は `127.0.0.1:25591` で待ち受けます。公開 API は、リバースプロキシ・Tailscale Serve / Funnel・ポート開放などで外に出してください（Gateway は通信を暗号化しません）。常駐させるには `sudo end-ship-gateway service install --run-as <MC サーバのユーザ>` を使います（Linux は systemd、Mac は LaunchDaemon、Windows はタスク スケジューラ）。Linux のシステムのサービスはデータを `/var/lib/end-ship-gateway` に置くので、以降の CLI は `sudo -u <ユーザ> end-ship-gateway --data-dir /var/lib/end-ship-gateway …` の形で実行します。ユーザのサービスにするときは `end-ship-gateway service install --user`（`loginctl enable-linger $USER` も実行）
 3. サーバを登録する。MC と Loader のバージョンはサーバのディレクトリから検出します
 
    ```sh

@@ -72,8 +72,82 @@ fn service_install_print_for_launchd_and_windows() {
         .output()
         .unwrap();
     let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("<BootTrigger>") && s.contains("serve"), "{s}");
+}
+
+#[test]
+fn system_unit_pins_the_data_dir_and_escapes_dollars() {
+    let out = Command::cargo_bin("end-ship-gateway")
+        .unwrap()
+        .args([
+            "--data-dir",
+            "/srv/$gw",
+            "service",
+            "install",
+            "--print",
+            "--platform",
+            "linux",
+            "--run-as",
+            "mc",
+        ])
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&out.stdout);
     assert!(
-        s.contains("schtasks") && s.contains("ONSTART") && s.contains("serve"),
+        s.contains("Environment=\"END_SHIP_GATEWAY_DATA_DIR=/srv/$$gw\""),
+        "{s}"
+    );
+    assert!(s.contains("--data-dir \"/srv/$$gw\""), "{s}");
+}
+
+#[test]
+fn windows_task_has_no_time_limit_and_restarts() {
+    let out = Command::cargo_bin("end-ship-gateway")
+        .unwrap()
+        .args([
+            "--data-dir",
+            "C:\\d\\",
+            "service",
+            "install",
+            "--print",
+            "--platform",
+            "windows",
+        ])
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        s.contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>")
+            && s.contains("<RestartOnFailure>")
+            && s.contains("<BootTrigger>"),
+        "{s}"
+    );
+    assert!(
+        s.contains("C:\\d&quot; serve"),
+        "trailing backslash trimmed: {s}"
+    );
+}
+
+#[test]
+fn macos_system_install_is_a_launch_daemon_with_a_user() {
+    let out = Command::cargo_bin("end-ship-gateway")
+        .unwrap()
+        .args([
+            "--data-dir",
+            "/d",
+            "service",
+            "install",
+            "--print",
+            "--platform",
+            "macos",
+            "--run-as",
+            "mc",
+        ])
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        s.contains("<key>UserName</key>") && s.contains("<string>mc</string>"),
         "{s}"
     );
 }

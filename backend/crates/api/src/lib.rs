@@ -36,6 +36,7 @@ pub fn export_types(dir: &Path) -> Result<(), ts_rs::ExportError> {
     UntrackedResponse::export_all_to(dir)?;
     IgnoreRequest::export_all_to(dir)?;
     OutdatedItem::export_all_to(dir)?;
+    UpdateInfo::export_all_to(dir)?;
     ConfigSetRequest::export_all_to(dir)?;
     Ok(())
 }

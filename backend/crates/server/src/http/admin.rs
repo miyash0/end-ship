@@ -53,6 +53,7 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
         .route("/gateways/{id}/untracked", get(untracked::<S>))
         .route("/gateways/{id}/untracked/ignore", post(ignore::<S>))
         .route("/gateways/{id}/untracked/restore", post(restore::<S>))
+        .route("/update", get(update_info::<S>))
         .route("/detect", post(detect))
         .route("/config", get(config::<S>).patch(set_config::<S>))
         .route(
@@ -376,4 +377,8 @@ async fn restore<S: ModSource + 'static>(
 ) -> Result<Json<serde_json::Value>> {
     app.restore(&id, &r.file).await?;
     Ok(Json(serde_json::json!({})))
+}
+
+async fn update_info<S: ModSource + 'static>(State(app): St<S>) -> Json<Option<UpdateInfo>> {
+    Json(app.update.read().unwrap().clone())
 }
