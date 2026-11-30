@@ -45,10 +45,28 @@ export function App() {
     };
   }, [load]);
 
-  const close = () => {
+  const close = useCallback(() => {
     setDialog(null);
     load().catch((e) => setError(String(e)));
-  };
+  }, [load]);
+  const started = useCallback((key: string) => {
+    setDialog(null);
+    // 最初の進捗が届く前から、その行を同期中として扱う
+    setProgress((m) => ({
+      ...m,
+      [key]: { key, phase: "download", done: 0, total: 0, file: null },
+    }));
+  }, []);
+  const finished = useCallback(
+    (key: string) => {
+      setProgress((m) => {
+        const { [key]: _, ...rest } = m;
+        return rest;
+      });
+      load().catch((e) => setError(String(e)));
+    },
+    [load],
+  );
 
   return (
     <div className="app">
@@ -61,7 +79,11 @@ export function App() {
             onClick={() => setDialog({ kind: "add" })}
           />
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         {rows && rows.length === 0 && <p className="muted">{t("gateways.empty")}</p>}
         {rows && rows.length > 0 && (
           <GatewayTable
@@ -81,14 +103,8 @@ export function App() {
         <LaunchFlow
           gwKey={dialog.key}
           onClose={close}
-          onStarted={() => setDialog(null)}
-          onFinished={() => {
-            setProgress((m) => {
-              const { [dialog.key]: _, ...rest } = m;
-              return rest;
-            });
-            load().catch((e) => setError(String(e)));
-          }}
+          onStarted={started}
+          onFinished={finished}
           onError={setError}
         />
       )}

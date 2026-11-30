@@ -87,7 +87,9 @@ export function GatewayTable(props: {
           {props.rows.map((r) => {
             const s = props.status[r.key];
             const p = props.progress[r.key];
-            const blocked = s && ["disabled", "unauthorized", "too_old"].includes(s.kind);
+            const blocked =
+              Boolean(p) ||
+              (s !== undefined && ["disabled", "unauthorized", "too_old"].includes(s.kind));
             return (
               <tr key={r.key}>
                 <td className="name">{r.display_name}</td>

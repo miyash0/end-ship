@@ -19,6 +19,33 @@ pub struct Gui {
     client: Client,
     /// 確認の画面を出している間の同期の計画（gateway key → 計画）
     prepared: Mutex<HashMap<String, Prepared>>,
+    /// 同期・起動・自分の MOD の変更をしている Gateway（同じインスタンスへの操作を重ねない）
+    busy: std::sync::Mutex<std::collections::HashSet<String>>,
+}
+
+/// 処理の間だけ Gateway を「使用中」にする
+struct Busy<'a> {
+    g: &'a Gui,
+    key: String,
+}
+
+impl Gui {
+    fn lock(&self, key: &str) -> Res<Busy<'_>> {
+        let mut b = self.busy.lock().unwrap();
+        if !b.insert(key.to_string()) {
+            return Err("busy".into());
+        }
+        Ok(Busy {
+            g: self,
+            key: key.to_string(),
+        })
+    }
+}
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        self.g.busy.lock().unwrap().remove(&self.key);
+    }
 }
 
 type Res<T> = Result<T, String>;
@@ -301,9 +328,22 @@ struct ProgressEvent {
     file: Option<String>,
 }
 
-/// 確認した計画で同期し、起動する。計画が無ければ（接続できない場合など）前回の状態で起動する
+/// 確認の画面を閉じたときに、立てた計画を捨てる
 #[tauri::command]
-async fn launch(app: tauri::AppHandle, g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
+async fn discard_plan(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
+    g.prepared.lock().await.remove(&key);
+    Ok(())
+}
+
+/// `sync = true` なら確認した計画で同期してから、`false` なら前回同期した状態のまま起動する
+#[tauri::command]
+async fn launch(
+    app: tauri::AppHandle,
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    sync: bool,
+) -> Res<()> {
+    let _busy = g.lock(&key)?;
     let emit = |phase: &'static str, done: u64, total: u64, file: Option<String>| {
         let _ = app.emit(
             "sync-progress",
@@ -330,7 +370,8 @@ async fn launch(app: tauri::AppHandle, g: tauri::State<'_, Arc<Gui>>, key: Strin
     };
     let b = PrismBackend::new(install);
     let prep = g.prepared.lock().await.remove(&key);
-    if let Some(prep) = prep {
+    if sync {
+        let prep = prep.ok_or_else(|| "no_plan".to_string())?;
         let k = key.clone();
         let app2 = app.clone();
         g.client
@@ -368,6 +409,7 @@ async fn user_mods(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<UserMo
 
 #[tauri::command]
 async fn add_user_mod(g: tauri::State<'_, Arc<Gui>>, key: String, path: String) -> Res<String> {
+    let _busy = g.lock(&key)?;
     g.client
         .add_user_mod(&key, std::path::Path::new(&path))
         .await
@@ -376,6 +418,7 @@ async fn add_user_mod(g: tauri::State<'_, Arc<Gui>>, key: String, path: String) 
 
 #[tauri::command]
 async fn remove_user_mod(g: tauri::State<'_, Arc<Gui>>, key: String, file: String) -> Res<()> {
+    let _busy = g.lock(&key)?;
     g.client.remove_user_mod(&key, &file).await.map_err(err)
 }
 
@@ -386,6 +429,7 @@ async fn force_user_mod(
     file: String,
     on: bool,
 ) -> Res<()> {
+    let _busy = g.lock(&key)?;
     g.client.force_user_mod(&key, &file, on).await.map_err(err)
 }
 
@@ -422,6 +466,7 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             app.manage(Arc::new(Gui {
                 client,
                 prepared: Mutex::new(HashMap::new()),
+                busy: Default::default(),
             }));
             Ok(())
         })
@@ -434,6 +479,7 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             optional_items,
             set_optional,
             prepare_launch,
+            discard_plan,
             launch,
             user_mods,
             add_user_mod,

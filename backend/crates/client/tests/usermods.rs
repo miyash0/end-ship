@@ -115,3 +115,33 @@ async fn user_mods_are_checked_and_can_be_forced() {
     assert!(!inst.join(".end-ship/user/ok.jar").exists());
     assert!(!inst.join("minecraft/mods/ok.jar").exists());
 }
+
+#[tokio::test]
+async fn user_mods_added_before_the_first_sync_are_listed_and_duplicates_flagged() {
+    let (_g, t, c, key) = setup().await;
+    let src = t.path().join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("map.jar"), fabric_jar("map", "*", &[])).unwrap();
+    std::fs::write(src.join("map2.jar"), fabric_jar("map", "*", &[])).unwrap();
+    c.add_user_mod(&key, &src.join("map.jar")).await.unwrap();
+    assert_eq!(
+        c.user_mods(&key).await.unwrap().len(),
+        1,
+        "listed before any sync"
+    );
+    c.add_user_mod(&key, &src.join("map2.jar")).await.unwrap();
+    let p = c.find(None).await.unwrap();
+    let prep = c.prepare(&p, &NotRunning).await.unwrap();
+    c.apply(&prep, &|_| {}).await.unwrap();
+    let mods = c.user_mods(&key).await.unwrap();
+    let enabled = mods
+        .iter()
+        .filter(|m| m.state == UserModState::Enabled)
+        .count();
+    assert_eq!(
+        enabled, 1,
+        "two user mods with the same mod id: only one is used"
+    );
+    // 記録に無い名前は消せない
+    assert!(c.remove_user_mod(&key, "../../x").await.is_err());
+}

@@ -21,8 +21,12 @@ export function OptionalList({
       .catch((e) => setError(String(e)));
   }, [gwKey, onLoaded]);
   const toggle = async (i: OptionalItem, on: boolean) => {
-    await api.setOptional(gwKey, i.item_id, on);
-    setItems(await api.optional(gwKey));
+    try {
+      await api.setOptional(gwKey, i.item_id, on);
+      setItems(await api.optional(gwKey));
+    } catch (e) {
+      setError(String(e));
+    }
   };
   if (error) return <p className="error">{error}</p>;
   if (!items) return null;

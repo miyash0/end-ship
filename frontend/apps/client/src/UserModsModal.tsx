@@ -2,7 +2,7 @@ import { useTranslation } from "@end-ship/i18n";
 import { IconButton, Modal } from "@end-ship/ui";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useState } from "react";
-import { type UserMod, api } from "./api";
+import { type UserMod, api, errorMessage } from "./api";
 
 export function UserModsModal({ gwKey, onClose }: { gwKey: string; onClose: () => void }) {
   const { t } = useTranslation("client");
@@ -12,8 +12,8 @@ export function UserModsModal({ gwKey, onClose }: { gwKey: string; onClose: () =
     api
       .userMods(gwKey)
       .then(setMods)
-      .catch((e) => setError(String(e)));
-  }, [gwKey]);
+      .catch((e) => setError(errorMessage(t, e)));
+  }, [gwKey, t]);
   useEffect(() => {
     load();
   }, [load]);
@@ -21,7 +21,7 @@ export function UserModsModal({ gwKey, onClose }: { gwKey: string; onClose: () =
     setError(null);
     f()
       .then(load)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errorMessage(t, e)));
   };
   const add = () =>
     run(async () => {

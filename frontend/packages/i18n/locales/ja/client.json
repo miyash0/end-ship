@@ -95,7 +95,9 @@
     "never_synced": "まだ一度も同期していないため、Gateway に接続できないと起動できません。",
     "unauthorized": "接続できません（token が無効になったか、サーバが削除された可能性があります）。",
     "disabled": "このサーバは現在無効です: {{message}}",
-    "generic": "エラー: {{message}}"
+    "generic": "エラー: {{message}}",
+    "too_old": "この Gateway に接続するには End Ship {{min}} 以降が必要です。",
+    "busy": "この Gateway は同期中です。終わるまでお待ちください。"
   },
   "common": {
     "close": "閉じる",

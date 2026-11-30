@@ -75,6 +75,7 @@ beforeEach(() => {
     set_optional: () => null,
     prepare_launch: () => plan,
     launch: () => null,
+    discard_plan: () => null,
     change_list: () => [{ kind: "updated", title: "Sodium", from: "0.5.11", to: "0.6.0" }],
     add_gateway: () => ({ key: "new", plain_http: false, token_fallback: false }),
   };
@@ -148,4 +149,31 @@ test("shows the list of changes", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "構成の変更 6 件" }));
   expect(await screen.findByText("Sodium")).toBeInTheDocument();
   expect(screen.getByText("0.5.11 → 0.6.0")).toBeInTheDocument();
+});
+
+test("an unreachable gateway offers to start without syncing, and failures are shown", async () => {
+  handlers.optional_items = () => [];
+  handlers.prepare_launch = () => {
+    throw "unreachable";
+  };
+  handlers.launch = () => {
+    throw "never_synced";
+  };
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  fireEvent.click(firstPlay());
+  fireEvent.click(await screen.findByRole("button", { name: "起動する" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("まだ一度も同期していないため");
+  expect(calls.find((c) => c.cmd === "launch")?.args?.sync).toBe(false);
+});
+
+test("closing the confirmation discards the plan", async () => {
+  handlers.optional_items = () => [];
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  fireEvent.click(firstPlay());
+  await screen.findByRole("dialog", { name: "この内容で起動します" });
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  await waitFor(() => expect(calls.some((c) => c.cmd === "discard_plan")).toBe(true));
+  expect(calls.filter((c) => c.cmd === "prepare_launch").length).toBe(1);
 });

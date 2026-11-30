@@ -147,6 +147,9 @@ impl Client {
     /// 計画どおりに同期し、プロファイルとインスタンスの設定を更新する
     pub async fn apply(&self, p: &Prepared, progress: &(dyn Fn(Progress) + Sync)) -> Result<State> {
         let inst = self.data().instance(&p.profile.instance_id);
+        if prism::is_game_running(&inst) {
+            return Err(Error::GameRunning);
+        }
         let lookup = self.lookup_user_mods(&inst).await;
         let st = sync::apply(
             &p.plan,
@@ -253,6 +256,10 @@ impl Client {
             return Err(Error::GameRunning);
         }
         let Some(m) = sync::load_manifest(&inst)? else {
+            // まだ同期していない: 一覧に出せるよう記録だけ合わせる（確認は同期のときに行う）
+            let mut st = State::load(&inst)?;
+            sync::refresh_user(&mut st, &crate::state::user_dir(&inst))?;
+            st.save(&inst)?;
             return Ok(());
         };
         let selected = sync::selected(&m, &self.choices(&p.key).await?);
@@ -271,7 +278,11 @@ impl Client {
     /// 自分の MOD を追加する（user/ にコピーし、確認をやり直す）
     pub async fn add_user_mod(&self, key: &str, path: &std::path::Path) -> Result<String> {
         let p = self.find(Some(key)).await?;
-        let dir = crate::state::user_dir(&self.data().instance(&p.instance_id));
+        let inst = self.data().instance(&p.instance_id);
+        if prism::is_game_running(&inst) {
+            return Err(Error::GameRunning);
+        }
+        let dir = crate::state::user_dir(&inst);
         std::fs::create_dir_all(&dir)?;
         let name = path
             .file_name()
@@ -291,8 +302,8 @@ impl Client {
     pub async fn remove_user_mod(&self, key: &str, file: &str) -> Result<()> {
         let p = self.find(Some(key)).await?;
         let inst = self.data().instance(&p.instance_id);
-        if file.contains(['/', '\\']) || file == ".." {
-            return Err(Error::Io("invalid file name".into()));
+        if !State::load(&inst)?.user.contains_key(file) {
+            return Err(Error::Io(format!("{file} is not a user mod")));
         }
         std::fs::remove_file(crate::state::user_dir(&inst).join(file))?;
         self.recheck(&p.key).await

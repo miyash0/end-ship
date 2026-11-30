@@ -52,16 +52,23 @@ pub fn check(
         .collect();
 
     let mut metas = HashMap::new();
+    let mut seen_ids: BTreeSet<String> = BTreeSet::new();
     for (name, u) in st.user.iter_mut() {
         let meta = std::fs::read(user_dir.join(name))
             .ok()
             .and_then(|b| es_jar::parse_jar(&b).ok());
         let version = lookup.get(&u.sha512);
         let project = version.map(|v| v.project_id.as_str());
+        // Gateway の MOD と同じもの、または先に並ぶ自分の MOD と同じ mod_id のもの
         let dup = meta
             .as_ref()
-            .is_some_and(|j| managed_ids.contains(&j.mod_id))
+            .is_some_and(|j| managed_ids.contains(&j.mod_id) || seen_ids.contains(&j.mod_id))
             || project.is_some_and(|p| managed_projects.contains(p));
+        if let Some(j) = &meta
+            && !dup
+        {
+            seen_ids.insert(j.mod_id.clone());
+        }
         let incompat = project.is_some_and(|p| incompatible.contains(&ItemId::modrinth(p)))
             || meta
                 .as_ref()

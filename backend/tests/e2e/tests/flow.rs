@@ -147,6 +147,8 @@ async fn gateway_to_end_ship() {
 
     // End Ship
     unsafe { std::env::set_var("END_SHIP_TOKEN_STORE", "file") };
+    // ユーザ MOD の照合は偽の Modrinth に向ける
+    unsafe { std::env::set_var("END_SHIP_MODRINTH_URL", fake.base_url()) };
     let client = Client::open(es_client::paths::DataDir::resolve(Some(
         tmp.path().join("es"),
     )))

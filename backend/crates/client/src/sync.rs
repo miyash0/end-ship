@@ -251,28 +251,7 @@ pub fn assemble(
         })
         .collect();
 
-    // 4. user/ の記録を実際のファイルに合わせる
-    let mut users = BTreeMap::new();
-    for e in std::fs::read_dir(&user)?.flatten() {
-        if !e.path().is_file() {
-            continue;
-        }
-        let name = e.file_name().to_string_lossy().into_owned();
-        let sha = sha512_of(&e.path())?;
-        let prev = st.user.get(&name).filter(|u| u.sha512 == sha).cloned();
-        let entry = prev.unwrap_or_else(|| UserEntry {
-            mod_id: std::fs::read(e.path())
-                .ok()
-                .and_then(|b| es_jar::parse_jar(&b).ok())
-                .map(|j| j.mod_id),
-            sha512: sha,
-            enabled: true,
-            disabled_reason: None,
-            override_: false,
-        });
-        users.insert(name, entry);
-    }
-    st.user = users;
+    refresh_user(&mut st, &user)?;
     crate::usermods::check(&mut st, m, selected, lookup, &user);
 
     // 5. mods/ を組み立て直す。途中で落ちても次回に自分のものと分かるよう、先に記録する
@@ -339,4 +318,31 @@ pub fn load_manifest(instance: &Path) -> Result<Option<Manifest>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
     }
+}
+
+/// user/ の記録を実際のファイルに合わせる（検査はしない）
+pub fn refresh_user(st: &mut State, user: &Path) -> Result<()> {
+    std::fs::create_dir_all(user)?;
+    let mut users = BTreeMap::new();
+    for e in std::fs::read_dir(user)?.flatten() {
+        if !e.path().is_file() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().into_owned();
+        let sha = sha512_of(&e.path())?;
+        let prev = st.user.get(&name).filter(|u| u.sha512 == sha).cloned();
+        let entry = prev.unwrap_or_else(|| UserEntry {
+            mod_id: std::fs::read(e.path())
+                .ok()
+                .and_then(|b| es_jar::parse_jar(&b).ok())
+                .map(|j| j.mod_id),
+            sha512: sha,
+            enabled: true,
+            disabled_reason: None,
+            override_: false,
+        });
+        users.insert(name, entry);
+    }
+    st.user = users;
+    Ok(())
 }

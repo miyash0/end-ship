@@ -24,6 +24,8 @@ jobs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - id: v
         run: echo "version=$(scripts/check-version.sh "$TAG")" >> "$GITHUB_OUTPUT"
 
@@ -42,6 +44,8 @@ jobs:
       OUT: end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json
@@ -111,6 +115,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - name: Install Tauri dependencies
         if: runner.os == 'Linux'
         run: |

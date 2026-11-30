@@ -24,5 +24,9 @@ export function onClient(i: Item): boolean {
 }
 
 export function errorText(e: unknown): string {
+  // ログインしていない（gui の URL を使っていない）ときは、手順を案内する
+  if (e instanceof Error && "status" in e && (e as { status: number }).status === 401) {
+    return "ログインしていません。`end-ship-gateway gui` で表示される URL から開いてください。";
+  }
   return e instanceof Error ? e.message : String(e);
 }

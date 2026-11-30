@@ -1,8 +1,8 @@
 import { useTranslation } from "@end-ship/i18n";
 import { Icon, IconButton, Modal } from "@end-ship/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OptionalList } from "./OptionalModal";
-import { type OptionalItem, type Plan, api, bytes, parseError } from "./api";
+import { type Plan, api, bytes, errorMessage, parseError } from "./api";
 
 type Step =
   | { kind: "loading" }
@@ -14,29 +14,27 @@ type Step =
 export function LaunchFlow(props: {
   gwKey: string;
   onClose: () => void;
-  onStarted: () => void;
-  onFinished: () => void;
+  onStarted: (key: string) => void;
+  onFinished: (key: string) => void;
   onError: (message: string) => void;
 }) {
   const { t } = useTranslation("client");
   const [step, setStep] = useState<Step>({ kind: "loading" });
-  const { gwKey, onClose, onError } = props;
+  const { gwKey } = props;
+  // 親が描画し直しても取り直さないよう、コールバックは ref で持つ
+  const cb = useRef(props);
+  cb.current = props;
+  const tr = useRef(t);
+  tr.current = t;
 
-  const fail = useCallback(
-    (e: unknown) => {
-      const { kind, message } = parseError(e);
-      if (kind === "unreachable") {
-        setStep({ kind: "offline" });
-        return;
-      }
-      const known = ["game_running", "never_synced", "unauthorized", "disabled"];
-      onError(
-        known.includes(kind) ? t(`errors.${kind}`, { message }) : t("errors.generic", { message }),
-      );
-      onClose();
-    },
-    [onClose, onError, t],
-  );
+  const fail = useCallback((e: unknown) => {
+    if (parseError(e).kind === "unreachable") {
+      setStep({ kind: "offline" });
+      return;
+    }
+    cb.current.onError(errorMessage(tr.current, e));
+    cb.current.onClose();
+  }, []);
 
   const prepare = useCallback(() => {
     setStep({ kind: "loading" });
@@ -46,26 +44,35 @@ export function LaunchFlow(props: {
       .catch(fail);
   }, [gwKey, fail]);
 
-  const onLoaded = useCallback(
-    (items: OptionalItem[]) => {
-      if (items.length === 0) prepare();
-      else setStep((s) => (s.kind === "loading" ? { kind: "optional" } : s));
-    },
-    [prepare],
-  );
-
   useEffect(() => {
-    api.optional(gwKey).then(onLoaded).catch(fail);
-  }, [gwKey, onLoaded, fail]);
-
-  const start = () => {
-    props.onStarted();
+    let alive = true;
     api
-      .launch(gwKey)
-      .then(props.onFinished)
+      .optional(gwKey)
+      .then((items) => {
+        if (!alive) return;
+        if (items.length === 0) prepare();
+        else setStep({ kind: "optional" });
+      })
+      .catch((e) => alive && fail(e));
+    return () => {
+      alive = false;
+    };
+  }, [gwKey, prepare, fail]);
+
+  const onClose = () => {
+    api.discardPlan(gwKey).catch(() => {});
+    props.onClose();
+  };
+
+  /** 閉じたあとも結果は App に知らせる（このコンポーネントは先に消える） */
+  const start = (sync: boolean) => {
+    cb.current.onStarted(gwKey);
+    api
+      .launch(gwKey, sync)
+      .then(() => cb.current.onFinished(gwKey))
       .catch((e) => {
-        props.onFinished();
-        fail(e);
+        cb.current.onFinished(gwKey);
+        cb.current.onError(errorMessage(tr.current, e));
       });
   };
 
@@ -96,7 +103,7 @@ export function LaunchFlow(props: {
         closeLabel={t("common.close")}
         lead={t("errors.unreachable")}
         actions={
-          <button type="button" className="primary" onClick={start}>
+          <button type="button" className="primary" onClick={() => start(false)}>
             {t("common.yes")}
           </button>
         }
@@ -124,7 +131,7 @@ export function LaunchFlow(props: {
           className="primary play"
           title={t("gateways.play")}
           aria-label={t("gateways.play")}
-          onClick={start}
+          onClick={() => start(true)}
         >
           <Icon name="play" />
         </button>

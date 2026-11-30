@@ -61,7 +61,8 @@ export const api = {
   setOptional: (key: string, itemId: string, enabled: boolean) =>
     invoke<void>("set_optional", { key, itemId, enabled }),
   prepare: (key: string) => invoke<Plan>("prepare_launch", { key }),
-  launch: (key: string) => invoke<void>("launch", { key }),
+  launch: (key: string, sync: boolean) => invoke<void>("launch", { key, sync }),
+  discardPlan: (key: string) => invoke<void>("discard_plan", { key }),
   userMods: (key: string) => invoke<UserMod[]>("user_mods", { key }),
   addUserMod: (key: string, path: string) => invoke<string>("add_user_mod", { key, path }),
   removeUserMod: (key: string, file: string) => invoke<void>("remove_user_mod", { key, file }),
@@ -101,4 +102,25 @@ export function parseError(e: unknown): { kind: string; message: string } {
   if (i > 0 && known.includes(s.slice(0, i)))
     return { kind: s.slice(0, i), message: s.slice(i + 1) };
   return { kind: s, message: s };
+}
+
+const knownErrors = [
+  "game_running",
+  "never_synced",
+  "unauthorized",
+  "disabled",
+  "too_old",
+  "busy",
+  "unreachable",
+];
+
+/** エラーを利用者向けの文にする（t は client の名前空間） */
+export function errorMessage(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  e: unknown,
+): string {
+  const { kind, message } = parseError(e);
+  return knownErrors.includes(kind)
+    ? t(`errors.${kind}`, { message, min: message })
+    : t("errors.generic", { message });
 }
