@@ -13,7 +13,11 @@ impl DataDir {
     /// `--data-dir` ＞ 環境変数 ＞ OS の既定値。相対パスは絶対パスに直す。
     pub fn resolve(flag: Option<PathBuf>) -> DataDir {
         let root = flag
-            .or_else(|| std::env::var_os(ENV_DATA_DIR).filter(|v| !v.is_empty()).map(PathBuf::from))
+            .or_else(|| {
+                std::env::var_os(ENV_DATA_DIR)
+                    .filter(|v| !v.is_empty())
+                    .map(PathBuf::from)
+            })
             .unwrap_or_else(|| {
                 directories::BaseDirs::new()
                     .map(|b| b.data_dir().to_path_buf())
@@ -25,7 +29,9 @@ impl DataDir {
     }
 
     pub fn at(root: &Path) -> DataDir {
-        DataDir { root: root.to_path_buf() }
+        DataDir {
+            root: root.to_path_buf(),
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -51,7 +57,9 @@ impl DataDir {
     }
     /// `files/<先頭 2 文字>/<sha512>`
     pub fn stored_file(&self, sha512: &str) -> PathBuf {
-        self.files().join(&sha512[..2.min(sha512.len())]).join(sha512)
+        self.files()
+            .join(&sha512[..2.min(sha512.len())])
+            .join(sha512)
     }
     /// ダウンロードした jar のキャッシュ: `cache/jars/<sha512>`
     pub fn cached_jar(&self, sha512: &str) -> PathBuf {
@@ -59,7 +67,13 @@ impl DataDir {
     }
 
     pub fn ensure(&self) -> io::Result<()> {
-        for d in [self.root.clone(), self.files(), self.cache(), self.cache().join("jars"), self.logs()] {
+        for d in [
+            self.root.clone(),
+            self.files(),
+            self.cache(),
+            self.cache().join("jars"),
+            self.logs(),
+        ] {
             std::fs::create_dir_all(d)?;
         }
         Ok(())

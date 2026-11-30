@@ -18,10 +18,22 @@ impl IntoResponse for Error {
         if status.is_server_error() {
             tracing::error!(code = self.code, "{}", self.message);
         }
-        (status, Json(ApiError { code: self.code.to_string(), message: self.message })).into_response()
+        (
+            status,
+            Json(ApiError {
+                code: self.code.to_string(),
+                message: self.message,
+            }),
+        )
+            .into_response()
     }
 }
 
 pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
-    headers.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ").map(str::trim)
+    headers
+        .get("authorization")?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+        .map(str::trim)
 }

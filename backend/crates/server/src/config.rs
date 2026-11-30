@@ -71,11 +71,20 @@ impl Config {
     }
 
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), ConfigError> {
-        let invalid = |reason: String| ConfigError::InvalidValue { key: key.into(), reason };
+        let invalid = |reason: String| ConfigError::InvalidValue {
+            key: key.into(),
+            reason,
+        };
         match key {
-            "listen" => self.listen = value.parse().map_err(|e: std::net::AddrParseError| invalid(e.to_string()))?,
+            "listen" => {
+                self.listen = value
+                    .parse()
+                    .map_err(|e: std::net::AddrParseError| invalid(e.to_string()))?
+            }
             "admin_listen" => {
-                self.admin_listen = value.parse().map_err(|e: std::net::AddrParseError| invalid(e.to_string()))?
+                self.admin_listen = value
+                    .parse()
+                    .map_err(|e: std::net::AddrParseError| invalid(e.to_string()))?
             }
             "public_url" => {
                 if value.is_empty() {

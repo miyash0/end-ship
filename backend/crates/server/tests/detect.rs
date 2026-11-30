@@ -14,7 +14,14 @@ fn fabric() {
     mk(t.path(), "libraries/net/minecraft/server/1.21.1");
     let r = detect(t.path());
     let tg = r.target.unwrap();
-    assert_eq!((tg.mc_version.as_str(), tg.loader, tg.loader_version.as_str()), ("1.21.1", Loader::Fabric, "0.16.5"));
+    assert_eq!(
+        (
+            tg.mc_version.as_str(),
+            tg.loader,
+            tg.loader_version.as_str()
+        ),
+        ("1.21.1", Loader::Fabric, "0.16.5")
+    );
 }
 
 #[test]
@@ -44,7 +51,14 @@ fn forge() {
     let t = tempfile::tempdir().unwrap();
     mk(t.path(), "libraries/net/minecraftforge/forge/1.20.1-47.3.0");
     let tg = detect(t.path()).target.unwrap();
-    assert_eq!((tg.mc_version.as_str(), tg.loader, tg.loader_version.as_str()), ("1.20.1", Loader::Forge, "47.3.0"));
+    assert_eq!(
+        (
+            tg.mc_version.as_str(),
+            tg.loader,
+            tg.loader_version.as_str()
+        ),
+        ("1.20.1", Loader::Forge, "47.3.0")
+    );
 }
 
 #[test]
@@ -52,9 +66,20 @@ fn neoforge_prefers_run_script_reference() {
     let t = tempfile::tempdir().unwrap();
     mk(t.path(), "libraries/net/neoforged/neoforge/21.1.50");
     mk(t.path(), "libraries/net/neoforged/neoforge/21.1.77");
-    std::fs::write(t.path().join("run.sh"), "java @libraries/net/neoforged/neoforge/21.1.50/unix_args.txt \"$@\"\n").unwrap();
+    std::fs::write(
+        t.path().join("run.sh"),
+        "java @libraries/net/neoforged/neoforge/21.1.50/unix_args.txt \"$@\"\n",
+    )
+    .unwrap();
     let tg = detect(t.path()).target.unwrap();
-    assert_eq!((tg.mc_version.as_str(), tg.loader, tg.loader_version.as_str()), ("1.21.1", Loader::NeoForge, "21.1.50"));
+    assert_eq!(
+        (
+            tg.mc_version.as_str(),
+            tg.loader,
+            tg.loader_version.as_str()
+        ),
+        ("1.21.1", Loader::NeoForge, "21.1.50")
+    );
 }
 
 #[test]

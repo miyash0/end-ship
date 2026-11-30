@@ -51,7 +51,15 @@ async fn run(
 ) -> (Result<Vec<Item>, ResolveError>, es_modrinth::FakeHandle) {
     let h = f.start().await;
     let c = ModrinthClient::new(&h.base_url());
-    let r = resolve(&c, &ResolveRequest { target: t, entries, locked: Default::default() }).await;
+    let r = resolve(
+        &c,
+        &ResolveRequest {
+            target: t,
+            entries,
+            locked: Default::default(),
+        },
+    )
+    .await;
     (r, h)
 }
 
@@ -512,7 +520,14 @@ async fn locked_versions_are_kept_when_compatible() {
     old_b.date_published = "2020-01-01T00:00:00Z".into();
     f.add_version(old_b, b"bo".to_vec());
     f.add_version(ver("b-new", "B", vec![]), b"bn".to_vec());
-    f.add_version(ver("a1", "A", vec![dep(Some("B"), None, DependencyType::Required)]), b"a".to_vec());
+    f.add_version(
+        ver(
+            "a1",
+            "A",
+            vec![dep(Some("B"), None, DependencyType::Required)],
+        ),
+        b"a".to_vec(),
+    );
     let mut forge_only = fake::version("a-forge", "A", "x", &["forge"], &["1.21.1"]);
     forge_only.date_published = "2019-01-01T00:00:00Z".into();
     f.add_version(forge_only, b"af".to_vec());
@@ -522,9 +537,22 @@ async fn locked_versions_are_kept_when_compatible() {
     locked.insert("B".to_string(), "b-old".to_string());
     // 互換性の無い固定は無視して選び直す
     locked.insert("A".to_string(), "a-forge".to_string());
-    let req = ResolveRequest { target: target(Loader::Fabric), entries: vec![entry("A", Requirement::Required)], locked };
+    let req = ResolveRequest {
+        target: target(Loader::Fabric),
+        entries: vec![entry("A", Requirement::Required)],
+        locked,
+    };
     let items = resolve(&c, &req).await.unwrap();
-    let vid = |id| find(&items, id).mod_info.as_ref().unwrap().version.modrinth_version_id.clone().unwrap();
+    let vid = |id| {
+        find(&items, id)
+            .mod_info
+            .as_ref()
+            .unwrap()
+            .version
+            .modrinth_version_id
+            .clone()
+            .unwrap()
+    };
     assert_eq!(vid("B"), "b-old");
     assert_eq!(vid("A"), "a1");
 }

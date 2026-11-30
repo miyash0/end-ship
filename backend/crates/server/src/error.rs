@@ -15,7 +15,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
     pub fn new(status: u16, code: &'static str, message: impl Into<String>) -> Error {
-        Error { status, code, message: message.into() }
+        Error {
+            status,
+            code,
+            message: message.into(),
+        }
     }
     pub fn bad_request(code: &'static str, message: impl Into<String>) -> Error {
         Error::new(400, code, message)
@@ -30,7 +34,10 @@ impl Error {
         Error::new(500, "internal", message)
     }
     pub fn gateway_not_found(id: &str) -> Error {
-        Error::not_found("gateway_not_found", format!("gateway {id} is not registered"))
+        Error::not_found(
+            "gateway_not_found",
+            format!("gateway {id} is not registered"),
+        )
     }
 }
 
@@ -56,7 +63,11 @@ impl From<ResolveError> for Error {
             ResolveError::Conflicts(_) => "conflicts",
             ResolveError::Source(_) => "source_unavailable",
         };
-        let status = if matches!(e, ResolveError::Source(_)) { 502 } else { 422 };
+        let status = if matches!(e, ResolveError::Source(_)) {
+            502
+        } else {
+            422
+        };
         Error::new(status, code, e.to_string())
     }
 }

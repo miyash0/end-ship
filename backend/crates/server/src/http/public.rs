@@ -35,7 +35,11 @@ fn unauthorized() -> Error {
 }
 
 /// token を確かめる。Gateway ID が無い場合も同じ 401 を返す。無効なら token が正しい相手にだけ 503。
-async fn authorize<S: ModSource + 'static>(app: &App<S>, id: &str, headers: &HeaderMap) -> Result<ServerRow> {
+async fn authorize<S: ModSource + 'static>(
+    app: &App<S>,
+    id: &str,
+    headers: &HeaderMap,
+) -> Result<ServerRow> {
     let tok = bearer(headers).ok_or_else(unauthorized)?.to_string();
     let id2 = id.to_string();
     let (server, tokens) = app
@@ -63,7 +67,11 @@ async fn authorize<S: ModSource + 'static>(app: &App<S>, id: &str, headers: &Hea
         app.db.call(move |c| db::tokens::touch(c, tid, now)).await?;
     }
     if !server.enabled {
-        return Err(Error::new(503, "gateway_disabled", server.disabled_message.clone().unwrap_or_default()));
+        return Err(Error::new(
+            503,
+            "gateway_disabled",
+            server.disabled_message.clone().unwrap_or_default(),
+        ));
     }
     Ok(server)
 }
@@ -76,7 +84,11 @@ async fn info() -> Json<InfoResponse> {
     })
 }
 
-async fn profile<S: ModSource + 'static>(State(app): St<S>, Path(id): Path<String>, h: HeaderMap) -> Result<Json<GatewayProfile>> {
+async fn profile<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<GatewayProfile>> {
     let s = authorize(&app, &id, &h).await?;
     let rev = app.published(&id).await?;
     Ok(Json(GatewayProfile {
@@ -88,7 +100,11 @@ async fn profile<S: ModSource + 'static>(State(app): St<S>, Path(id): Path<Strin
     }))
 }
 
-async fn manifest<S: ModSource + 'static>(State(app): St<S>, Path(id): Path<String>, h: HeaderMap) -> Result<Json<Manifest>> {
+async fn manifest<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<Manifest>> {
     authorize(&app, &id, &h).await?;
     Ok(Json(app.manifest(&id).await?))
 }
@@ -100,7 +116,12 @@ async fn file<S: ModSource + 'static>(
 ) -> Result<Response> {
     authorize(&app, &id, &h).await?;
     let rev = app.published(&id).await?;
-    let not_found = || Error::not_found("file_not_found", "file is not part of the published revision");
+    let not_found = || {
+        Error::not_found(
+            "file_not_found",
+            "file is not part of the published revision",
+        )
+    };
     let item = rev
         .lock
         .items
@@ -113,7 +134,10 @@ async fn file<S: ModSource + 'static>(
     Ok((
         [
             (header::CONTENT_TYPE, "application/octet-stream".to_string()),
-            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\"")),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            ),
         ],
         bytes,
     )

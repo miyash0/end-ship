@@ -9,13 +9,22 @@ use crate::error::{Error, Result};
 use crate::paths::DataDir;
 
 /// キャッシュに無ければ取得し、ハッシュを確かめてから置く。キャッシュのパスを返す。
-pub async fn fetch_jar(http: &reqwest::Client, data: &DataDir, url: &str, hashes: &Hashes) -> Result<PathBuf> {
+pub async fn fetch_jar(
+    http: &reqwest::Client,
+    data: &DataDir,
+    url: &str,
+    hashes: &Hashes,
+) -> Result<PathBuf> {
     let dest = data.cached_jar(&hashes.sha512);
     if dest.exists() {
         return Ok(dest);
     }
     let fail = |m: String| Error::new(502, "download_failed", m);
-    let resp = http.get(url).send().await.map_err(|e| fail(format!("{url}: {e}")))?;
+    let resp = http
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| fail(format!("{url}: {e}")))?;
     if !resp.status().is_success() {
         return Err(fail(format!("{url}: HTTP {}", resp.status())));
     }

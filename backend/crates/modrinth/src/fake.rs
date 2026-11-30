@@ -38,7 +38,11 @@ impl FakeHandle {
     /// 配る jar の中身だけを差し替える（ハッシュは変えない。改ざんのテスト用）。
     pub fn replace_jar(&self, version_id: &str, jar: Vec<u8>) {
         let mut d = self.data.write().unwrap();
-        let key = d.jars.keys().find(|k| k.starts_with(&format!("{version_id}/"))).cloned();
+        let key = d
+            .jars
+            .keys()
+            .find(|k| k.starts_with(&format!("{version_id}/")))
+            .cloned();
         if let Some(k) = key {
             d.jars.insert(k, jar);
         }

@@ -31,5 +31,7 @@ pub fn load_or_create(data: &DataDir) -> io::Result<String> {
 
 /// 既にあるトークンを読むだけ（CLI 用）。
 pub fn read(data: &DataDir) -> io::Result<String> {
-    Ok(std::fs::read_to_string(data.admin_token())?.trim().to_string())
+    Ok(std::fs::read_to_string(data.admin_token())?
+        .trim()
+        .to_string())
 }

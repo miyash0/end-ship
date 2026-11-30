@@ -20,13 +20,32 @@ fn read(r: &rusqlite::Row) -> rusqlite::Result<(u64, String, String, Option<Stri
 }
 
 fn to_row(t: (u64, String, String, Option<String>, i64)) -> DbResult<RevisionRow> {
-    Ok(RevisionRow { revision: t.0, lock: serde_json::from_str(&t.1)?, state: t.2, note: t.3, created_at: t.4 })
+    Ok(RevisionRow {
+        revision: t.0,
+        lock: serde_json::from_str(&t.1)?,
+        state: t.2,
+        note: t.3,
+        created_at: t.4,
+    })
 }
 
 /// 次の番号でリビジョンを保存する。`lock.revision` はその番号に書き換えて保存する。番号は再利用しない。
-pub fn insert(c: &Connection, gateway_id: &str, lock: &Lockfile, state: &str, note: Option<&str>) -> DbResult<u64> {
-    let n: u64 = c.query_row("SELECT next_revision FROM servers WHERE gateway_id = ?1", [gateway_id], |r| r.get(0))?;
-    c.execute("UPDATE servers SET next_revision = ?2 WHERE gateway_id = ?1", params![gateway_id, n + 1])?;
+pub fn insert(
+    c: &Connection,
+    gateway_id: &str,
+    lock: &Lockfile,
+    state: &str,
+    note: Option<&str>,
+) -> DbResult<u64> {
+    let n: u64 = c.query_row(
+        "SELECT next_revision FROM servers WHERE gateway_id = ?1",
+        [gateway_id],
+        |r| r.get(0),
+    )?;
+    c.execute(
+        "UPDATE servers SET next_revision = ?2 WHERE gateway_id = ?1",
+        params![gateway_id, n + 1],
+    )?;
     let mut lock = lock.clone();
     lock.revision = n;
     c.execute(
@@ -37,18 +56,29 @@ pub fn insert(c: &Connection, gateway_id: &str, lock: &Lockfile, state: &str, no
 }
 
 fn one(c: &Connection, sql: &str, gateway_id: &str) -> DbResult<Option<RevisionRow>> {
-    c.query_row(sql, [gateway_id], read).optional()?.map(to_row).transpose()
+    c.query_row(sql, [gateway_id], read)
+        .optional()?
+        .map(to_row)
+        .transpose()
 }
 
 /// 未公開を含む最新
 pub fn latest(c: &Connection, gateway_id: &str) -> DbResult<Option<RevisionRow>> {
-    one(c, &format!("SELECT {COLS} FROM revisions WHERE gateway_id = ?1 ORDER BY revision DESC LIMIT 1"), gateway_id)
+    one(
+        c,
+        &format!(
+            "SELECT {COLS} FROM revisions WHERE gateway_id = ?1 ORDER BY revision DESC LIMIT 1"
+        ),
+        gateway_id,
+    )
 }
 
 pub fn latest_published(c: &Connection, gateway_id: &str) -> DbResult<Option<RevisionRow>> {
     one(
         c,
-        &format!("SELECT {COLS} FROM revisions WHERE gateway_id = ?1 AND state = 'published' ORDER BY revision DESC LIMIT 1"),
+        &format!(
+            "SELECT {COLS} FROM revisions WHERE gateway_id = ?1 AND state = 'published' ORDER BY revision DESC LIMIT 1"
+        ),
         gateway_id,
     )
 }
@@ -65,8 +95,12 @@ pub fn get(c: &Connection, gateway_id: &str, revision: u64) -> DbResult<Option<R
 }
 
 pub fn list(c: &Connection, gateway_id: &str) -> DbResult<Vec<RevisionRow>> {
-    let mut st = c.prepare(&format!("SELECT {COLS} FROM revisions WHERE gateway_id = ?1 ORDER BY revision DESC"))?;
-    let rows: Vec<_> = st.query_map([gateway_id], read)?.collect::<Result<_, _>>()?;
+    let mut st = c.prepare(&format!(
+        "SELECT {COLS} FROM revisions WHERE gateway_id = ?1 ORDER BY revision DESC"
+    ))?;
+    let rows: Vec<_> = st
+        .query_map([gateway_id], read)?
+        .collect::<Result<_, _>>()?;
     rows.into_iter().map(to_row).collect()
 }
 
@@ -80,6 +114,9 @@ pub fn set_state(c: &Connection, gateway_id: &str, revision: u64, state: &str) -
 
 /// 書き込み済みで未公開のリビジョンを消す。
 pub fn delete_written(c: &Connection, gateway_id: &str) -> DbResult<()> {
-    c.execute("DELETE FROM revisions WHERE gateway_id = ?1 AND state = 'written'", [gateway_id])?;
+    c.execute(
+        "DELETE FROM revisions WHERE gateway_id = ?1 AND state = 'written'",
+        [gateway_id],
+    )?;
     Ok(())
 }

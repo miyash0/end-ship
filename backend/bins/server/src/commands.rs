@@ -1,0 +1,586 @@
+use clap::CommandFactory;
+use es_api::admin::*;
+use es_core::{InstallReason, Item, ItemId, Requirement, Target};
+use es_server::paths::DataDir;
+use rust_i18n::t;
+use serde_json::Value;
+
+use crate::cli::*;
+use crate::client::AdminClient;
+use crate::output::{self, confirm, json, table};
+use crate::{CmdResult, Exit};
+
+pub async fn run(cli: Cli) -> CmdResult {
+    let g = cli.g.clone();
+    let data = DataDir::resolve(g.data_dir.clone());
+    match cli.command {
+        Command::Serve {
+            listen,
+            admin_listen,
+        } => crate::serve::serve(data, listen, admin_listen, g.verbose).await,
+        Command::Version => {
+            println!("{} {}", env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        Command::Completions { shell } => {
+            clap_complete::generate(
+                shell,
+                &mut Cli::command(),
+                "end-ship-gateway",
+                &mut std::io::stdout(),
+            );
+            Ok(())
+        }
+        Command::Config(c) => config(&g, &data, c).await,
+        other => {
+            let c = AdminClient::new(&data)?;
+            admin(&g, &c, other).await
+        }
+    }
+}
+
+async fn config(g: &Global, data: &DataDir, cmd: ConfigCmd) -> CmdResult {
+    // Gateway が止まっていても設定ファイルを直接扱えるようにする
+    let client = AdminClient::new(data)?;
+    match cmd {
+        ConfigCmd::Show => {
+            let r: ConfigResponse = match client.get("/config").await {
+                Ok(r) => r,
+                Err(_) => {
+                    let c = es_server::config::Config::load(data)?;
+                    ConfigResponse {
+                        listen: c.listen.to_string(),
+                        admin_listen: c.admin_listen.to_string(),
+                        public_url: c.public_url,
+                    }
+                }
+            };
+            if g.json {
+                json(&r);
+            } else {
+                println!(
+                    "listen = {}\nadmin_listen = {}\npublic_url = {}",
+                    r.listen,
+                    r.admin_listen,
+                    r.public_url.unwrap_or_default()
+                );
+            }
+        }
+        ConfigCmd::Set { key, value } => {
+            let req = ConfigSetRequest {
+                key: key.clone(),
+                value: value.clone(),
+            };
+            match client.patch::<ConfigResponse, _>("/config", &req).await {
+                Ok(_) => {}
+                Err(Exit::Fail(m)) if m.contains("Gateway") => {
+                    let mut c = es_server::config::Config::load(data)?;
+                    c.set(&key, &value)?;
+                    c.save(data)?;
+                }
+                Err(e) => return Err(e),
+            }
+            if !g.quiet {
+                println!("{}", t!("server.config.saved"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn state(s: &GatewaySummary) -> String {
+    if s.enabled {
+        t!("server.state.enabled").into()
+    } else {
+        t!("server.state.disabled").into()
+    }
+}
+
+fn revision(s: &GatewaySummary) -> String {
+    let p = s
+        .published_revision
+        .map(|r| r.to_string())
+        .unwrap_or_else(|| "-".into());
+    match s.written_revision {
+        Some(w) => t!("server.revision.pending", published = p, written = w).into(),
+        None => p,
+    }
+}
+
+/// `<item>` を項目に直す: item_id、project ID、slug を含むパス名、タイトル（大文字小文字を区別しない）
+fn find_item(items: &[Item], q: &str) -> Result<ItemId, Exit> {
+    let ql = q.to_lowercase();
+    let hit = items
+        .iter()
+        .find(|i| i.item_id.as_str() == q || i.item_id.modrinth_project() == Some(q))
+        .or_else(|| {
+            items
+                .iter()
+                .find(|i| i.title.to_lowercase() == ql || i.file_name().to_lowercase() == ql)
+        });
+    hit.map(|i| i.item_id.clone())
+        .ok_or_else(|| Exit::Fail(t!("server.mod.not_found", item = q).into()))
+}
+
+/// プレビュー → 確認 → 本実行
+async fn change(
+    g: &Global,
+    c: &AdminClient,
+    id: &str,
+    ops: Vec<ChangeOp>,
+    write_only: bool,
+) -> CmdResult {
+    let path = format!("/gateways/{id}/changes");
+    let dry: ChangeResponse = c
+        .post(
+            &path,
+            &ChangeRequest {
+                ops: ops.clone(),
+                dry_run: true,
+                publish: !write_only,
+            },
+        )
+        .await?;
+    if dry.preview.is_empty() {
+        if g.json {
+            json(&dry);
+        } else {
+            println!("{}", t!("common.no_changes"));
+        }
+        return Ok(());
+    }
+    if !g.json {
+        output::preview(&dry.preview);
+    }
+    let q = if write_only {
+        t!("server.change.confirm_write_only")
+    } else {
+        t!("server.change.confirm")
+    };
+    confirm(g, &q)?;
+    let r: ChangeResponse = c
+        .post(
+            &path,
+            &ChangeRequest {
+                ops,
+                dry_run: false,
+                publish: !write_only,
+            },
+        )
+        .await?;
+    if g.json {
+        json(&r);
+    } else if !g.quiet {
+        let rev = r.revision.unwrap_or_default();
+        if r.published {
+            println!("{}", t!("server.change.published", revision = rev));
+        } else {
+            println!("{}", t!("server.change.written", revision = rev, id = id));
+        }
+    }
+    Ok(())
+}
+
+async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
+    match cmd {
+        Command::List => {
+            let list: Vec<GatewaySummary> = c.get("/gateways").await?;
+            if g.json {
+                json(&list);
+            } else if list.is_empty() {
+                println!("{}", t!("server.list.empty"));
+            } else {
+                let rows: Vec<Vec<String>> = list
+                    .iter()
+                    .map(|s| {
+                        vec![
+                            s.gateway_id.clone(),
+                            s.display_name.clone(),
+                            output::target(&s.target),
+                            s.mod_count.to_string(),
+                            state(s),
+                            revision(s),
+                        ]
+                    })
+                    .collect();
+                table(&t!("server.list.header"), &rows);
+            }
+        }
+        Command::Register {
+            id,
+            dir,
+            name,
+            server_address,
+            mc,
+            loader,
+            loader_version,
+        } => {
+            let dir = std::path::absolute(&dir)?;
+            let target = match (mc, loader, loader_version) {
+                (Some(mc), Some(l), Some(lv)) => Target {
+                    mc_version: mc,
+                    loader: l.into(),
+                    loader_version: lv,
+                },
+                _ => {
+                    let d: DetectResponse = c
+                        .post(
+                            "/detect",
+                            &DetectRequest {
+                                dir: dir.to_string_lossy().into(),
+                            },
+                        )
+                        .await?;
+                    let Some(t) = d.target else {
+                        return Err(Exit::Fail(t!("server.detect.not_found").into()));
+                    };
+                    if !g.json {
+                        println!(
+                            "{}",
+                            t!(
+                                "server.detect.found",
+                                mc = t.mc_version,
+                                loader = t.loader,
+                                loader_version = t.loader_version
+                            )
+                        );
+                        for n in &d.notes {
+                            println!("  {n}");
+                        }
+                    }
+                    t
+                }
+            };
+            confirm(g, &t!("server.register.confirm", id = id))?;
+            let req = RegisterRequest {
+                gateway_id: id.clone(),
+                dir: dir.to_string_lossy().into(),
+                display_name: name.unwrap_or_else(|| id.clone()),
+                target: Some(target),
+                server_address,
+            };
+            let r: RegisterResponse = c.post("/gateways", &req).await?;
+            if g.json {
+                json(&r);
+            } else {
+                println!("{}", t!("server.register.done", id = id));
+                println!("{}\n{}", t!("server.connection_code"), r.connection_code);
+            }
+        }
+        Command::Show { id } => {
+            let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+            if g.json {
+                json(&d);
+            } else {
+                let s = &d.summary;
+                println!("{} ({})", s.display_name, s.gateway_id);
+                println!("  {}", output::target(&s.target));
+                println!("  {}", s.dir);
+                if let Some(a) = &s.server_address {
+                    println!("  {a}");
+                }
+                println!("  {} / {} / MOD {}", state(s), revision(s), s.mod_count);
+                if let Some(m) = &s.disabled_message {
+                    println!("  {m}");
+                }
+            }
+        }
+        Command::Set {
+            id,
+            name,
+            server_address,
+        } => {
+            let req = UpdateGatewayRequest {
+                display_name: name,
+                server_address: server_address.map(Some),
+                ..Default::default()
+            };
+            let s: GatewaySummary = c.patch(&format!("/gateways/{id}"), &req).await?;
+            done(g, &s);
+        }
+        Command::Enable { id } => {
+            let s: GatewaySummary = c
+                .patch(
+                    &format!("/gateways/{id}"),
+                    &UpdateGatewayRequest {
+                        enabled: Some(true),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+            done(g, &s);
+        }
+        Command::Disable { id, message } => {
+            let req = UpdateGatewayRequest {
+                enabled: Some(false),
+                disabled_message: Some(message),
+                ..Default::default()
+            };
+            let s: GatewaySummary = c.patch(&format!("/gateways/{id}"), &req).await?;
+            done(g, &s);
+        }
+        Command::Unregister { id, purge_files } => {
+            let _: GatewaySummary = c
+                .get::<GatewayDetail>(&format!("/gateways/{id}"))
+                .await
+                .map(|d| d.summary)?;
+            if !g.yes {
+                let typed = output::prompt(g, &t!("server.unregister.prompt", id = id))?;
+                if typed != id {
+                    return Err(Exit::Fail(t!("server.unregister.mismatch").into()));
+                }
+            }
+            let _: Value = c
+                .delete(&format!("/gateways/{id}?purge_files={purge_files}"))
+                .await?;
+            if !g.quiet {
+                println!("{}", t!("server.unregister.done", id = id));
+            }
+        }
+        Command::Detect { id, dir } => {
+            let (dir, confirmed) = match (id, dir) {
+                (_, Some(d)) => (std::path::absolute(d)?.to_string_lossy().into_owned(), None),
+                (Some(id), None) => {
+                    let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+                    (d.summary.dir.clone(), Some(d.summary.target))
+                }
+                (None, None) => return Err(Exit::Fail("specify <id> or --dir".into())),
+            };
+            let d: DetectResponse = c.post("/detect", &DetectRequest { dir }).await?;
+            if g.json {
+                json(&d);
+                return Ok(());
+            }
+            match &d.target {
+                Some(t) => println!(
+                    "{}",
+                    t!(
+                        "server.detect.found",
+                        mc = t.mc_version,
+                        loader = t.loader,
+                        loader_version = t.loader_version
+                    )
+                ),
+                None => println!("{}", t!("server.detect.not_found")),
+            }
+            for n in &d.notes {
+                println!("  {n}");
+            }
+            if let (Some(t), Some(conf)) = (&d.target, confirmed) {
+                if *t == conf {
+                    println!("{}", t!("server.detect.same"));
+                } else {
+                    println!(
+                        "{}",
+                        t!("server.detect.differs", confirmed = output::target(&conf))
+                    );
+                }
+            }
+        }
+        Command::Retarget {
+            id,
+            mc,
+            loader_version,
+            w,
+        } => {
+            change(
+                g,
+                c,
+                &id,
+                vec![ChangeOp::Retarget {
+                    mc_version: mc,
+                    loader_version,
+                }],
+                w.write_only,
+            )
+            .await?;
+        }
+        Command::Token(TokenCmd::Rotate { id }) => {
+            confirm(g, &t!("server.token.rotated"))?;
+            let r: TokenResponse = c
+                .post(&format!("/gateways/{id}/token"), &Value::Null)
+                .await?;
+            if g.json {
+                json(&r);
+            } else {
+                println!("{}\n{}", t!("server.connection_code"), r.connection_code);
+            }
+        }
+        Command::Token(TokenCmd::Show { id }) => {
+            let r: TokenInfo = c.get(&format!("/gateways/{id}/token")).await?;
+            if g.json {
+                json(&r);
+            } else {
+                let used = r
+                    .last_used_at
+                    .clone()
+                    .unwrap_or_else(|| t!("server.token.never").into());
+                println!(
+                    "{}",
+                    t!("server.token.info", created = r.created_at, used = used)
+                );
+            }
+        }
+        Command::Mod(ModCmd::List { id }) => {
+            let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+            if g.json {
+                json(&d.items);
+            } else if d.items.is_empty() {
+                println!("{}", t!("server.mod.empty"));
+            } else {
+                let mark = |b: bool| {
+                    if b {
+                        "✓".to_string()
+                    } else {
+                        "—".to_string()
+                    }
+                };
+                let rows: Vec<Vec<String>> = d
+                    .items
+                    .iter()
+                    .map(|i| {
+                        let env = i.env();
+                        vec![
+                            i.title.clone(),
+                            i.mod_info
+                                .as_ref()
+                                .map(|m| m.version.version_number.clone())
+                                .unwrap_or_default(),
+                            if i.reason == InstallReason::Explicit {
+                                t!("server.mod.explicit").into()
+                            } else {
+                                t!("server.mod.dependency").into()
+                            },
+                            mark(env.server != es_core::EnvSupport::Unsupported),
+                            mark(env.client != es_core::EnvSupport::Unsupported),
+                            if i.requirement == Requirement::Required {
+                                t!("server.mod.required").into()
+                            } else {
+                                t!("server.mod.optional").into()
+                            },
+                        ]
+                    })
+                    .collect();
+                table(&t!("server.mod.header"), &rows);
+            }
+        }
+        Command::Mod(ModCmd::Add {
+            id,
+            projects,
+            optional,
+            tags,
+            comment,
+            w,
+        }) => {
+            let requirement = if optional {
+                Requirement::Optional
+            } else {
+                Requirement::Required
+            };
+            let ops = projects
+                .into_iter()
+                .map(|p| ChangeOp::AddModrinth {
+                    project: p,
+                    requirement,
+                    tags: tags.clone(),
+                    comment: comment.clone(),
+                })
+                .collect();
+            change(g, c, &id, ops, w.write_only).await?;
+        }
+        Command::Mod(ModCmd::Remove { id, items, w }) => {
+            let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+            let ops = items
+                .iter()
+                .map(|q| find_item(&d.items, q).map(|item_id| ChangeOp::Remove { item_id }))
+                .collect::<Result<_, _>>()?;
+            change(g, c, &id, ops, w.write_only).await?;
+        }
+        Command::Mod(ModCmd::Set {
+            id,
+            item,
+            required,
+            optional,
+            tags,
+            comment,
+            w,
+        }) => {
+            let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+            let item_id = find_item(&d.items, &item)?;
+            let requirement = match (required, optional) {
+                (true, _) => Some(Requirement::Required),
+                (_, true) => Some(Requirement::Optional),
+                _ => None,
+            };
+            let op = ChangeOp::Set {
+                item_id,
+                requirement,
+                tags,
+                comment: comment.map(Some),
+            };
+            change(g, c, &id, vec![op], w.write_only).await?;
+        }
+        Command::Publish { id } => {
+            let r: Value = c
+                .post(&format!("/gateways/{id}/publish"), &Value::Null)
+                .await?;
+            if g.json {
+                json(&r);
+            } else if !g.quiet {
+                println!("{}", t!("server.publish.done", revision = r["revision"]));
+            }
+        }
+        Command::Discard { id } => {
+            let r: Value = c
+                .post(&format!("/gateways/{id}/discard"), &Value::Null)
+                .await?;
+            if g.json {
+                json(&r);
+            } else if !g.quiet {
+                println!("{}", t!("server.discard.done", revision = r["revision"]));
+            }
+        }
+        Command::Revision(RevisionCmd::List { id }) => {
+            let r: Vec<RevisionInfo> = c.get(&format!("/gateways/{id}/revisions")).await?;
+            if g.json {
+                json(&r);
+            } else {
+                for x in r {
+                    let st = match x.state {
+                        RevisionState::Published => "published",
+                        RevisionState::Written => "written",
+                    };
+                    println!(
+                        "{}\t{st}\t{}\t{}",
+                        x.revision,
+                        x.created_at,
+                        x.note.unwrap_or_default()
+                    );
+                }
+            }
+        }
+        Command::Revision(RevisionCmd::Rollback { id, revision, w }) => {
+            change(
+                g,
+                c,
+                &id,
+                vec![ChangeOp::Rollback { revision }],
+                w.write_only,
+            )
+            .await?;
+        }
+        Command::Serve { .. }
+        | Command::Version
+        | Command::Completions { .. }
+        | Command::Config(_) => unreachable!(),
+    }
+    Ok(())
+}
+
+fn done(g: &Global, s: &GatewaySummary) {
+    if g.json {
+        json(s);
+    } else if !g.quiet {
+        println!("{}", t!("server.updated"));
+    }
+}

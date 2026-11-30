@@ -64,7 +64,11 @@ pub fn list(c: &Connection, gateway_id: &str) -> DbResult<Vec<EntryRow>> {
                 pinned_version: r.get(4)?,
                 current_sha512: r.get(5)?,
                 folder_path: r.get(6)?,
-                requirement: if r.get::<_, String>(7)? == "optional" { Requirement::Optional } else { Requirement::Required },
+                requirement: if r.get::<_, String>(7)? == "optional" {
+                    Requirement::Optional
+                } else {
+                    Requirement::Required
+                },
                 env_override: None,
                 policy: r.get(9)?,
                 tags: vec![],
@@ -104,7 +108,9 @@ pub fn replace_all(c: &Connection, gateway_id: &str, entries: &[EntryRow]) -> Db
             e.current_sha512,
             e.folder_path,
             req_str(e.requirement),
-            e.env_override.map(|v| serde_json::to_string(&v)).transpose()?,
+            e.env_override
+                .map(|v| serde_json::to_string(&v))
+                .transpose()?,
             e.policy,
             serde_json::to_string(&e.tags)?,
             e.comment,

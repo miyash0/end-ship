@@ -33,7 +33,8 @@ fn config_defaults_save_and_set() {
     assert_eq!(c.listen.to_string(), "127.0.0.1:25590");
     assert_eq!(c.admin_listen.to_string(), "127.0.0.1:25591");
     assert_eq!(c.public_base_url(), "http://127.0.0.1:25590");
-    c.set("public_url", "https://mc.example.com/endship/").unwrap();
+    c.set("public_url", "https://mc.example.com/endship/")
+        .unwrap();
     c.set("listen", "0.0.0.0:8000").unwrap();
     assert!(c.set("nope", "x").is_err());
     assert!(c.set("listen", "bad").is_err());
@@ -55,7 +56,10 @@ fn admin_token_is_stable_and_private() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(d.admin_token()).unwrap().permissions().mode();
+        let mode = std::fs::metadata(d.admin_token())
+            .unwrap()
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o777, 0o600);
     }
 }

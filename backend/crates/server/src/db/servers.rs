@@ -55,7 +55,12 @@ pub fn insert(c: &Connection, s: &ServerRow) -> DbResult<()> {
 }
 
 pub fn get(c: &Connection, id: &str) -> DbResult<Option<ServerRow>> {
-    Ok(c.query_row(&format!("SELECT {COLS} FROM servers WHERE gateway_id = ?1"), [id], from_row).optional()?)
+    Ok(c.query_row(
+        &format!("SELECT {COLS} FROM servers WHERE gateway_id = ?1"),
+        [id],
+        from_row,
+    )
+    .optional()?)
 }
 
 pub fn list(c: &Connection) -> DbResult<Vec<ServerRow>> {

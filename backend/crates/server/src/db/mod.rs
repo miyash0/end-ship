@@ -50,7 +50,9 @@ impl Db {
         c.pragma_update(None, "foreign_keys", "ON")?;
         c.busy_timeout(std::time::Duration::from_secs(5))?;
         schema::migrate(&mut c)?;
-        Ok(Db { conn: Arc::new(Mutex::new(c)) })
+        Ok(Db {
+            conn: Arc::new(Mutex::new(c)),
+        })
     }
 
     /// 接続を借りて同期の処理を行う（ブロッキング用のスレッドで動かす）。

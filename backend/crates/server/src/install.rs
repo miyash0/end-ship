@@ -10,7 +10,10 @@ use crate::store::sha512_of_file;
 
 /// サーバに置くもの: kind = mod で、サーバ側が unsupported でない項目。
 pub fn server_items(items: &[Item]) -> Vec<&Item> {
-    items.iter().filter(|i| i.kind == ItemKind::Mod && i.env().server != EnvSupport::Unsupported).collect()
+    items
+        .iter()
+        .filter(|i| i.kind == ItemKind::Mod && i.env().server != EnvSupport::Unsupported)
+        .collect()
 }
 
 pub struct Plan {
@@ -24,23 +27,44 @@ pub struct Plan {
 
 /// 書く前にすべてを検査する。管理外のファイルを上書きする必要があれば何もせずに Err。
 pub fn plan(dir: &Path, installed: &[InstalledRow], desired: &[(&Item, PathBuf)]) -> Result<Plan> {
-    let recorded: BTreeMap<&str, &InstalledRow> = installed.iter().map(|r| (r.path.as_str(), r)).collect();
-    let mut p = Plan { put: vec![], keep: vec![], remove: vec![] };
+    let recorded: BTreeMap<&str, &InstalledRow> =
+        installed.iter().map(|r| (r.path.as_str(), r)).collect();
+    let mut p = Plan {
+        put: vec![],
+        keep: vec![],
+        remove: vec![],
+    };
     for (item, src) in desired {
         let abs = dir.join(&item.path);
-        let on_disk = if abs.exists() { Some(sha512_of_file(&abs)?) } else { None };
+        let on_disk = if abs.exists() {
+            Some(sha512_of_file(&abs)?)
+        } else {
+            None
+        };
         match (on_disk, recorded.get(item.path.as_str())) {
             (Some(h), _) if h == item.hashes.sha512 => {
-                p.keep.push((item.path.clone(), item.item_id.to_string(), h));
+                p.keep
+                    .push((item.path.clone(), item.item_id.to_string(), h));
             }
-            (None, _) => p.put.push((item.path.clone(), item.item_id.to_string(), item.hashes.sha512.clone(), src.clone())),
-            (Some(h), Some(rec)) if rec.sha512 == h => {
-                p.put.push((item.path.clone(), item.item_id.to_string(), item.hashes.sha512.clone(), src.clone()))
-            }
+            (None, _) => p.put.push((
+                item.path.clone(),
+                item.item_id.to_string(),
+                item.hashes.sha512.clone(),
+                src.clone(),
+            )),
+            (Some(h), Some(rec)) if rec.sha512 == h => p.put.push((
+                item.path.clone(),
+                item.item_id.to_string(),
+                item.hashes.sha512.clone(),
+                src.clone(),
+            )),
             (Some(_), Some(_)) => {
                 return Err(Error::conflict(
                     "modified_file",
-                    format!("{} was changed outside the Gateway; resolve it before applying", item.path),
+                    format!(
+                        "{} was changed outside the Gateway; resolve it before applying",
+                        item.path
+                    ),
                 ));
             }
             (Some(_), None) => {
@@ -72,17 +96,32 @@ pub fn apply(dir: &Path, plan: Plan, revision: u64) -> Result<Vec<InstalledRow>>
         if let Some(parent) = abs.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let tmp = abs.with_file_name(format!(".{}.end-ship-tmp", abs.file_name().unwrap_or_default().to_string_lossy()));
+        let tmp = abs.with_file_name(format!(
+            ".{}.end-ship-tmp",
+            abs.file_name().unwrap_or_default().to_string_lossy()
+        ));
         std::fs::copy(&src, &tmp)?;
         if sha512_of_file(&tmp)? != sha512 {
             let _ = std::fs::remove_file(&tmp);
-            return Err(Error::internal(format!("cached file for {path} is corrupted")));
+            return Err(Error::internal(format!(
+                "cached file for {path} is corrupted"
+            )));
         }
         std::fs::rename(&tmp, &abs)?;
-        rows.push(InstalledRow { path, item_id, sha512, revision });
+        rows.push(InstalledRow {
+            path,
+            item_id,
+            sha512,
+            revision,
+        });
     }
     for (path, item_id, sha512) in plan.keep {
-        rows.push(InstalledRow { path, item_id, sha512, revision });
+        rows.push(InstalledRow {
+            path,
+            item_id,
+            sha512,
+            revision,
+        });
     }
     for path in plan.remove {
         let _ = std::fs::remove_file(dir.join(path));

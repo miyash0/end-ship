@@ -7,15 +7,26 @@ use es_core::{ConnectionCode, Requirement};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
-async fn get(app: &axum::Router, path: &str, token: Option<&str>) -> (StatusCode, serde_json::Value) {
+async fn get(
+    app: &axum::Router,
+    path: &str,
+    token: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
     let mut b = Request::get(path);
     if let Some(t) = token {
         b = b.header("authorization", format!("Bearer {t}"));
     }
-    let r = app.clone().oneshot(b.body(Body::empty()).unwrap()).await.unwrap();
+    let r = app
+        .clone()
+        .oneshot(b.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let status = r.status();
     let bytes = r.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
 }
 
 fn token_of(code: &str) -> String {
@@ -71,8 +82,14 @@ async fn token_is_bound_to_its_gateway() {
         .await
         .unwrap();
     let r = es_server::http::public_router(env.app.clone());
-    assert_eq!(get(&r, "/api/v1/gateways/b/manifest", Some(&a)).await.0, StatusCode::UNAUTHORIZED);
-    assert_eq!(get(&r, "/api/v1/gateways/a/manifest", Some(&a)).await.0, StatusCode::OK);
+    assert_eq!(
+        get(&r, "/api/v1/gateways/b/manifest", Some(&a)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        get(&r, "/api/v1/gateways/a/manifest", Some(&a)).await.0,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
@@ -83,7 +100,12 @@ async fn profile_manifest_and_disabled() {
         .change(
             "a",
             ChangeRequest {
-                ops: vec![ChangeOp::AddModrinth { project: "delta".into(), requirement: Requirement::Required, tags: vec![], comment: None }],
+                ops: vec![ChangeOp::AddModrinth {
+                    project: "delta".into(),
+                    requirement: Requirement::Required,
+                    tags: vec![],
+                    comment: None,
+                }],
                 dry_run: false,
                 publish: true,
             },
@@ -102,7 +124,14 @@ async fn profile_manifest_and_disabled() {
     assert_eq!(m["items"].as_array().unwrap().len(), 1);
 
     env.app
-        .update("a", UpdateGatewayRequest { enabled: Some(false), disabled_message: Some("maintenance".into()), ..Default::default() })
+        .update(
+            "a",
+            UpdateGatewayRequest {
+                enabled: Some(false),
+                disabled_message: Some("maintenance".into()),
+                ..Default::default()
+            },
+        )
         .await
         .unwrap();
     let (s, body) = get(&r, "/api/v1/gateways/a/manifest", Some(&a)).await;
@@ -110,7 +139,10 @@ async fn profile_manifest_and_disabled() {
     assert_eq!(body["code"], "gateway_disabled");
     assert_eq!(body["message"], "maintenance");
     // token が違えば無効であることも分からない
-    assert_eq!(get(&r, "/api/v1/gateways/a/manifest", Some("es_x")).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        get(&r, "/api/v1/gateways/a/manifest", Some("es_x")).await.0,
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[tokio::test]
@@ -130,7 +162,20 @@ async fn rotating_the_token_revokes_the_old_one() {
     let old = token_of(&register(&env, "a").await);
     let new = token_of(&env.app.rotate_token("a").await.unwrap().connection_code);
     let r = es_server::http::public_router(env.app.clone());
-    assert_eq!(get(&r, "/api/v1/gateways/a", Some(&old)).await.0, StatusCode::UNAUTHORIZED);
-    assert_eq!(get(&r, "/api/v1/gateways/a", Some(&new)).await.0, StatusCode::OK);
-    assert!(env.app.token_info("a").await.unwrap().last_used_at.is_some());
+    assert_eq!(
+        get(&r, "/api/v1/gateways/a", Some(&old)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        get(&r, "/api/v1/gateways/a", Some(&new)).await.0,
+        StatusCode::OK
+    );
+    assert!(
+        env.app
+            .token_info("a")
+            .await
+            .unwrap()
+            .last_used_at
+            .is_some()
+    );
 }

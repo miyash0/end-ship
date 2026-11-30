@@ -13,34 +13,76 @@ pub fn fabric_jar(mod_id: &str, env: &str) -> Vec<u8> {
     let mut buf = std::io::Cursor::new(Vec::new());
     {
         let mut z = zip::ZipWriter::new(&mut buf);
-        z.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
-        write!(z, r#"{{"schemaVersion":1,"id":"{mod_id}","version":"1.0","environment":"{env}"}}"#).unwrap();
+        z.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        write!(
+            z,
+            r#"{{"schemaVersion":1,"id":"{mod_id}","version":"1.0","environment":"{env}"}}"#
+        )
+        .unwrap();
         z.finish().unwrap();
     }
     buf.into_inner()
 }
 
 pub fn target() -> Target {
-    Target { mc_version: "1.21.1".into(), loader: Loader::Fabric, loader_version: "0.16.5".into() }
+    Target {
+        mc_version: "1.21.1".into(),
+        loader: Loader::Fabric,
+        loader_version: "0.16.5".into(),
+    }
 }
 
 fn dep(p: &str) -> Dependency {
-    Dependency { project_id: Some(p.into()), version_id: None, dependency_type: DependencyType::Required }
+    Dependency {
+        project_id: Some(p.into()),
+        version_id: None,
+        dependency_type: DependencyType::Required,
+    }
 }
 
 /// A → B（両方）、A → C（クライアント専用）。D は単体。
 pub fn modrinth() -> FakeModrinth {
     let mut f = FakeModrinth::new();
-    f.add_project(fake::project("AAAA", "alpha", EnvSupport::Required, EnvSupport::Required));
-    f.add_project(fake::project("BBBB", "beta", EnvSupport::Required, EnvSupport::Required));
-    f.add_project(fake::project("CCCC", "gamma", EnvSupport::Required, EnvSupport::Unsupported));
-    f.add_project(fake::project("DDDD", "delta", EnvSupport::Required, EnvSupport::Required));
+    f.add_project(fake::project(
+        "AAAA",
+        "alpha",
+        EnvSupport::Required,
+        EnvSupport::Required,
+    ));
+    f.add_project(fake::project(
+        "BBBB",
+        "beta",
+        EnvSupport::Required,
+        EnvSupport::Required,
+    ));
+    f.add_project(fake::project(
+        "CCCC",
+        "gamma",
+        EnvSupport::Required,
+        EnvSupport::Unsupported,
+    ));
+    f.add_project(fake::project(
+        "DDDD",
+        "delta",
+        EnvSupport::Required,
+        EnvSupport::Required,
+    ));
     let mut a = fake::version("a1", "AAAA", "1.0.0", &["fabric"], &["1.21.1"]);
     a.dependencies = vec![dep("BBBB"), dep("CCCC")];
     f.add_version(a, fabric_jar("alpha", "*"));
-    f.add_version(fake::version("b1", "BBBB", "2.0.0", &["fabric"], &["1.21.1"]), fabric_jar("beta", "*"));
-    f.add_version(fake::version("c1", "CCCC", "3.0.0", &["fabric"], &["1.21.1"]), fabric_jar("gamma", "client"));
-    f.add_version(fake::version("d1", "DDDD", "4.0.0", &["fabric"], &["1.21.1"]), fabric_jar("delta", "*"));
+    f.add_version(
+        fake::version("b1", "BBBB", "2.0.0", &["fabric"], &["1.21.1"]),
+        fabric_jar("beta", "*"),
+    );
+    f.add_version(
+        fake::version("c1", "CCCC", "3.0.0", &["fabric"], &["1.21.1"]),
+        fabric_jar("gamma", "client"),
+    );
+    f.add_version(
+        fake::version("d1", "DDDD", "4.0.0", &["fabric"], &["1.21.1"]),
+        fabric_jar("delta", "*"),
+    );
     f
 }
 
@@ -56,8 +98,17 @@ pub async fn setup_with(f: FakeModrinth) -> Env {
     let server_dir = tmp.path().join("server");
     std::fs::create_dir_all(server_dir.join("mods")).unwrap();
     let fake = f.start().await;
-    let app = App::new(DataDir::at(&tmp.path().join("data")), ModrinthClient::new(&fake.base_url())).unwrap();
-    Env { app, fake, server_dir, _tmp: tmp }
+    let app = App::new(
+        DataDir::at(&tmp.path().join("data")),
+        ModrinthClient::new(&fake.base_url()),
+    )
+    .unwrap();
+    Env {
+        app,
+        fake,
+        server_dir,
+        _tmp: tmp,
+    }
 }
 
 pub async fn setup() -> Env {

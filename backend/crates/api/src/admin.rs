@@ -44,7 +44,11 @@ pub struct UpdateGatewayRequest {
     #[ts(optional)]
     pub display_name: Option<String>,
     /// `null` で消す
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "double_option")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "double_option"
+    )]
     #[ts(optional, type = "string | null")]
     pub server_address: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,7 +64,9 @@ mod double_option {
     pub fn serialize<S: Serializer>(v: &Option<Option<String>>, s: S) -> Result<S::Ok, S::Error> {
         v.as_ref().expect("skipped when None").serialize(s)
     }
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<Option<String>>, D::Error> {
         Ok(Some(Option::<String>::deserialize(d)?))
     }
 }
@@ -179,7 +185,10 @@ pub struct Preview {
 
 impl Preview {
     pub fn is_empty(&self) -> bool {
-        self.added.is_empty() && self.updated.is_empty() && self.removed.is_empty() && !self.target_changed
+        self.added.is_empty()
+            && self.updated.is_empty()
+            && self.removed.is_empty()
+            && !self.target_changed
     }
 }
 
