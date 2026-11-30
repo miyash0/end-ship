@@ -142,6 +142,9 @@ pub enum Command {
     /// MOD
     #[command(subcommand, name = "mod")]
     Mod(ModCmd),
+    /// 配布するファイル（config など）
+    #[command(subcommand)]
+    File(FileCmd),
     /// 書き込み済みで未公開のリビジョンを公開する
     Publish { id: String },
     /// 未公開のリビジョンを破棄する
@@ -275,6 +278,42 @@ pub enum UntrackedCmd {
         /// 見つからなかったファイルの扱い: <file>=custom|server-only|skip
         #[arg(long = "as")]
         r#as: Vec<String>,
+        #[command(flatten)]
+        w: WriteOnly,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum PolicyArg {
+    Always,
+    Once,
+}
+
+#[derive(Subcommand)]
+pub enum FileCmd {
+    List {
+        id: String,
+    },
+    /// ファイルまたはフォルダを登録する（フォルダは中のファイルごとに登録する）
+    Add {
+        id: String,
+        /// 手元のファイルまたはフォルダ
+        source: std::path::PathBuf,
+        /// 配る先のパス（例: config/xaerominimap.txt、フォルダなら config/xaero）
+        #[arg(long = "as")]
+        r#as: String,
+        #[arg(long, value_enum)]
+        policy: PolicyArg,
+        #[arg(long)]
+        optional: bool,
+        #[command(flatten)]
+        w: WriteOnly,
+    },
+    /// 登録を外す（配る先のパス）
+    Remove {
+        id: String,
+        #[arg(required = true)]
+        paths: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
     },

@@ -3,6 +3,7 @@ import { useTranslation } from "@end-ship/i18n";
 import { Icon } from "@end-ship/ui";
 import { useCallback, useEffect, useState } from "react";
 import { ConnectTab } from "./ConnectTab";
+import { FilesTab } from "./FilesTab";
 import { ModsTab } from "./ModsTab";
 import { Preview } from "./Preview";
 import { SettingsTab } from "./SettingsTab";
@@ -10,7 +11,7 @@ import { Untracked } from "./Untracked";
 import { api } from "./api";
 import { errorText, loaderName } from "./util";
 
-type Tab = "mods" | "connect" | "settings";
+type Tab = "mods" | "files" | "connect" | "settings";
 
 export function ServerDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const { t } = useTranslation("server");
@@ -84,7 +85,7 @@ export function ServerDetail({ id, onBack }: { id: string; onBack: () => void })
       </>
     );
   }
-  const tabs: Tab[] = ["mods", "connect", "settings"];
+  const tabs: Tab[] = ["mods", "files", "connect", "settings"];
   return (
     <>
       {back}
@@ -133,6 +134,7 @@ export function ServerDetail({ id, onBack }: { id: string; onBack: () => void })
       {tab === "mods" && (
         <ModsTab id={id} items={d.items} onChange={setOps} onUntracked={() => setUntracked(true)} />
       )}
+      {tab === "files" && <FilesTab items={d.items} onChange={setOps} />}
       {tab === "connect" && <ConnectTab summary={s} onChanged={load} />}
       {tab === "settings" && <SettingsTab summary={s} onChanged={load} onDeleted={onBack} />}
     </>

@@ -79,8 +79,8 @@ export function ModsTab(props: {
       },
     ]);
   };
-  const explicit = items.filter((i) => i.reason === "explicit");
-  const deps = items.filter((i) => i.reason === "dependency");
+  const explicit = items.filter((i) => i.reason === "explicit" && i.kind === "mod");
+  const deps = items.filter((i) => i.reason === "dependency" && i.kind === "mod");
   const row = (i: Item, dep: boolean) => (
     <tr key={i.item_id} className={dep ? "dep" : undefined}>
       <td>

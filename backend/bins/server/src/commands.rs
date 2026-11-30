@@ -627,6 +627,127 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
             };
             change(g, c, &id, vec![op], w.write_only).await?;
         }
+        Command::File(FileCmd::List { id }) => {
+            let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+            let files: Vec<&Item> = d
+                .items
+                .iter()
+                .filter(|i| i.kind == es_core::ItemKind::File)
+                .collect();
+            if g.json {
+                json(&files);
+            } else if files.is_empty() {
+                println!("{}", t!("server.file.empty"));
+            } else {
+                let rows: Vec<Vec<String>> = files
+                    .iter()
+                    .map(|i| {
+                        let policy = match i.file.as_ref().map(|f| f.policy) {
+                            Some(es_core::SyncPolicy::Always) => t!("server.file.always"),
+                            _ => t!("server.file.once"),
+                        };
+                        let req = if i.requirement == Requirement::Required {
+                            t!("server.mod.required")
+                        } else {
+                            t!("server.mod.optional")
+                        };
+                        vec![
+                            i.path.clone(),
+                            policy.into(),
+                            req.into(),
+                            i.size.to_string(),
+                        ]
+                    })
+                    .collect();
+                table(&t!("server.file.header"), &rows);
+            }
+        }
+        Command::File(FileCmd::Add {
+            id,
+            source,
+            r#as,
+            policy,
+            optional,
+            w,
+        }) => {
+            let policy = match policy {
+                PolicyArg::Always => es_core::SyncPolicy::Always,
+                PolicyArg::Once => es_core::SyncPolicy::Once,
+            };
+            let requirement = if optional {
+                Requirement::Optional
+            } else {
+                Requirement::Required
+            };
+            let mut files = Vec::new();
+            if source.is_dir() {
+                let mut stack = vec![source.clone()];
+                while let Some(d) = stack.pop() {
+                    for e in std::fs::read_dir(&d)?.flatten() {
+                        let p = e.path();
+                        if p.is_dir() {
+                            stack.push(p);
+                        } else {
+                            let rel = p
+                                .strip_prefix(&source)
+                                .expect("under source")
+                                .to_string_lossy()
+                                .replace('\\', "/");
+                            files.push((p, format!("{}/{rel}", r#as.trim_end_matches('/'))));
+                        }
+                    }
+                }
+                files.sort_by(|a, b| a.1.cmp(&b.1));
+            } else {
+                files.push((source.clone(), r#as.clone()));
+            }
+            let mut ops = Vec::new();
+            for (local, target) in files {
+                let name = local
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let q: String = name
+                    .bytes()
+                    .map(|b| {
+                        if b.is_ascii_alphanumeric() || b"-_.".contains(&b) {
+                            (b as char).to_string()
+                        } else {
+                            format!("%{b:02X}")
+                        }
+                    })
+                    .collect();
+                let r: UploadResponse = c
+                    .upload(
+                        &format!("/uploads?kind=file&name={q}"),
+                        std::fs::read(&local)?,
+                    )
+                    .await?;
+                ops.push(ChangeOp::AddFile {
+                    sha512: r.sha512,
+                    path: target,
+                    policy,
+                    requirement,
+                });
+            }
+            change(g, c, &id, ops, w.write_only).await?;
+        }
+        Command::File(FileCmd::Remove { id, paths, w }) => {
+            let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+            let ops = paths
+                .iter()
+                .map(|p| {
+                    d.items
+                        .iter()
+                        .find(|i| i.kind == es_core::ItemKind::File && &i.path == p)
+                        .map(|i| ChangeOp::Remove {
+                            item_id: i.item_id.clone(),
+                        })
+                        .ok_or_else(|| Exit::Fail(t!("server.mod.not_found", item = p).into()))
+                })
+                .collect::<Result<_, _>>()?;
+            change(g, c, &id, ops, w.write_only).await?;
+        }
         Command::Publish { id } => {
             let r: Value = c
                 .post(&format!("/gateways/{id}/publish"), &Value::Null)

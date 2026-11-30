@@ -180,6 +180,42 @@ async fn register_add_and_list_through_the_admin_api() {
             .is_empty()
     );
 
+    let cfg = tmp.path().join("cfgdir");
+    std::fs::create_dir_all(cfg.join("sub")).unwrap();
+    std::fs::write(cfg.join("a.toml"), "a = 1\n").unwrap();
+    std::fs::write(cfg.join("sub/b.json"), "{}").unwrap();
+    let (code, stdout, stderr) = out(cli(&g)
+        .args([
+            "file",
+            "add",
+            "s",
+            "--as",
+            "config/pack",
+            "--policy",
+            "once",
+            "-y",
+        ])
+        .arg(&cfg));
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let (_, stdout, _) = out(cli(&g).args(["file", "list", "s", "--json"]));
+    let paths: Vec<String> = serde_json::from_str::<Vec<serde_json::Value>>(&stdout)
+        .unwrap()
+        .iter()
+        .map(|v| v["path"].as_str().unwrap().to_string())
+        .collect();
+    let mut paths = paths;
+    paths.sort();
+    assert_eq!(paths, vec!["config/pack/a.toml", "config/pack/sub/b.json"]);
+    let (code, _, _) = out(cli(&g).args([
+        "file",
+        "remove",
+        "s",
+        "config/pack/a.toml",
+        "config/pack/sub/b.json",
+        "-y",
+    ]));
+    assert_eq!(code, 0);
+
     let custom = tmp.path().join("My Tool.jar");
     std::fs::write(&custom, jar("mytool")).unwrap();
     let (code, stdout, stderr) = out(cli(&g).args(["mod", "upload", "s", "-y"]).arg(&custom));
@@ -213,7 +249,7 @@ async fn register_add_and_list_through_the_admin_api() {
             .as_array()
             .unwrap()
             .len(),
-        5
+        7
     );
 }
 

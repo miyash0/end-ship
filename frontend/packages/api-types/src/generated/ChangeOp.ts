@@ -3,6 +3,7 @@ import type { Env } from "./Env";
 import type { ImportAs } from "./ImportAs";
 import type { ItemId } from "./ItemId";
 import type { Requirement } from "./Requirement";
+import type { SyncPolicy } from "./SyncPolicy";
 
 /**
  * 構成を変える操作。1 回の変更で複数を指定できる
@@ -11,7 +12,11 @@ export type ChangeOp = { "op": "add_modrinth",
 /**
  * Modrinth の URL / slug / project ID
  */
-project: string, requirement: Requirement, tags: Array<string>, comment: string | null, } | { "op": "remove", item_id: ItemId, } | { "op": "set", item_id: ItemId, requirement: Requirement | null, tags: Array<string> | null, comment: string | null | null, } | { "op": "retarget", mc_version: string, loader_version: string, } | { "op": "rollback", revision: number, } | { "op": "update", item_ids: Array<ItemId> | null, } | { "op": "import", file: string, as: ImportAs, } | { "op": "add_custom", sha512: string, requirement: Requirement, tags: Array<string>, comment: string | null, 
+project: string, requirement: Requirement, tags: Array<string>, comment: string | null, } | { "op": "remove", item_id: ItemId, } | { "op": "set", item_id: ItemId, requirement: Requirement | null, tags: Array<string> | null, comment: string | null | null, } | { "op": "retarget", mc_version: string, loader_version: string, } | { "op": "rollback", revision: number, } | { "op": "update", item_ids: Array<ItemId> | null, } | { "op": "add_file", sha512: string, 
+/**
+ * config/ などの許可したフォルダの中のパス
+ */
+path: string, policy: SyncPolicy, requirement: Requirement, } | { "op": "import", file: string, as: ImportAs, } | { "op": "add_custom", sha512: string, requirement: Requirement, tags: Array<string>, comment: string | null, 
 /**
  * サーバ / クライアントでの動作の上書き（サーバ専用など）
  */

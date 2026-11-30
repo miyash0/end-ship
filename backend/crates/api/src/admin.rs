@@ -1,5 +1,5 @@
 //! 管理 API（`/admin/api/v1/...`）の型
-use es_core::{Env, InstallReason, Item, ItemId, Loader, Requirement, Target};
+use es_core::{Env, InstallReason, Item, ItemId, Loader, Requirement, SyncPolicy, Target};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -136,6 +136,15 @@ pub enum ChangeOp {
     Update {
         #[serde(default)]
         item_ids: Option<Vec<ItemId>>,
+    },
+    /// アップロード済みのファイルを配布する（file-sync 4.1）
+    AddFile {
+        sha512: String,
+        /// config/ などの許可したフォルダの中のパス
+        path: String,
+        policy: SyncPolicy,
+        #[serde(default = "required")]
+        requirement: Requirement,
     },
     /// サーバの mods/ にある管理外のファイルを取り込む
     Import {

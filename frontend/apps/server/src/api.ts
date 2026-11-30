@@ -75,6 +75,13 @@ export const api = {
       undefined,
       file,
     ),
+  uploadFile: (file: File) =>
+    request<UploadResponse>(
+      "POST",
+      `/uploads?kind=file&name=${encodeURIComponent(file.name)}`,
+      undefined,
+      file,
+    ),
   outdated: (id: string) => request<OutdatedItem[]>("GET", `/gateways/${id}/outdated`),
   untracked: (id: string) => request<UntrackedResponse>("GET", `/gateways/${id}/untracked`),
   ignore: (id: string, sha512: string) =>

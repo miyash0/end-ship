@@ -39,6 +39,18 @@ impl<S: ModSource + 'static> App<S> {
                     format!("{name:?} is not a valid .jar file name"),
                 )
             })?;
+        self.store(file_name, bytes).await
+    }
+
+    /// 配布するファイル（config など）を保存する
+    pub async fn upload_file(&self, name: &str, bytes: Vec<u8>) -> Result<UploadResponse> {
+        let file_name = sanitize_name(name).ok_or_else(|| {
+            Error::bad_request("invalid_file", format!("{name:?} is not a valid file name"))
+        })?;
+        self.store(file_name, bytes).await
+    }
+
+    async fn store(&self, file_name: String, bytes: Vec<u8>) -> Result<UploadResponse> {
         if bytes.len() > MAX_UPLOAD {
             return Err(Error::new(
                 413,
@@ -90,6 +102,9 @@ impl<S: ModSource + 'static> App<S> {
 
 /// カスタムの entry と実体から、ロックファイルの項目を作る
 pub fn custom_item(e: &EntryRow, f: &CustomFileRow) -> Item {
+    if e.kind == "file" {
+        return file_item(e, f);
+    }
     let meta: Option<JarMetaView> = f
         .jar_meta_json
         .as_deref()
@@ -127,5 +142,36 @@ pub fn custom_item(e: &EntryRow, f: &CustomFileRow) -> Item {
             incompatible_with: vec![],
         }),
         file: None,
+    }
+}
+
+fn file_item(e: &EntryRow, f: &CustomFileRow) -> Item {
+    let path = e
+        .folder_path
+        .clone()
+        .unwrap_or_else(|| format!("config/{}", f.original_name));
+    Item {
+        item_id: ItemId::custom(&e.id),
+        kind: ItemKind::File,
+        title: path.clone(),
+        path,
+        download: Download::GatewayFile(f.sha512.clone()),
+        hashes: Hashes {
+            sha1: f.sha1.clone(),
+            sha512: f.sha512.clone(),
+        },
+        size: f.size,
+        requirement: e.requirement,
+        reason: InstallReason::Explicit,
+        tags: e.tags.clone(),
+        comment: e.comment.clone(),
+        mod_info: None,
+        file: Some(FileInfo {
+            policy: if e.policy.as_deref() == Some("always") {
+                SyncPolicy::Always
+            } else {
+                SyncPolicy::Once
+            },
+        }),
     }
 }

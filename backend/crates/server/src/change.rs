@@ -281,6 +281,47 @@ impl<S: ModSource + 'static> App<S> {
                     e.comment = comment.filter(|c| !c.trim().is_empty());
                     entries.push(e);
                 }
+                ChangeOp::AddFile {
+                    sha512,
+                    path,
+                    policy,
+                    requirement,
+                } => {
+                    validate_item_path(ItemKind::File, &path)
+                        .map_err(|e| Error::bad_request("invalid_path", e.to_string()))?;
+                    let sha = sha512.clone();
+                    if self
+                        .db
+                        .call(move |c| db::custom::get(c, &sha))
+                        .await?
+                        .is_none()
+                    {
+                        return Err(Error::not_found("file_not_found", "upload the file first"));
+                    }
+                    if entries.iter().any(|e| {
+                        e.kind == "file" && e.folder_path.as_deref() == Some(path.as_str())
+                    }) {
+                        return Err(Error::conflict(
+                            "already_added",
+                            format!("{path} is already distributed"),
+                        ));
+                    }
+                    let mut e = EntryRow::modrinth(&new_entry_id(), "", requirement);
+                    e.kind = "file".into();
+                    e.source = "custom".into();
+                    e.project_id = None;
+                    e.current_sha512 = Some(sha512);
+                    e.folder_path = Some(path);
+                    e.policy = Some(
+                        if policy == SyncPolicy::Always {
+                            "always"
+                        } else {
+                            "once"
+                        }
+                        .into(),
+                    );
+                    entries.push(e);
+                }
                 ChangeOp::Remove { item_id } => {
                     let pos = self.find_entry(&entries, prev.as_ref(), &item_id)?;
                     entries.remove(pos);
@@ -633,10 +674,16 @@ fn entries_from_lock(lock: &Lockfile, current: &[EntryRow]) -> Vec<EntryRow> {
                     project_id: None,
                     pinned_version: None,
                     current_sha512: Some(i.hashes.sha512.clone()),
-                    folder_path: None,
+                    folder_path: (i.kind == ItemKind::File).then(|| i.path.clone()),
                     requirement: i.requirement,
                     env_override: None,
-                    policy: None,
+                    policy: i.file.as_ref().map(|f| {
+                        if f.policy == SyncPolicy::Always {
+                            "always".into()
+                        } else {
+                            "once".into()
+                        }
+                    }),
                     tags: vec![],
                     comment: None,
                 }
@@ -662,6 +709,7 @@ fn note_for(ops: &[ChangeOp]) -> String {
             } => format!("retarget {mc_version} / {loader_version}"),
             ChangeOp::Rollback { revision } => format!("rollback to {revision}"),
             ChangeOp::Import { file, .. } => format!("import {file}"),
+            ChangeOp::AddFile { path, .. } => format!("add file {path}"),
             ChangeOp::Update { item_ids: None } => "update all".to_string(),
             ChangeOp::Update {
                 item_ids: Some(ids),

@@ -231,3 +231,26 @@ test("uploading a jar previews adding it as a custom mod", async () => {
     { op: "add_custom", sha512: "up", requirement: "required", tags: [], comment: null, env: null },
   ]);
 });
+
+test("adds a distributed file from the files tab", async () => {
+  await openDetail();
+  fireEvent.click(screen.getByRole("link", { name: "ファイル" }));
+  const input = screen.getByLabelText("ファイルを追加", { selector: "input" });
+  fireEvent.change(input, { target: { files: [new File(["x"], "minimap.txt")] } });
+  expect(
+    screen.getByRole("textbox", { name: "配る先（例: config/xaerominimap.txt）" }),
+  ).toHaveValue("config/minimap.txt");
+  fireEvent.click(screen.getByRole("radio", { name: "常に揃える" }));
+  fireEvent.click(screen.getByRole("button", { name: "追加" }));
+  await waitFor(() => expect(changeBodies().length).toBeGreaterThan(0));
+  expect(calls.some((c) => c.path === "/uploads?kind=file&name=minimap.txt")).toBe(true);
+  expect(changeBodies()[0]?.ops).toEqual([
+    {
+      op: "add_file",
+      sha512: "up",
+      path: "config/minimap.txt",
+      policy: "always",
+      requirement: "required",
+    },
+  ]);
+});

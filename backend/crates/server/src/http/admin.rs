@@ -322,6 +322,9 @@ async fn set_config<S: ModSource + 'static>(
 #[derive(Deserialize)]
 struct UploadQuery {
     name: String,
+    /// "file" なら配布するファイル（拡張子の制限なし）、省略時は jar
+    #[serde(default)]
+    kind: Option<String>,
 }
 
 async fn upload<S: ModSource + 'static>(
@@ -329,7 +332,12 @@ async fn upload<S: ModSource + 'static>(
     Query(q): Query<UploadQuery>,
     body: axum::body::Bytes,
 ) -> Result<Json<UploadResponse>> {
-    Ok(Json(app.upload(&q.name, body.to_vec()).await?))
+    let r = if q.kind.as_deref() == Some("file") {
+        app.upload_file(&q.name, body.to_vec()).await?
+    } else {
+        app.upload(&q.name, body.to_vec()).await?
+    };
+    Ok(Json(r))
 }
 
 async fn untracked<S: ModSource + 'static>(
