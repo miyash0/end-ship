@@ -3,6 +3,7 @@ use sha1::Digest;
 
 /// 小文字 hex のハッシュ。
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Hashes {
     pub sha1: String,
     pub sha512: String,

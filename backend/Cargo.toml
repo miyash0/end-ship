@@ -29,3 +29,18 @@ es-jar = { path = "crates/jar" }
 es-modrinth = { path = "crates/modrinth" }
 es-resolver = { path = "crates/resolver" }
 es-api = { path = "crates/api" }
+es-server = { path = "crates/server" }
+es-client = { path = "crates/client" }
+directories = "6"
+rusqlite = { version = "0.37", features = ["bundled"] }
+rand = "0.9"
+base64 = "0.22"
+subtle = "2"
+ulid = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+tempfile = "3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

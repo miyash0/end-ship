@@ -6,6 +6,7 @@ use crate::{Item, ItemId};
 
 /// 依存解決の結果の問題（data-model 4.2）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Conflict {
     SamePath { path: String, items: Vec<ItemId> },

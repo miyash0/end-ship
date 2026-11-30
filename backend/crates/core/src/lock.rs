@@ -6,8 +6,10 @@ pub const FORMAT_VERSION: u32 = 1;
 
 /// Gateway 内部のロックファイル（data-model 5 章）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Lockfile {
     pub format_version: u32,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub revision: u64,
     pub target: Target,
     pub items: Vec<Item>,
@@ -15,8 +17,10 @@ pub struct Lockfile {
 
 /// 公開 API が End Ship に返すマニフェスト（data-model 6 章）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Manifest {
     pub format_version: u32,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub revision: u64,
     pub gateway_id: String,
     pub target: Target,

@@ -12,6 +12,10 @@ thiserror.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 hex.workspace = true
+ts-rs = { version = "11", optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[features]
+ts = ["dep:ts-rs"]

@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Env, Hashes, InstallReason, ItemId, Requirement, SyncPolicy};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ItemKind {
     Mod,
@@ -10,6 +11,7 @@ pub enum ItemKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Download {
     Url(String),
@@ -18,6 +20,7 @@ pub enum Download {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ModVersion {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modrinth_version_id: Option<String>,
@@ -25,6 +28,7 @@ pub struct ModVersion {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ModInfo {
     pub mod_id: Option<String>,
     pub version: ModVersion,
@@ -36,18 +40,21 @@ pub struct ModInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct FileInfo {
     pub policy: SyncPolicy,
 }
 
 /// ロックファイルとマニフェストの項目（data-model 4 章）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Item {
     pub item_id: ItemId,
     pub kind: ItemKind,
     pub path: String,
     pub download: Download,
     pub hashes: Hashes,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub size: u64,
     pub requirement: Requirement,
     pub reason: InstallReason,
