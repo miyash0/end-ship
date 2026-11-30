@@ -17,6 +17,7 @@ pub struct App<S> {
     pub config: RwLock<Config>,
     pub source: S,
     pub http: reqwest::Client,
+    admin_token: String,
     /// 構成の変更は 1 つずつ行う
     pub(crate) change_lock: tokio::sync::Mutex<()>,
     /// token の最終使用日時を書いた時刻（毎リクエストで書かないため）
@@ -36,7 +37,9 @@ impl<S: ModSource + 'static> App<S> {
             .user_agent(concat!("end-ship-gateway/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| Error::internal(e.to_string()))?;
+        let admin_token = crate::admin_token::load_or_create(&data)?;
         Ok(Arc::new(App {
+            admin_token,
             db,
             data,
             config: RwLock::new(config),
@@ -45,6 +48,10 @@ impl<S: ModSource + 'static> App<S> {
             change_lock: tokio::sync::Mutex::new(()),
             touched: Mutex::new(HashMap::new()),
         }))
+    }
+
+    pub fn admin_token(&self) -> &str {
+        &self.admin_token
     }
 
     pub fn config(&self) -> Config {
@@ -67,6 +74,10 @@ impl<S: ModSource + 'static> App<S> {
                 "invalid_gateway_id",
                 "gateway id must match ^[a-z0-9][a-z0-9-]{0,31}$",
             ));
+        }
+        let gid = req.gateway_id.clone();
+        if self.db.call(move |c| db::servers::get(c, &gid)).await?.is_some() {
+            return Err(Error::conflict("gateway_exists", format!("gateway {} already exists", req.gateway_id)));
         }
         let dir = Path::new(&req.dir);
         if !dir.is_absolute() || !dir.is_dir() {
