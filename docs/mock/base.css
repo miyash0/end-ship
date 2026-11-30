@@ -1,0 +1,133 @@
+/*
+  規則
+  - 画面を左右に 2 分割しない（一覧と詳細を並べない）
+  - 一覧は表で表す。1 行の中に複数行を置かない
+  - 区切りは余白を基本とし、分割線は最低限だけ使う。関連する項目の間に無駄な余白をとらない（入力欄・ボタンの枠は操作の手がかりなので残す）
+  - 文字サイズは L / M / S の 3 つだけ。情報量で決める（少ない＝L、本文＝M、詰まった補足＝S）
+  - 重要度は文字色で表す（--text > --muted > --faint、状態は --ok / --warn / --danger / --accent）
+  - 同じ状態を複数の手段で重ねて表さない（丸＋文字などはしない）
+  - 2 状態の切り替えはトグルを使う（一覧から複数を選ぶ操作はチェックボックス）
+  - 意味が広く知られた操作はアイコンで表す（title / aria-label を必ず付ける）
+*/
+:root{
+  --fs-l:20px; --fs-m:14px; --fs-s:12px;
+  --bg:#ffffff; --bg2:#f6f6f5; --text:#1c1c1e; --muted:#6b6b70; --faint:#a3a3a8; --line:#e2e2e0;
+  --accent:#2f6bd8; --accent-text:#ffffff; --accent-soft:#eaf0fc;
+  --warn:#a15c00; --danger:#c0392b; --ok:#1f7a45;
+  --add:#e7f6ec; --del:#fdecea;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1b1b1d; --bg2:#232326; --text:#ececee; --muted:#9a9aa2; --faint:#66666d; --line:#3a3a3e;
+    --accent:#7ea2ff; --accent-text:#0f1530; --accent-soft:#232c45;
+    --warn:#f0b35a; --danger:#ff7b6b; --ok:#6fd39b;
+    --add:#15301f; --del:#3a1c19;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1b1b1d; --bg2:#232326; --text:#ececee; --muted:#9a9aa2; --faint:#66666d; --line:#3a3a3e;
+  --accent:#7ea2ff; --accent-text:#0f1530; --accent-soft:#232c45;
+  --warn:#f0b35a; --danger:#ff7b6b; --ok:#6fd39b;
+  --add:#15301f; --del:#3a1c19;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none !important}
+body{background:var(--bg2);color:var(--text);font-family:system-ui,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:var(--fs-m);line-height:1.6}
+h1,h2,h3{margin:0;font-weight:600}
+h1{font-size:var(--fs-l);line-height:1.4}
+h2,h3{font-size:var(--fs-m)}
+p{margin:0}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,.mono{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-size:inherit}
+
+/* 文字サイズ */
+.l{font-size:var(--fs-l)}
+.m{font-size:var(--fs-m)}
+.s{font-size:var(--fs-s)}
+
+/* 文字色（重要度・状態） */
+.muted{color:var(--muted)}
+.faint{color:var(--faint)}
+.accent{color:var(--accent)}
+.warn{color:var(--warn)}
+.danger{color:var(--danger)}
+.ok{color:var(--ok)}
+
+/* アイコン */
+.i{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* モックの枠（製品の画面ではない） */
+.mockbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 16px;font-size:var(--fs-s);color:var(--muted)}
+.mockbar a{padding:3px 10px;border-radius:999px;color:var(--muted)}
+.mockbar a.on{background:var(--accent-soft);color:var(--accent)}
+.mockbar .sep{flex:1}
+.window{background:var(--bg);margin:0 16px 32px;border-radius:10px;overflow:hidden;min-height:640px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06)}
+.titlebar{height:34px;display:flex;align-items:center;justify-content:center;font-size:var(--fs-s);color:var(--faint);position:relative}
+.titlebar::before{content:"";position:absolute;left:14px;width:42px;height:10px;background:radial-gradient(circle,var(--line) 4.5px,transparent 5px) 0 0/14px 10px repeat-x}
+.screen{display:none}
+.screen:target{display:block}
+
+/* 操作 */
+button,a.button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:6px 14px;border-radius:7px;cursor:pointer;line-height:1.4;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:hover,a.button:hover{border-color:var(--muted);text-decoration:none}
+button.primary,a.button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+a.button.danger,button.danger{color:var(--danger)}
+/* アイコンだけのボタン: 枠なし */
+a.icon,button.icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:7px;background:none;color:var(--muted);padding:0;cursor:pointer}
+a.icon:hover,button.icon:hover{background:var(--bg2);color:var(--text);text-decoration:none}
+a.icon.danger{color:var(--danger)}
+input[type=text],input[type=search],textarea,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+input[type=text]:focus,textarea:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+/* 2 状態の切り替えはトグル */
+input.toggle{appearance:none;-webkit-appearance:none;flex:none;width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:pointer;margin:0;vertical-align:middle;transition:background .15s}
+input.toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+input.toggle:checked{background:var(--accent)}
+input.toggle:checked::after{left:16px}
+label.toggle-row{display:inline-flex;gap:10px;align-items:center;cursor:pointer}
+/* 2 つの値から選ぶときはセグメント型のトグルボタン */
+.seg{display:inline-flex;background:var(--bg2);border-radius:7px;padding:2px}
+.seg label{padding:2px 12px;border-radius:5px;cursor:pointer;color:var(--muted)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--bg);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+label.check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+label.check input{margin-top:5px}
+progress{width:100%;height:6px;appearance:none;border:none;border-radius:3px;background:var(--bg2);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--bg2)}
+progress::-webkit-progress-value{background:var(--accent)}
+progress::-moz-progress-bar{background:var(--accent)}
+
+/* リストと表: 行間の余白で区切る */
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+table{border-collapse:collapse;width:100%}
+th{font-weight:400;color:var(--faint);font-size:var(--fs-s);text-align:left;padding:0 12px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px 12px;vertical-align:middle}
+th:first-child,td:first-child{padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.dep td{color:var(--muted)}
+tr.dep td:first-child{padding-left:24px}
+
+/* モーダル */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.28);display:none;align-items:center;justify-content:center;padding:24px 16px;z-index:10}
+.scrim:target{display:flex}
+.dialog{background:var(--bg);border-radius:12px;width:min(520px,100%);max-height:100%;overflow:auto;padding:24px 28px 28px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dialog.wide{width:min(720px,100%)}
+.dialog .dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px}
+.dialog .dhead .icon{margin:-6px -10px 0 0}
+.dialog .lead{color:var(--muted);font-size:var(--fs-s);margin-bottom:16px}
+.dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+
+/* 差分 */
+.diff{display:grid;gap:16px;font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-size:var(--fs-s)}
+.hunk .head{display:flex;justify-content:space-between;align-items:center;font-family:system-ui,sans-serif;color:var(--muted);margin-bottom:6px;gap:12px;flex-wrap:wrap}
+.hunk .choice{display:flex;gap:16px}
+.ln{display:block;padding:1px 10px;white-space:pre;border-radius:3px}
+.ln.del{background:var(--del)}
+.ln.add{background:var(--add)}
+
+@media (max-width:760px){
+  .window{margin:0 8px 24px}
+}

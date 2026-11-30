@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>End Ship 仕様書</title>
+<style>
+:root{
+  --bg:#fbfbfa; --surface:#ffffff; --text:#1d1d1f; --muted:#5f6368; --border:#e3e3e0;
+  --accent:#2f5bd3; --accent-soft:#e8eefc; --code-bg:#f3f3f1; --warn:#9a5b00; --warn-soft:#fff4e0;
+  --ok:#1e7a46; --ok-soft:#e5f5ec;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141416; --surface:#1c1c1f; --text:#e8e8ea; --muted:#a0a0a8; --border:#2e2e33;
+    --accent:#8aa8ff; --accent-soft:#1f2a47; --code-bg:#232327; --warn:#f0b35a; --warn-soft:#33270f;
+    --ok:#6fd39b; --ok-soft:#14301f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141416; --surface:#1c1c1f; --text:#e8e8ea; --muted:#a0a0a8; --border:#2e2e33;
+  --accent:#8aa8ff; --accent-soft:#1f2a47; --code-bg:#232327; --warn:#f0b35a; --warn-soft:#33270f;
+  --ok:#6fd39b; --ok-soft:#14301f;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+  font-size:15px;line-height:1.75}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1240px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:28px 20px;border-right:1px solid var(--border)}
+nav.toc .brand{font-weight:700;font-size:17px;margin-bottom:4px}
+nav.toc .sub{color:var(--muted);font-size:12px;margin-bottom:20px}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:2px 0}
+nav.toc a{display:block;padding:4px 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:13.5px}
+nav.toc a:hover{background:var(--accent-soft);color:var(--accent)}
+main{padding:36px 48px 96px;min-width:0}
+header.cover h1{font-size:30px;margin:0 0 6px;letter-spacing:.01em}
+header.cover p{margin:0;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.pill{font-size:12px;padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+section{margin-top:56px}
+h2{font-size:22px;border-bottom:1px solid var(--border);padding-bottom:8px;margin:0 0 16px}
+h3{font-size:17px;margin:32px 0 10px}
+h4{font-size:15px;margin:22px 0 6px}
+p{margin:8px 0}
+ul,ol{padding-left:1.4em;margin:8px 0}
+li{margin:3px 0}
+code{font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;font-size:.88em;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px 16px;overflow:auto;font-size:13px;line-height:1.55}
+pre code{background:none;padding:0;font-size:inherit}
+.tablewrap{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface)}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600;white-space:nowrap}
+.adopt{color:var(--ok);font-weight:700}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+.callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+.note{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;border:1px solid var(--border);color:var(--muted);margin-left:4px;vertical-align:1px}
+figure{margin:16px 0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{color:var(--muted);font-size:12.5px;margin-top:8px}
+.themebtn{margin-top:20px;font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+@media (max-width:900px){
+  .layout{display:block}
+  nav.toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);padding:16px}
+  nav.toc ol{columns:2;column-gap:12px}
+  main{padding:24px 16px 64px}
+  header.cover h1{font-size:24px}
+}
+@media print{nav.toc,.themebtn{display:none}.layout{display:block}main{padding:0}section{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="目次">
+  <div class="brand">End Ship 仕様書</div>
+  <div class="sub">v1 設計 / 2026-11-28</div>
+  <ol>
+    <li><a href="#overview">1. 概要</a></li>
+    <li><a href="#architecture">2. 全体構成</a></li>
+    <li><a href="#decisions">3. 主要な決定</a></li>
+    <li><a href="#client">4. クライアント（End Ship）</a></li>
+    <li><a href="#gateway">5. サーバ（End Ship Gateway）</a></li>
+    <li><a href="#api">6. API と認証</a></li>
+    <li><a href="#data">7. データ構造</a></li>
+    <li><a href="#local">8. ローカルデータの配置</a></li>
+    <li><a href="#ops">9. プロセスと運用</a></li>
+    <li><a href="#build">10. ビルド・配布・ライセンス</a></li>
+    <li><a href="#scope">11. v1 の範囲と順番</a></li>
+    <li><a href="#repo">12. リポジトリ構成</a></li>
+    <li><a href="#open">13. 未決定・試作で確かめること</a></li>
+  </ol>
+  <button class="themebtn" type="button" id="themebtn">表示テーマを切り替え</button>
+</nav>
+
+<main>
+<header class="cover">
+  <h1>End Ship 仕様書</h1>
+  <p>MOD サーバへの参加を、MOD の自動同期で「起動するだけ」にする Minecraft ランチャーと、その配布元サーバ</p>
+  <div class="meta">
+    <span class="pill">対象: v1</span>
+    <span class="pill">Windows 11 / Mac / Linux</span>
+    <span class="pill">Rust + TypeScript</span>
+    <span class="pill">MIT OR Apache-2.0</span>
+  </div>
+  <p class="note">元資料: <code>docs/handout.md</code>、<code>docs/superpowers/specs/</code> 以下の設計ドキュメント。本書はそれらを統合したもの。「設計者判断」は会話で明示的に決めず、設計者が補ったもの。</p>
+</header>
+
+<!-- 1 -->
+<section id="overview">
+<h2>1. 概要</h2>
+<h3>目的</h3>
+<p>Minecraft の MOD サーバで遊ぶとき、クライアントとサーバの間の MOD の依存関係を自動で解決する。クライアントはランチャーを起動して数ステップで、必要な MOD が揃った Minecraft でサーバに参加できる。</p>
+<h3>成果物</h3>
+<div class="tablewrap"><table>
+<tr><th></th><th>End Ship（クライアント）</th><th>End Ship Gateway（サーバ）</th></tr>
+<tr><td>実行ファイル</td><td><code>end-ship</code></td><td><code>end-ship-gateway</code></td></tr>
+<tr><td>UI（v1）</td><td>GUI（Tauri 2）、CLI</td><td>Web 管理画面（ブラウザ）、CLI</td></tr>
+<tr><td>役割</td><td>Gateway から MOD とファイルの一覧を受け取り、ダウンロードして Prism で Minecraft を起動する</td><td>既存の MOD サーバの MOD 環境を管理し、End Ship 向けの HTTP API で公開する</td></tr>
+<tr><td>提供しないもの</td><td>Minecraft のサーバ・クライアント間通信、サーバに入れることの保証</td><td>Minecraft サーバ本体、通信路の暗号化</td></tr>
+</table></div>
+<h3>ゴールとアンチゴール</h3>
+<ul>
+  <li><strong>ゴール</strong>: クライアントは End Ship だけを入れれば、接続コードを貼って launch するだけでサーバ構成どおりの環境で起動できる</li>
+  <li><strong>ゴール</strong>: サーバ管理者は Modrinth の MOD を指定するだけで、依存 MOD まで解決される</li>
+  <li><strong>アンチゴール</strong>: Gateway が Modrinth の MOD jar を再配布すること</li>
+  <li><strong>アンチゴール</strong>: Gateway / End Ship が、自分が置いていないファイルを削除すること</li>
+  <li><strong>アンチゴール</strong>: 確認なしに MOD が更新されてサーバが壊れること、ユーザの変更した設定が確認なしに上書きされること</li>
+  <li><strong>アンチゴール</strong>: GPL の Prism をリンクして End Ship のライセンスが拘束されること</li>
+</ul>
+</section>
+
+<!-- 2 -->
+<section id="architecture">
+<h2>2. 全体構成</h2>
+<figure>
+<svg viewBox="0 0 860 300" role="img" aria-label="End Ship、Gateway、Modrinth、Prism の関係図" font-family="system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g fill="none" stroke="currentColor" stroke-width="1.4" style="color:var(--text)">
+    <rect x="20" y="40" width="230" height="200" rx="10"/>
+    <rect x="315" y="40" width="230" height="200" rx="10"/>
+    <rect x="610" y="40" width="230" height="90" rx="10"/>
+    <rect x="610" y="150" width="230" height="90" rx="10"/>
+    <rect x="40" y="150" width="190" height="70" rx="8" stroke-dasharray="4 3"/>
+    <rect x="335" y="150" width="190" height="70" rx="8" stroke-dasharray="4 3"/>
+  </g>
+  <g fill="currentColor" style="color:var(--text)">
+    <text x="135" y="66" text-anchor="middle" font-weight="700">End Ship（クライアント）</text>
+    <text x="135" y="90" text-anchor="middle" fill="var(--muted)">GUI / CLI・同期・チェック</text>
+    <text x="135" y="110" text-anchor="middle" fill="var(--muted)">token は OS の資格情報ストア</text>
+    <text x="135" y="178" text-anchor="middle" font-weight="600">Prism（ポータブル版）</text>
+    <text x="135" y="200" text-anchor="middle" fill="var(--muted)">認証・Java・Loader・起動</text>
+    <text x="430" y="66" text-anchor="middle" font-weight="700">End Ship Gateway</text>
+    <text x="430" y="90" text-anchor="middle" fill="var(--muted)">依存解決・ロックファイル</text>
+    <text x="430" y="110" text-anchor="middle" fill="var(--muted)">公開 API ／ 管理 API（127.0.0.1）</text>
+    <text x="430" y="178" text-anchor="middle" font-weight="600">MC サーバの mods/</text>
+    <text x="430" y="200" text-anchor="middle" fill="var(--muted)">Gateway が書き込む</text>
+    <text x="725" y="80" text-anchor="middle" font-weight="700">Modrinth API / CDN</text>
+    <text x="725" y="104" text-anchor="middle" fill="var(--muted)">メタデータと jar</text>
+    <text x="725" y="190" text-anchor="middle" font-weight="700">GitHub Releases</text>
+    <text x="725" y="214" text-anchor="middle" fill="var(--muted)">Prism・自身の新版の確認</text>
+  </g>
+  <g stroke="currentColor" stroke-width="1.3" fill="none" style="color:var(--accent)">
+    <path d="M250 80 L315 80" marker-end="url(#arr)"/>
+    <path d="M545 80 L610 80" marker-end="url(#arr)"/>
+    <path d="M250 125 C 400 270, 560 280, 610 105" marker-end="url(#arr)" stroke-dasharray="5 4"/>
+    <path d="M250 230 C 420 290, 560 260, 610 200" marker-end="url(#arr)" stroke-dasharray="2 4"/>
+    <path d="M430 130 L430 150" marker-end="url(#arr)"/>
+    <path d="M135 120 L135 150" marker-end="url(#arr)"/>
+  </g>
+  <g fill="var(--accent)" font-size="12">
+    <text x="282" y="72" text-anchor="middle">マニフェスト</text>
+    <text x="578" y="72" text-anchor="middle">依存解決</text>
+    <text x="470" y="262">jar は CDN から直接取得</text>
+  </g>
+</svg>
+<figcaption>クライアントは Gateway からマニフェストを受け取り、Modrinth の jar は CDN から直接取得する。Gateway が配るのはカスタムファイルのみ。</figcaption>
+</figure>
+</section>
+
+<!-- 3 -->
+<section id="decisions">
+<h2>3. 主要な決定</h2>
+<div class="tablewrap"><table>
+<tr><th>論点</th><th>採用</th><th>主な理由</th><th>採らなかった案</th></tr>
+<tr><td>Minecraft の起動</td><td class="adopt">Prism のポータブル版を自動取得してバックエンドにする</td><td>MS 認証（Azure 登録と Mojang 承認）を避け、認証・Java・Loader を任せられる</td><td>自前ランチャー、既存ランチャー任せのみ、Prism をバイナリに埋め込む</td></tr>
+<tr><td>MOD の取得元</td><td class="adopt">Modrinth ＋ カスタム MOD（CurseForge は後回し）</td><td>Modrinth は API キー不要で、依存・ハッシュ・client/server の区別を持つ</td><td>jar メタデータのみ、CurseForge（キー必須・配布不可 MOD あり）</td></tr>
+<tr><td>ユーザ MOD</td><td class="adopt"><code>managed/</code> と <code>user/</code> に分離し、起動直前に <code>mods/</code> を組み立てる</td><td>Forge 系は <code>mods/</code> 以外を読ませにくい。ユーザ MOD を壊さない</td><td>End Ship が <code>mods/</code> を完全管理</td></tr>
+<tr><td>Gateway の GUI</td><td class="adopt">Gateway が管理画面を配信しブラウザで開く</td><td>Linux の Tauri は webkit2gtk 必須で、GUI の無いサーバで起動できない</td><td>GUI あり/なしの 2 ビルド、GUI の別プロセス化</td></tr>
+<tr><td>クライアントの GUI</td><td class="adopt">Tauri 2 のまま</td><td>ダブルクリックでアプリの窓が開く体験。Linux は AppImage で解決</td><td>クライアントもブラウザ描画</td></tr>
+<tr><td>ビルド</td><td class="adopt">Docker は開発用、リリースは GitHub Actions</td><td>Tauri は Linux から Mac 向けをビルドできない</td><td>Docker で全 OS クロスビルド、併用</td></tr>
+<tr><td>token の単位</td><td class="adopt">データは複数 token、画面は共有 1 つ</td><td>単純に始め、後で参加者ごとに広げられる</td><td>共有のみ、参加者ごと</td></tr>
+<tr><td>Docker 対応</td><td class="adopt">運用ドキュメントと例のみ</td><td>設定方法を仕様として固めずに済む。後から公式イメージに移行しやすい</td><td>公式イメージ配布</td></tr>
+<tr><td>既存 MOD の取り込み</td><td class="adopt">一覧を表示し一括承認</td><td>何が配布対象になるか一度は目で確認する</td><td>確認なしで自動取り込み</td></tr>
+<tr><td>バージョン</td><td class="adopt">自動検出 ＋ 確認。クライアントの Loader はサーバと完全一致</td><td>手入力は誤りやすく、更新漏れしやすい</td><td>手入力のみ</td></tr>
+<tr><td>構成変更の公開</td><td class="adopt">書き込みと公開を分離（既定は同時）</td><td>サーバ再起動前に新マニフェストが配られる問題を避ける</td><td>即時公開のみ</td></tr>
+<tr><td>MOD 以外のファイル</td><td class="adopt">許可フォルダに限り「常に揃える / 初回だけ配る」</td><td>必要な設定を揃えつつ、ユーザの変更を壊さない</td><td>MOD のみ、フォルダ丸ごと反映</td></tr>
+<tr><td>差分ツール</td><td class="adopt">変更箇所（ハンク）ごとに選ぶ</td><td>自動統合しないので壊れにくい</td><td>全体で選ぶのみ、3-way 自動マージ</td></tr>
+<tr><td>自身の更新</td><td class="adopt">通知のみ ＋ 最低バージョン確認</td><td>単一バイナリのまま。Tauri updater は Windows でインストーラ形式が必要</td><td>Tauri updater、自前の自己置換</td></tr>
+<tr><td>UI の言語</td><td class="adopt">日本語のみ、多言語化できる作り</td><td>海外対応の判断を後に回せる</td><td>直書き、最初から日英</td></tr>
+<tr><td>サーバの状態</td><td class="adopt">有効 / 無効の 2 状態。運用終了は登録の削除</td><td>状態を増やさずに済む</td><td>メンテナンス / 運用終了の 3 状態</td></tr>
+<tr><td>ライセンス</td><td class="adopt">MIT OR Apache-2.0</td><td>利用・貢献の障壁が最も低い。Prism はリンクしない</td><td>GPL-3.0、AGPL-3.0</td></tr>
+</table></div>
+</section>
+
+<!-- 4 -->
+<section id="client">
+<h2>4. クライアント（End Ship）</h2>
+
+<h3>4.1 Prism バックエンド</h3>
+<ul>
+  <li>初回起動時または初回 launch 時に、<strong>バージョン固定の Prism ポータブル版</strong>を GitHub Releases から取得し、チェックサムを検証してデータディレクトリに展開する。固定バージョンとチェックサムは End Ship のリリースごとに埋め込む</li>
+  <li>配布形態: Windows はポータブル zip、Linux はポータブル tar.gz または AppImage、Mac は .app（zip）</li>
+  <li>Gateway（プロファイル）ごとにインスタンスを 1 つ作る。MC と Loader のバージョンは <code>mmc-pack.json</code> に書き、Loader の導入は Prism に任せる</li>
+  <li>起動は <code>prismlauncher --launch &lt;instance&gt;</code>。子プロセスのワークディレクトリは Prism のディレクトリを明示する</li>
+  <li>Microsoft ログインは初回のみ Prism の画面で行う。Java も Prism の自動ダウンロードに任せる</li>
+  <li>起動方式は抽象化し、将来ユーザ既存の Prism / MultiMC を使う方式を追加できるようにする</li>
+  <li>Prism（GPL-3.0）の LICENSE とソースの入手先を画面から案内する。ロゴは使わない</li>
+</ul>
+
+<h3>4.2 launch の流れ</h3>
+<ol>
+  <li>Prism が無ければ取得する</li>
+  <li>Gateway からマニフェストを取得する（無効なら表示して終了）</li>
+  <li>任意 MOD の選択を求める（前回の選択が初期値）</li>
+  <li>ダウンロード量・ストレージ使用量を提示して確認する</li>
+  <li><code>managed/</code> を同期する（差分ダウンロード・ハッシュ検証・不要分の削除）</li>
+  <li>ユーザ MOD をチェックする</li>
+  <li><code>mods/</code> を組み立てる</li>
+  <li><code>mmc-pack.json</code> を更新し、Prism で起動する</li>
+</ol>
+<div class="callout">Gateway に接続できない場合は、警告したうえで前回同期した状態のまま起動できる（設計者判断）。ただしサーバが「無効」の場合はこの規則を適用しない。</div>
+<div class="callout warn">そのインスタンスのゲームが起動している間は同期しない。Windows では読み込み中の jar を削除・置換できず、<code>mods/</code> の組み立てが途中で失敗するため。</div>
+
+<h3>4.3 MOD の配置（空間分離）</h3>
+<pre><code>&lt;instance&gt;/
+  .end-ship/
+    managed/      ← Gateway 管理の MOD（End Ship が完全管理）
+    user/         ← ユーザが追加した MOD（End Ship は削除しない）
+    base/         ← 「初回だけ配る」ファイルを置いたときのコピー
+    state.json    ← 同期状態
+  minecraft/mods/ ← 起動直前に managed と user から組み立て直す</code></pre>
+<ul>
+  <li>中身はハードリンクを優先し、使えない場合はコピー</li>
+  <li>ユーザが Prism の画面などから <code>mods/</code> に直接置いた記録に無いファイルは、<strong>削除せず <code>user/</code> へ移す</strong></li>
+  <li>ユーザ MOD は Gateway ごとに持つ（MC / Loader のバージョンが Gateway ごとに違うため。設計者判断）。End Ship の UI から追加するか <code>user/</code> に直接置く</li>
+</ul>
+
+<h3>4.4 ユーザ MOD のチェック</h3>
+<p>jar メタデータの解析と、Modrinth のハッシュ検索で照合できたものは Modrinth 側の依存・非互換情報も使う。</p>
+<div class="tablewrap"><table>
+<tr><th>問題</th><th>既定の扱い</th></tr>
+<tr><td>Gateway 管理 MOD と同じ MOD ID / <code>incompatible</code> 指定に該当</td><td>そのユーザ MOD を自動で無効化して起動し、無効化したことを表示</td></tr>
+<tr><td>サーバ専用 MOD の混入</td><td>同上</td></tr>
+<tr><td>依存 MOD の不足</td><td>警告し、Modrinth から補えるなら補うか確認。断られたら無効化して起動</td></tr>
+</table></div>
+<p>いずれも「警告を承知のうえで、そのまま起動する」を選べる。</p>
+
+<h3>4.5 MOD 以外のファイルの同期</h3>
+<ul>
+  <li>対象: <code>config/</code>、<code>resourcepacks/</code>、<code>shaderpacks/</code>、<code>defaultconfigs/</code> など許可したフォルダのみ</li>
+  <li>サーバ管理者はファイル単位またはフォルダ単位で登録し、扱い方を付ける: <strong>常に揃える</strong>（起動のたびにサーバと同じ内容に戻す）／ <strong>初回だけ配る</strong>（最初の 1 回だけ置き、ユーザが変えたら上書きしない）</li>
+  <li><code>mods/</code> と違い組み立て直しはせず、直接置いて置いたときのハッシュを記録する</li>
+</ul>
+<div class="tablewrap"><table>
+<tr><th>扱い方</th><th>ユーザの変更</th><th>サーバ側の更新</th><th>動作</th></tr>
+<tr><td>常に揃える</td><td>—</td><td>—</td><td>上書きする。上書きされる内容は差分で参照できる</td></tr>
+<tr><td>初回だけ配る</td><td>なし</td><td>あり</td><td>新しい版で置き換える</td></tr>
+<tr><td>初回だけ配る</td><td>あり</td><td>なし</td><td>何もしない</td></tr>
+<tr><td>初回だけ配る</td><td>あり</td><td>あり</td><td><strong>差分ツールを開く</strong></td></tr>
+<tr><td>初回だけ配る</td><td>ファイルが無い</td><td>—</td><td>ユーザが削除したものとみなし、置き直さない（設計者判断）</td></tr>
+</table></div>
+
+<h3>4.6 差分ツール</h3>
+<ul>
+  <li>テキストファイル（<code>.toml</code>、<code>.json</code>、<code>.json5</code>、<code>.properties</code>、<code>.cfg</code>、<code>.txt</code>、<code>.snbt</code> など）が対象。バイナリはサイズと更新日時を並べて「自分のまま / 置き換え」を選ぶだけ</li>
+  <li>「自分のファイル」と「サーバの新しい版」を比べ、変更箇所ごとに採用する側を選ぶ。<code>base/</code> を使い「サーバが変えた箇所」と「自分が変えた箇所」を色分けする。一括の操作も用意する</li>
+  <li>決定後に結果を書き、<code>base/</code> をサーバの新しい版で更新する</li>
+  <li>実装: 差分計算は Rust の <code>similar</code>。GUI は軽量な React の差分表示（Monaco は使わない）。CLI / TUI は unified diff を表示し、変更箇所ごとに <code>y</code> / <code>n</code>（<code>git add -p</code> と同様）</li>
+</ul>
+</section>
+
+<!-- 5 -->
+<section id="gateway">
+<h2>5. サーバ（End Ship Gateway）</h2>
+
+<h3>5.1 MOD の登録と依存解決</h3>
+<ul>
+  <li>サーバ管理者は Modrinth のプロジェクト（URL・slug・ID）を指定して追加する</li>
+  <li>サーバの MC バージョンと Loader に合うバージョンを選び、依存（required / optional / incompatible）を再帰的に解決する。問い合わせる Loader は 7.2 の対応表で決める</li>
+  <li>依存が <code>version_id</code> 指定ならそれを、<code>project_id</code> のみなら条件に合う最新を選ぶ</li>
+  <li>解決できない・<code>incompatible</code> と衝突する・<code>path</code> や <code>mod_id</code> が重なる場合はエラーとし、何も変更しない</li>
+  <li>結果はロックファイルとしてバージョン・URL・ハッシュまで固定する。依存解決は Gateway でのインストール時のみ行い、クライアントは解決しない</li>
+  <li>環境は Modrinth の <code>client_side</code> / <code>server_side</code> から決める。サーバ側が <code>unsupported</code> の MOD は依存関係に登録するだけでサーバには置かない</li>
+  <li>MOD ごとに必須 / 任意、タグ、コメントを付けられる（タグとコメントはクライアントにも見せる）。任意 MOD を選んだ場合はその依存も入る</li>
+</ul>
+
+<h3>5.2 カスタム MOD</h3>
+<ul>
+  <li>Modrinth に無い MOD は jar のアップロードまたは URL 指定で登録する。Gateway が保存し、token 認証付き API で配る（配布はサーバ管理者の責任）</li>
+  <li>jar メタデータ（<code>fabric.mod.json</code> / <code>mods.toml</code> / <code>neoforge.mods.toml</code>）から MOD ID・バージョン・依存・環境を取り出し、依存不足は警告する（自動取得はしない）。環境はメタデータを初期値とし上書きできる</li>
+</ul>
+
+<h3>5.3 サーバへの反映</h3>
+<ul>
+  <li>Gateway はサーバの <code>mods/</code> に直接書き込む。変更は<strong>サーバの次回再起動から有効</strong>と表示する</li>
+  <li>書き込みは「一時ファイルにダウンロード → ハッシュ検証 → 名前を変えて置換」の順</li>
+  <li>自分が置いたファイルをハッシュとともに記録し、記録に無いファイルは削除しない</li>
+  <li>起動時と管理画面を開いたときに <code>mods/</code> を走査し、手作業による追加・削除・置換を検出して表示する</li>
+</ul>
+
+<h3>5.4 既存 MOD の取り込み</h3>
+<ol>
+  <li>各 jar のハッシュで Modrinth を検索する</li>
+  <li>見つかったものは既定でチェックが入った一覧として表示し、外したいものだけ外して一括承認する</li>
+  <li>見つからなかったものはメタデータを表示し、1 つずつ「カスタム MOD として登録 / サーバ専用として登録 / 取り込まない」を選ぶ</li>
+  <li>取り込んだ Modrinth の MOD は依存を解決してロックファイルに加え、不足する依存の追加を提案する</li>
+</ol>
+
+<h3>5.5 MC / Loader のバージョン</h3>
+<div class="tablewrap"><table>
+<tr><th>対象</th><th>検出の手がかり</th></tr>
+<tr><td>MC のバージョン</td><td>サーバ jar の <code>version.json</code>、または <code>libraries/net/minecraft/server/&lt;ver&gt;/</code></td></tr>
+<tr><td>Fabric</td><td><code>libraries/net/fabricmc/fabric-loader/&lt;ver&gt;/</code></td></tr>
+<tr><td>Quilt</td><td><code>libraries/org/quiltmc/quilt-loader/&lt;ver&gt;/</code></td></tr>
+<tr><td>Forge</td><td><code>libraries/net/minecraftforge/forge/&lt;mc&gt;-&lt;ver&gt;/</code></td></tr>
+<tr><td>NeoForge</td><td><code>libraries/net/neoforged/neoforge/&lt;ver&gt;/</code></td></tr>
+</table></div>
+<ul>
+  <li>登録時に検出結果を初期値として表示し、サーバ管理者が確定する。検出できなければ手入力</li>
+  <li>起動時にも検出し直し、確定値と違えば警告する。MC のバージョンが変わった場合は全 MOD の解決し直しを提案する</li>
+  <li>クライアントの Loader は<strong>サーバと完全に同じバージョンに固定</strong>する</li>
+</ul>
+
+<h3>5.6 構成変更</h3>
+<ul>
+  <li>すべての変更はプレビューしてから一度に反映し、そのたびに新しいリビジョンを作る。前の構成に戻す操作も、古いロックファイルをコピーした新しいリビジョンとして作る</li>
+  <li>MOD は自動更新しない。「更新を確認」で互換性のある新版を探し、差分を表示して承認されたら反映する（定期確認して通知だけする機能は任意）</li>
+  <li>MC / Loader のバージョン変更時は全 MOD を解決し直し、未対応の MOD を一覧で示して外すか待つかを決めてもらう</li>
+  <li>削除時、依存として入った MOD のうち他から使われなくなったものも削除する</li>
+  <li><strong>サーバへの書き込み</strong>と<strong>クライアントへの公開</strong>を分ける。既定は同時。「公開は後で」を選ぶと、サーバ管理者が「公開」を押すまでクライアントには古いリビジョンを出し続ける（想定手順: 書き込み → サーバ再起動 → 公開）</li>
+  <li>クライアントはマニフェストのリビジョン番号を起動時と launch 時に確認し、変われば「サーバの構成が変わりました（追加 n、削除 n、更新 n）」と表示する</li>
+</ul>
+
+<h3>5.7 サーバの有効化・無効化と削除</h3>
+<div class="tablewrap"><table>
+<tr><th>対象</th><th>無効にしたときの動作</th></tr>
+<tr><td>公開 API</td><td>token が正しければ <code>503</code> と <code>{"code":"gateway_disabled","message":…}</code>。token が無い・正しくない場合は従来どおり <code>401</code>（Gateway ID の存在を外部に知らせないため）</td></tr>
+<tr><td>マニフェスト・ファイルの配布</td><td>返さない</td></tr>
+<tr><td>管理画面・CLI からの編集と書き込み</td><td>続けられる（メンテナンスのため）</td></tr>
+<tr><td>クライアント</td><td>「このサーバは現在無効です: &lt;メッセージ&gt;」と表示し、同期も launch もしない</td></tr>
+</table></div>
+<ul>
+  <li><strong>削除（運用終了）</strong>: 登録を完全に削除する。関連する行は外部キーの <code>ON DELETE CASCADE</code> で消え、参照されなくなったカスタムファイルも削除する</li>
+  <li>削除の確認では Gateway ID の入力を求める（設計者判断）</li>
+  <li>Gateway が <code>mods/</code> に置いたファイルは既定では残す（設計者判断）。削除時に「Gateway が置いたファイルも削除する」を選べる。記録に無いファイルはいずれの場合も削除しない</li>
+  <li>削除後は存在しない ID と同じ <code>401</code> を返す。クライアントは「token が無効になったか、サーバが削除された可能性があります」と表示し、プロファイルの削除を提案する</li>
+</ul>
+</section>
+
+<!-- 6 -->
+<section id="api">
+<h2>6. API と認証</h2>
+
+<h3>6.1 識別子と token</h3>
+<ul>
+  <li>Gateway のプロセスは 1 つで、その中に複数のサーバを登録する。各サーバを識別するのが <strong>Gateway ID</strong>（<code>^[a-z0-9][a-z0-9-]{0,31}$</code> 程度の短い文字列。作成後は変更不可）</li>
+  <li>token は Gateway ID ごとに発行する。256 ビット以上の乱数、接頭辞 <code>es_</code>、base64url</li>
+  <li>Gateway は <strong>SHA-256 ハッシュのみ</strong>を保存し、定数時間で比較する。元の token は再表示できない（handout の「暗号化して保持、再出力不可」の意図を満たす）</li>
+  <li>データは 1 つの Gateway ID に複数 token を持てる形。当面の画面は共有 token 1 つとして見せ、「作り直す」は既存を失効させて新しく 1 つ発行する</li>
+</ul>
+
+<h3>6.2 接続コード</h3>
+<pre><code>endship://mc.example.com:443/endship/survival?token=es_xxxx&amp;tls=1</code></pre>
+<ul>
+  <li>公開 URL（リバースプロキシのサブパスを含められる）・Gateway ID・token をまとめた文字列。End Ship は貼り付けを主な開通方法とし、個別入力も残す</li>
+  <li>Gateway は自分の外部公開 URL を知らないため、サーバ管理者が<strong>公開 URL</strong>を設定する（未設定なら待ち受けアドレス）（設計者判断）</li>
+  <li>クライアントは token を OS の資格情報ストアに保存する。使えなければデータディレクトリに 0600 のファイルで保存し、その旨を表示する</li>
+  <li>localhost 以外へ <code>http://</code> で接続する場合は、暗号化されないことを警告する（「今後表示しない」可）</li>
+</ul>
+
+<h3>6.3 公開 API（End Ship 向け）</h3>
+<p>認証は <code>Authorization: Bearer &lt;token&gt;</code>。パスは <code>&lt;ベースパス&gt;/api/v1/...</code>。</p>
+<div class="tablewrap"><table>
+<tr><th>エンドポイント</th><th>内容</th></tr>
+<tr><td><code>GET /api/v1/info</code></td><td>認証不要。Gateway のバージョン、API バージョン、対応するクライアントの最低バージョン</td></tr>
+<tr><td><code>GET /api/v1/gateways/{gateway_id}</code></td><td>プロファイル情報（表示名、MC / Loader のバージョン、サーバのアドレス）</td></tr>
+<tr><td><code>GET /api/v1/gateways/{gateway_id}/manifest</code></td><td>最新の公開済みリビジョンのマニフェスト</td></tr>
+<tr><td><code>GET /api/v1/gateways/{gateway_id}/files/{sha512}</code></td><td>カスタムファイルの配布。そのサーバの公開済みリビジョンが参照しているハッシュのみ</td></tr>
+</table></div>
+<ul>
+  <li>token は発行された Gateway ID に対してのみ有効。認証失敗時は、Gateway ID の存否を区別できない応答にする</li>
+  <li>End Ship は <code>/info</code> の最低バージョンを満たさなければ「この Gateway に接続するには End Ship の更新が必要です」と表示してダウンロードページを開く</li>
+</ul>
+
+<h3>6.4 管理 API と管理画面</h3>
+<ul>
+  <li>公開 API とは<strong>別のポート</strong>で待ち受ける。既定は <code>127.0.0.1</code> のみ。明示指定した場合のみ変更でき、そのときは起動時に警告する（コンテナ内では 127.0.0.1 がホストから届かないため）</li>
+  <li>分ける理由: 同じポートだと、リバースプロキシや Tailscale Funnel 経由の外部リクエストも 127.0.0.1 から届くため、送信元 IP では守れない</li>
+  <li>保護（設計者判断）: 管理用トークンを 0600 のファイルで保存し CLI / TUI が読む。GUI は <code>end-ship-gateway gui</code> などで一時トークン付き URL を表示しセッションを確立する（Jupyter と同様）。<code>Host</code> が <code>127.0.0.1</code> / <code>localhost</code> 以外のリクエストは拒否する</li>
+  <li>GUI・TUI・CLI はすべて常駐する Gateway の管理 API を呼ぶクライアントとして実装する</li>
+</ul>
+</section>
+
+<!-- 7 -->
+<section id="data">
+<h2>7. データ構造</h2>
+
+<h3>7.1 方針</h3>
+<ul>
+  <li>マニフェスト、ロックファイル、クライアントの状態のすべてで同じ <strong><code>item_id</code></strong> で項目を識別する</li>
+  <li>ファイルの中身は sha512 で識別し、項目の識別子とは分ける（アップロードし直しても項目の同一性を保つ）</li>
+  <li>ロックファイルとマニフェストは同じ <code>items</code> の形。<strong>マニフェスト = ロックファイルからサーバ専用の項目を除き、<code>download</code> を実際の URL に変換したもの</strong></li>
+  <li>長期保存する JSON（ロックファイル、<code>state.json</code>、マニフェスト）はすべて <code>format_version</code> を持つ</li>
+  <li>日時は SQLite では UNIX 時刻ミリ秒（INTEGER）、JSON と API では RFC 3339</li>
+</ul>
+
+<h3>7.2 共通の型</h3>
+<pre><code>enum Loader { Fabric, Quilt, Forge, NeoForge }
+struct Target { mc_version: String, loader: Loader, loader_version: String }
+enum EnvSupport { Required, Optional, Unsupported }
+struct Env { client: EnvSupport, server: EnvSupport }
+enum Requirement { Required, Optional }          // Gateway 上の必須 / 任意
+enum InstallReason { Explicit, Dependency }
+struct Hashes { sha1: String, sha512: String }
+enum SyncPolicy { Always, Once }
+struct ItemId(String);</code></pre>
+<div class="tablewrap"><table>
+<tr><th>サーバの Loader</th><th>Modrinth に問い合わせる Loader</th></tr>
+<tr><td>Fabric</td><td><code>fabric</code></td></tr>
+<tr><td>Quilt</td><td><code>quilt</code>, <code>fabric</code></td></tr>
+<tr><td>Forge</td><td><code>forge</code></td></tr>
+<tr><td>NeoForge</td><td><code>neoforge</code>（MC 1.20.1 のみ <code>forge</code> も）</td></tr>
+</table></div>
+
+<h3>7.3 項目の識別子</h3>
+<div class="tablewrap"><table>
+<tr><th>種類</th><th><code>item_id</code></th><th>不変である範囲</th></tr>
+<tr><td>Modrinth の MOD</td><td><code>modrinth:&lt;project_id&gt;</code></td><td>バージョンが変わっても同じ</td></tr>
+<tr><td>カスタム（単体）</td><td><code>custom:&lt;entry_id&gt;</code></td><td>アップロードし直しても同じ</td></tr>
+<tr><td>カスタム（フォルダ単位）</td><td><code>custom:&lt;entry_id&gt;/&lt;相対パス&gt;</code></td><td>同上</td></tr>
+</table></div>
+
+<h3>7.4 項目</h3>
+<pre><code>// kind = "mod"
+{
+  "item_id": "modrinth:AANobbMI", "kind": "mod",
+  "path": "mods/sodium-fabric-0.6.0.jar",
+  "download": { "url": "https://cdn.modrinth.com/…" },   // カスタム: ロックファイルでは { "gateway_file": "&lt;sha512&gt;" }
+  "hashes": { "sha1": "…", "sha512": "…" }, "size": 1048576,
+  "requirement": "required", "reason": "explicit",
+  "title": "Sodium", "tags": ["performance"], "comment": "描画の軽量化",
+  "mod": {
+    "mod_id": "sodium",
+    "version": { "modrinth_version_id": "u1OEbNKx", "version_number": "0.6.0" },
+    "env": { "client": "required", "server": "unsupported" },
+    "depends_on": ["modrinth:P7dR8mSH"], "incompatible_with": []
+  }
+}
+// kind = "file"
+{
+  "item_id": "custom:e_01J…", "kind": "file",
+  "path": "config/xaerominimap.txt",
+  "download": { "gateway_file": "&lt;sha512&gt;" },
+  "hashes": { … }, "size": 2048,
+  "requirement": "optional", "reason": "explicit",
+  "title": "ミニマップの初期設定", "tags": [], "comment": null,
+  "file": { "policy": "once" }
+}</code></pre>
+<h4>パスの検証（Gateway とクライアントの両方）</h4>
+<ul>
+  <li><code>kind = mod</code> は <code>mods/</code> 直下のみ。<code>kind = file</code> は許可フォルダの中のみ</li>
+  <li>区切りは <code>/</code> のみ。空、絶対パス、ドライブ文字、<code>\</code>、<code>..</code> / <code>.</code> の要素を含むものは拒否</li>
+</ul>
+
+<h3>7.5 ロックファイルとマニフェスト</h3>
+<pre><code>// ロックファイル（Gateway 内部。リビジョンごと）
+{ "format_version": 1, "revision": 7, "target": { … }, "items": [ … ] }
+
+// マニフェスト（公開 API）
+{ "format_version": 1, "revision": 7, "gateway_id": "survival", "target": { … }, "items": [ … ] }</code></pre>
+<p>変換: <code>mod.env.client = unsupported</code> の項目を除き、<code>download.gateway_file</code> を <code>&lt;公開 URL&gt;/api/v1/gateways/&lt;id&gt;/files/&lt;sha512&gt;</code> に置き換える。</p>
+
+<h3>7.6 Gateway の DB（SQLite）</h3>
+<p class="note">外部キーに <code>ON DELETE CASCADE</code>、接続ごとに <code>PRAGMA foreign_keys = ON</code>。スキーマのバージョンは <code>PRAGMA user_version</code>。WAL モード。</p>
+<div class="tablewrap"><table>
+<tr><th>テーブル</th><th>主な列</th><th>役割</th></tr>
+<tr><td><code>servers</code></td><td><code>gateway_id</code> PK, <code>display_name</code>, <code>dir</code> UNIQUE, <code>mc_version</code>, <code>loader</code>, <code>loader_version</code>, <code>server_address</code>, <code>enabled</code>, <code>disabled_message</code>, <code>disabled_at</code>, <code>created_at</code></td><td>登録したサーバ</td></tr>
+<tr><td><code>tokens</code></td><td><code>id</code> PK, <code>gateway_id</code> FK, <code>label</code>, <code>hash</code>, <code>created_at</code>, <code>last_used_at</code>, <code>revoked_at</code></td><td>複数持てる。画面上は共有 1 つ</td></tr>
+<tr><td><code>entries</code></td><td><code>id</code> PK, <code>gateway_id</code> FK, <code>kind</code>, <code>source</code>, <code>project_id</code>, <code>pinned_version</code>, <code>current_sha512</code> FK, <code>folder_path</code>, <code>requirement</code>, <code>env_override_json</code>, <code>policy</code>, <code>tags_json</code>, <code>comment</code>, <code>created_at</code>, <code>updated_at</code></td><td>明示的に追加したものだけ</td></tr>
+<tr><td><code>custom_files</code></td><td><code>sha512</code> PK, <code>sha1</code>, <code>size</code>, <code>original_name</code>, <code>jar_meta_json</code>, <code>stored_path</code>, <code>created_at</code></td><td>カスタムファイルの実体</td></tr>
+<tr><td><code>revisions</code></td><td>(<code>gateway_id</code>, <code>revision</code>) PK, <code>lock_json</code>, <code>state</code>（written / published）, <code>note</code>, <code>created_at</code></td><td>ロックファイルの履歴。番号は増える一方</td></tr>
+<tr><td><code>revision_files</code></td><td>(<code>gateway_id</code>, <code>revision</code>, <code>sha512</code>) PK</td><td>各リビジョンが参照するカスタムファイル</td></tr>
+<tr><td><code>installed_files</code></td><td>(<code>gateway_id</code>, <code>path</code>) PK, <code>item_id</code>, <code>sha512</code>, <code>revision</code></td><td>Gateway が <code>mods/</code> に置いたファイル</td></tr>
+<tr><td><code>ignored_files</code></td><td>(<code>gateway_id</code>, <code>sha512</code>) PK</td><td>取り込みで「取り込まない」を選んだもの</td></tr>
+</table></div>
+<ul>
+  <li>依存解決の入力は <code>entries</code>、出力は <code>revisions.lock_json</code>。依存として入った項目はロックファイルの中にだけ存在する</li>
+  <li>カスタムをアップロードし直すと <code>entries.current_sha512</code> だけが変わる</li>
+  <li>クライアントには <code>state = published</code> の最新リビジョンを返す</li>
+  <li><code>custom_files</code> を削除してよいのは、<code>entries</code> からも <code>revision_files</code> からも参照されなくなったときだけ</li>
+  <li>handout の「任意の追加情報」は汎用フィールドを持たず <code>server_address</code> のみ。必要になれば専用の列を追加する</li>
+</ul>
+
+<h3>7.7 クライアントのデータ</h3>
+<div class="tablewrap"><table>
+<tr><th>テーブル</th><th>主な列</th></tr>
+<tr><td><code>profiles</code></td><td><code>key</code> PK（ランダムな UUID）, <code>base_url</code>（更新可）, <code>gateway_id</code>, <code>display_name</code>, <code>target_json</code>, <code>server_address</code>, <code>instance_id</code>, <code>created_at</code>, <code>updated_at</code></td></tr>
+<tr><td><code>optional_choices</code></td><td>(<code>profile_key</code> FK, <code>item_id</code>) PK, <code>enabled</code></td></tr>
+<tr><td><code>settings</code></td><td><code>key</code> PK, <code>value</code></td></tr>
+</table></div>
+<pre><code>// &lt;instance&gt;/.end-ship/state.json（一時ファイルに書いてから名前を変えて保存）
+{
+  "format_version": 1,
+  "revision": 7,
+  "managed": { "modrinth:AANobbMI": { "file_name": "sodium-fabric-0.6.0.jar", "sha512": "…" } },
+  "user": {
+    "minimap-extra.jar": { "sha512": "…", "mod_id": "minimapextra", "enabled": false,
+                           "disabled_reason": "duplicate_mod_id", "override": false }
+  },
+  "files": {
+    "custom:e_01J…": { "path": "config/xaerominimap.txt", "policy": "once", "placed_sha512": "…",
+                       "base": ".end-ship/base/config/xaerominimap.txt", "deleted_by_user": false }
+  },
+  "mods_dir": ["sodium-fabric-0.6.0.jar"]
+}</code></pre>
+<ul>
+  <li>token は DB に保存せず、OS の資格情報ストアに <code>end-ship/&lt;profile_key&gt;</code> の名前で保存する</li>
+  <li>最後に同期したリビジョンは <code>state.json</code> だけが持つ</li>
+</ul>
+</section>
+
+<!-- 8 -->
+<section id="local">
+<h2>8. ローカルデータの配置</h2>
+<ul>
+  <li>データディレクトリは <code>--data-dir</code> ＞ 環境変数（<code>END_SHIP_DATA_DIR</code> / <code>END_SHIP_GATEWAY_DATA_DIR</code>）＞ OS の既定値 の順で決める</li>
+  <li>設定・DB・キャッシュ・ログはすべてデータディレクトリにまとめる（フォルダ 1 つのコピーでバックアップ・移行できるように）</li>
+  <li>実行ファイルはワークディレクトリに依存しない。CLI で受け取った相対パスはその時点で絶対パスに変換して保存する</li>
+  <li>ポータブルモードは v1 では入れない</li>
+</ul>
+<div class="tablewrap"><table>
+<tr><th>OS</th><th>End Ship</th><th>End Ship Gateway</th></tr>
+<tr><td>Windows</td><td><code>%APPDATA%\end-ship\</code></td><td><code>%APPDATA%\end-ship-gateway\</code></td></tr>
+<tr><td>Mac</td><td><code>~/Library/Application Support/end-ship/</code></td><td><code>~/Library/Application Support/end-ship-gateway/</code></td></tr>
+<tr><td>Linux</td><td><code>~/.local/share/end-ship/</code></td><td><code>~/.local/share/end-ship-gateway/</code>（システムサービスは <code>/var/lib/end-ship-gateway/</code>）</td></tr>
+</table></div>
+<h3>End Ship</h3>
+<pre><code>&lt;データディレクトリ&gt;/
+├── end-ship.db          # profiles, optional_choices, settings
+├── tokens.json          # 資格情報ストアが使えない場合のみ（0600）
+├── cache/
+├── logs/
+└── prism/
+    ├── &lt;Prism 本体&gt;
+    └── instances/&lt;instance_id&gt;/
+        ├── instance.cfg, mmc-pack.json
+        ├── .end-ship/  (state.json, managed/, user/, base/)
+        └── minecraft/  (mods/, config/ …)</code></pre>
+<h3>End Ship Gateway</h3>
+<pre><code>&lt;データディレクトリ&gt;/
+├── config.toml          # 待ち受けアドレス・ポート、公開 URL
+├── gateway.db
+├── admin.token          # 0600
+├── files/&lt;sha512 の先頭 2 文字&gt;/&lt;sha512&gt;
+├── cache/
+└── logs/</code></pre>
+<p class="note">サーバの <code>mods/</code> は各 MC サーバのディレクトリ（<code>servers.dir</code>）にあり、データディレクトリの外。</p>
+</section>
+
+<!-- 9 -->
+<section id="ops">
+<h2>9. プロセスと運用</h2>
+<ul>
+  <li><code>end-ship-gateway serve</code>: フォアグラウンドで常駐し、公開 API と管理 API を待ち受ける（systemd、tmux、Docker のどれからでも）</li>
+  <li><code>end-ship-gateway service install</code>: OS のサービスとして登録する補助機能（systemd / Windows サービス / launchd）</li>
+  <li>CLI / TUI / GUI は管理 API を呼ぶ。Gateway が起動していなければエラー（DB への書き込みを 1 プロセスに限定するため）</li>
+  <li>Gateway は MC サーバと同じユーザで動かす前提（<code>mods/</code> に書き込むため）</li>
+</ul>
+<h3>Docker での運用（ドキュメントと例のみ）</h3>
+<ul>
+  <li><code>docker/server-example/</code> に、GitHub Releases から指定バージョンのバイナリを取得しチェックサムを検証する Dockerfile と、<code>itzg/minecraft-server</code> と並べる compose の例を置く</li>
+  <li>MC サーバのデータ領域を Gateway にもマウントし、UID / GID を合わせる（itzg の既定は 1000）</li>
+  <li>管理画面のポートは <code>127.0.0.1:&lt;port&gt;:&lt;port&gt;</code> でホストのループバックにだけ公開する。CLI / TUI は <code>docker exec</code> で使う</li>
+</ul>
+<div class="callout warn"><code>itzg/minecraft-server</code> の MOD 同期機能（<code>MODRINTH_PROJECTS</code>、<code>REMOVE_OLD_MODS</code> など）は Gateway と競合するため無効にする。</div>
+</section>
+
+<!-- 10 -->
+<section id="build">
+<h2>10. ビルド・配布・ライセンス</h2>
+<ul>
+  <li><strong>Docker + docker compose（開発用）</strong>: Node と Rust、ソースのマウント、Vite の HMR、Linux 版の動作確認</li>
+  <li><strong>GitHub Actions（リリース用）</strong>: Ubuntu / Windows / macOS の各ランナーでネイティブビルドし、タグの push で GitHub Releases に公開する。End Ship は <code>tauri-action</code></li>
+</ul>
+<div class="tablewrap"><table>
+<tr><th>成果物</th><th>Windows</th><th>Mac</th><th>Linux</th></tr>
+<tr><td>End Ship</td><td><code>.exe</code> 単体（x64）</td><td><code>.app</code> の zip（universal）</td><td>AppImage（x64、webkit2gtk 同梱）</td></tr>
+<tr><td>End Ship Gateway</td><td><code>.exe</code> 単体（x64）</td><td>バイナリ単体（universal）</td><td>musl 静的リンク（x64、<strong>arm64</strong>）</td></tr>
+</table></div>
+<ul>
+  <li>Gateway は Reqwest に rustls、SQLite はバンドル版を使い、OpenSSL に依存しない</li>
+  <li>Linux arm64 は Raspberry Pi や Oracle Cloud の無料 ARM 枠を想定</li>
+  <li><strong>署名は当面しない</strong>。README に初回の警告の回避手順を書く（Mac: 右クリックから「開く」または <code>xattr -d com.apple.quarantine</code>、Windows: SmartScreen の「詳細情報」→「実行」）</li>
+  <li><strong>ライセンス</strong>: MIT OR Apache-2.0。<code>LICENSE-MIT</code> と <code>LICENSE-APACHE</code> を置き、各 crate に <code>license = "MIT OR Apache-2.0"</code></li>
+</ul>
+</section>
+
+<!-- 11 -->
+<section id="scope">
+<h2>11. v1 の範囲と順番</h2>
+<div class="tablewrap"><table>
+<tr><th></th><th>v1</th><th>後回し</th></tr>
+<tr><td>End Ship</td><td>GUI（Tauri）、CLI</td><td>TUI</td></tr>
+<tr><td>Gateway</td><td>Web 管理画面、CLI</td><td>TUI</td></tr>
+</table></div>
+<div class="tablewrap"><table>
+<tr><th>段階</th><th>内容</th></tr>
+<tr><td>M1 中核</td><td>Gateway: サーバ登録、token、Modrinth の MOD 追加と依存解決、ロックファイル、マニフェスト API ／ End Ship CLI: 接続コードでの開通、MOD 同期、Prism の取得と起動 ／ リリース用 GitHub Actions の土台</td></tr>
+<tr><td>M2 画面</td><td>End Ship GUI、Gateway Web 管理画面、任意 MOD の選択、ユーザ MOD の分離とチェック</td></tr>
+<tr><td>M3 サーバ運用</td><td>カスタム MOD、既存 MOD の取り込み、管理外ファイルの検出、リビジョンと「書き込みと公開の分離」、MOD の更新確認</td></tr>
+<tr><td>M4 ファイル同期</td><td>config などの同期と差分ツール</td></tr>
+<tr><td>M5 運用の仕上げ</td><td>サービス登録、Docker の例、README</td></tr>
+</table></div>
+<h3>自身のアップデート</h3>
+<p>両方とも起動時に GitHub Releases の最新版を確認して通知する（End Ship は画面、Gateway はログと管理画面）。Gateway は自動更新しない。自動更新は利用者が増えてから再検討する。</p>
+<h3>UI の言語</h3>
+<ul>
+  <li>日本語のみで始め、文言はすべて翻訳ファイルにまとめる。フロントエンドは <code>i18next</code>、CLI / Gateway は <code>rust-i18n</code></li>
+  <li>翻訳ファイルは backend（<code>backend/locales/ja/</code>）と frontend（<code>frontend/packages/i18n/locales/ja/</code>）で共有しない</li>
+  <li>ログ、エラーコード、API のメッセージは英語（設計者判断）</li>
+</ul>
+<h3>横断事項（設計者判断）</h3>
+<ul>
+  <li>Modrinth の User-Agent には連絡先としてリポジトリの URL を入れる（個人情報は入れない）</li>
+  <li>ログは両方とも <code>tracing</code> でファイルに出力する</li>
+</ul>
+</section>
+
+<!-- 12 -->
+<section id="repo">
+<h2>12. リポジトリ構成</h2>
+<pre><code>end-ship/
+├── README.md, LICENSE-MIT, LICENSE-APACHE
+├── backend/                       # Rust のすべて（cargo workspace）
+│   ├── Cargo.toml, rust-toolchain.toml
+│   ├── bins/
+│   │   ├── client/                # bin: end-ship（Tauri の Rust 側、clap）
+│   │   └── server/                # bin: end-ship-gateway（serve、CLI、管理画面の埋め込み）
+│   ├── crates/
+│   │   ├── core/                  # es-core: 共通の型、ModSource trait
+│   │   ├── jar/                   # es-jar: jar メタデータの解析
+│   │   ├── modrinth/              # es-modrinth: ModSource の Modrinth 実装
+│   │   ├── resolver/              # es-resolver: 依存解決（ModSource trait のみに依存）
+│   │   ├── api/                   # es-api: API の型 → ts-rs で TypeScript の型を生成
+│   │   ├── client/                # es-client: クライアントの処理の中身
+│   │   └── server/                # es-server: サーバの処理の中身
+│   ├── locales/ja/                # common.json, client.json, server.json
+│   ├── tests/  (fixtures/, e2e/)
+│   └── xtask/                     # frontend のビルド → 埋め込み、型の生成、リリース
+├── frontend/                      # TypeScript のすべて（pnpm workspace）
+│   ├── apps/
+│   │   ├── client/                # @end-ship/client: End Ship の GUI
+│   │   └── server/                # @end-ship/server: Gateway の管理画面
+│   └── packages/  (ui/, api-types/, i18n/)
+├── docker/  (dev/, server-example/)
+├── .github/workflows/  (ci.yml, release.yml)
+└── docs/</code></pre>
+<div class="tablewrap"><table>
+<tr><th>何の名前か</th><th>client 側</th><th>server 側</th></tr>
+<tr><td>ディレクトリ名</td><td><code>client/</code></td><td><code>server/</code></td></tr>
+<tr><td>crate / パッケージ名</td><td><code>es-client</code> / <code>@end-ship/client</code></td><td><code>es-server</code> / <code>@end-ship/server</code></td></tr>
+<tr><td>実行ファイル名（製品名）</td><td><code>end-ship</code></td><td><code>end-ship-gateway</code></td></tr>
+<tr><td>表示名（製品名）</td><td>End Ship</td><td>End Ship Gateway</td></tr>
+</table></div>
+<ul>
+  <li>ディレクトリと crate は役割で名付け、「Gateway」は製品名として実行ファイル名と表示名にのみ使う</li>
+  <li><code>es-client</code> と <code>es-server</code> は互いに依存せず、共有するのは <code>es-api</code> の型のみ。UI 層は薄く保つ</li>
+  <li>backend と frontend のつながりは 3 箇所のみ: API の型の生成（backend → frontend）、管理画面の埋め込み（frontend → backend）、Tauri の画面の参照（frontend → backend）。ビルドの順番は <code>xtask</code> が管理する</li>
+</ul>
+</section>
+
+<!-- 13 -->
+<section id="open">
+<h2>13. 未決定・試作で確かめること</h2>
+<h3>後回し</h3>
+<ul>
+  <li>CurseForge 対応（サーバ管理者が API キーを設定する形を想定。外部ダウンロード不可 MOD の扱いが課題）</li>
+  <li>既存の Prism / MultiMC / 公式ランチャーを使う起動方式</li>
+  <li>TUI、参加者ごとの token 管理画面、アクセスログの閲覧画面</li>
+  <li>公式 Docker イメージ、コード署名・公証、自動更新、ポータブルモード、英語の UI</li>
+</ul>
+<h3>試作で確かめること</h3>
+<div class="callout ok">机上では確かめられない前提。小さな試作（Prism の起動と Modrinth からの依存解決）で確認し、結果を設計に戻す。</div>
+<ul>
+  <li>Prism の挙動: ポータブル版での <code>--dir</code> / <code>--launch</code>、インスタンスのフォルダ構成（<code>minecraft/</code> か <code>.minecraft/</code> か）、起動中の <code>--launch</code>、<code>--server</code> による自動接続</li>
+  <li>Modrinth のデータの質（<code>client_side</code> / <code>server_side</code> の誤りの程度）</li>
+  <li>Jar-in-Jar を含む MOD で <code>mod_id</code> の重複検査が誤って反応しないか</li>
+  <li>Loader の互換範囲（NeoForge が Forge 向け MOD を読める範囲など）</li>
+</ul>
+<h3>実装時に決めること（抜粋）</h3>
+<ul>
+  <li>既定のポート番号、固定する Prism のバージョン、接続コードの正式な形式</li>
+  <li>依存解決で選ぶ「最新」の基準（release を優先し beta / alpha をどう扱うか）</li>
+  <li>Modrinth API のレート制限への対処、保存するリビジョン数の上限</li>
+  <li>差分ツールの結果の構文検査、フォルダ単位で登録したファイルの増減の扱い</li>
+</ul>
+</section>
+</main>
+</div>
+<script>
+(function(){
+  var KEY='endship-spec-theme', root=document.documentElement;
+  try{var saved=localStorage.getItem(KEY); if(saved) root.setAttribute('data-theme',saved);}catch(e){}
+  document.getElementById('themebtn').addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme');
+    if(!cur){cur=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
+    var next=cur==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next);
+    try{localStorage.setItem(KEY,next);}catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
