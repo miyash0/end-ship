@@ -1,0 +1,41 @@
+# itzg/minecraft-server と End Ship Gateway を並べる例。
+#   REPO=<owner>/<repo> VERSION=0.1.0 docker compose up -d
+#   docker compose exec gateway end-ship-gateway register survival --dir /server --name "みんなのサバイバル"
+#   docker compose exec gateway end-ship-gateway gui --no-open   # 表示された URL をホストのブラウザで開く
+services:
+  minecraft:
+    image: itzg/minecraft-server
+    environment:
+      EULA: "TRUE"
+      TYPE: FABRIC
+      VERSION: "1.21.1"
+      # Gateway と競合するので、itzg の MOD 同期は使わない
+      # （MODRINTH_PROJECTS、CURSEFORGE_FILES、REMOVE_OLD_MODS などを設定しない）
+    ports:
+      - "25565:25565"
+    volumes:
+      - mc-data:/data
+
+  gateway:
+    build:
+      context: .
+      args:
+        REPO: ${REPO:?set REPO=<owner>/<repo>}
+        VERSION: ${VERSION:?set VERSION=0.1.0}
+        UID: "1000"
+        GID: "1000"
+    depends_on:
+      - minecraft
+    volumes:
+      # MC サーバのデータ領域（mods/ を含む）を Gateway にも見せる
+      - mc-data:/server
+      - gateway-data:/data
+    ports:
+      # 公開 API（End Ship 向け）。公開方法（リバースプロキシ、Tailscale など）に合わせて変える
+      - "25590:25590"
+      # 管理画面はホストのループバックにだけ出す
+      - "127.0.0.1:25591:25591"
+
+volumes:
+  mc-data:
+  gateway-data:
