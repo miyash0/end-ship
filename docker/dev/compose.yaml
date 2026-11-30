@@ -1,4 +1,4 @@
-# 使い方: UID=$(id -u) GID=$(id -g) docker compose -f docker/dev/compose.yaml run --rm dev <command>
+# 使い方: scripts/dev.sh <command>（HOST_UID / HOST_GID にホストの値を入れて compose を呼ぶ）
 name: end-ship-dev
 
 services:
@@ -6,8 +6,8 @@ services:
     build:
       context: .
       args:
-        UID: "${UID:-1000}"
-        GID: "${GID:-1000}"
+        UID: "${HOST_UID:-1000}"
+        GID: "${HOST_GID:-1000}"
     volumes:
       - ../..:/work
       - cargo-registry:/home/dev/.cargo/registry

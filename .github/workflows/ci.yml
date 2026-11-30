@@ -26,12 +26,6 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      # end-ship のビルドには frontend/apps/client/dist が必要
-      - name: Build client frontend
-        working-directory: frontend
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @end-ship/client build
       # rust-toolchain.toml のバージョンとコンポーネントを入れる
       - name: Install Rust toolchain
         working-directory: backend
@@ -39,19 +33,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
-      - name: Check
-        working-directory: backend
-        run: |
-          cargo fmt --check
-          cargo clippy --workspace --all-targets -- -D warnings
-          cargo test --workspace
-          cargo build -p es-server-bin --release --target x86_64-unknown-linux-musl
+      - run: scripts/check.sh backend
 
   frontend:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -62,11 +47,7 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - run: scripts/check.sh frontend
 
   types:
     runs-on: ubuntu-24.04
@@ -78,8 +59,4 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
-      - name: Generate API types
-        working-directory: backend
-        run: cargo xtask gen-types
-      - name: Check generated types are committed
-        run: git diff --exit-code -- frontend/packages/api-types && test -z "$(git status --porcelain -- frontend/packages/api-types)"
+      - run: scripts/check.sh types
