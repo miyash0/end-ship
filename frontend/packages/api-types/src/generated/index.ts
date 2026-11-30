@@ -32,6 +32,7 @@ export type { RegisterRequest } from "./RegisterRequest";
 export type { RegisterResponse } from "./RegisterResponse";
 export type { Requirement } from "./Requirement";
 export type { RevisionInfo } from "./RevisionInfo";
+export type { RevisionResponse } from "./RevisionResponse";
 export type { RevisionState } from "./RevisionState";
 export type { SyncPolicy } from "./SyncPolicy";
 export type { Target } from "./Target";

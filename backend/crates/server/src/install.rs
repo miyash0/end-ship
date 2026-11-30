@@ -88,46 +88,122 @@ pub fn plan(dir: &Path, installed: &[InstalledRow], desired: &[(&Item, PathBuf)]
     Ok(p)
 }
 
-/// 書き込む。戻り値は新しい installed_files。
-pub fn apply(dir: &Path, plan: Plan, revision: u64) -> Result<Vec<InstalledRow>> {
-    let mut rows = Vec::new();
+/// 書き込んだ結果。DB に記録できたら `finish`、できなければ `undo` する。
+pub struct Applied {
+    dir: PathBuf,
+    rows: Vec<InstalledRow>,
+    /// 新しく置いたファイルと、置き換える前のファイルの退避先
+    placed: Vec<(PathBuf, Option<PathBuf>)>,
+    remove: Vec<String>,
+}
+
+impl Applied {
+    /// 新しい installed_files（revision は呼び出し側で入れる）
+    pub fn rows(&self) -> Vec<InstalledRow> {
+        self.rows.clone()
+    }
+
+    /// 退避したファイルを消し、要らなくなったファイルを消す。
+    pub fn finish(self) {
+        for (_, backup) in &self.placed {
+            if let Some(b) = backup {
+                let _ = std::fs::remove_file(b);
+            }
+        }
+        for path in &self.remove {
+            if let Err(e) = std::fs::remove_file(self.dir.join(path)) {
+                tracing::warn!("could not remove {path}: {e}");
+            }
+        }
+    }
+
+    /// 置いたファイルを消し、置き換えたファイルを元に戻す。
+    pub fn undo(self) {
+        for (abs, backup) in self.placed.into_iter().rev() {
+            let _ = std::fs::remove_file(&abs);
+            if let Some(b) = backup {
+                let _ = std::fs::rename(&b, &abs);
+            }
+        }
+    }
+}
+
+fn sibling(abs: &Path, suffix: &str) -> PathBuf {
+    abs.with_file_name(format!(
+        ".{}.{suffix}",
+        abs.file_name().unwrap_or_default().to_string_lossy()
+    ))
+}
+
+/// 書き込む。途中で失敗したら、それまでに置いたものを元に戻して Err。
+/// 消すべきファイルは `finish` まで消さない。
+pub fn apply(dir: &Path, plan: Plan) -> Result<Applied> {
+    let mut applied = Applied {
+        dir: dir.to_path_buf(),
+        rows: Vec::new(),
+        placed: Vec::new(),
+        remove: plan.remove,
+    };
     for (path, item_id, sha512, src) in plan.put {
-        let abs = dir.join(&path);
-        if let Some(parent) = abs.parent() {
-            std::fs::create_dir_all(parent)?;
+        match put_one(dir, &path, &sha512, &src) {
+            Ok(placed) => {
+                applied.placed.push(placed);
+                applied.rows.push(InstalledRow {
+                    path,
+                    item_id,
+                    sha512,
+                    revision: 0,
+                });
+            }
+            Err(e) => {
+                applied.undo();
+                return Err(e);
+            }
         }
-        let tmp = abs.with_file_name(format!(
-            ".{}.end-ship-tmp",
-            abs.file_name().unwrap_or_default().to_string_lossy()
-        ));
-        std::fs::copy(&src, &tmp)?;
-        if sha512_of_file(&tmp)? != sha512 {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(Error::internal(format!(
-                "cached file for {path} is corrupted"
-            )));
-        }
-        std::fs::rename(&tmp, &abs)?;
-        rows.push(InstalledRow {
-            path,
-            item_id,
-            sha512,
-            revision,
-        });
     }
     for (path, item_id, sha512) in plan.keep {
-        rows.push(InstalledRow {
+        applied.rows.push(InstalledRow {
             path,
             item_id,
             sha512,
-            revision,
+            revision: 0,
         });
     }
-    for path in plan.remove {
-        let _ = std::fs::remove_file(dir.join(path));
+    applied.rows.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(applied)
+}
+
+fn put_one(dir: &Path, path: &str, sha512: &str, src: &Path) -> Result<(PathBuf, Option<PathBuf>)> {
+    let abs = dir.join(path);
+    if let Some(parent) = abs.parent() {
+        std::fs::create_dir_all(parent)?;
     }
-    rows.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(rows)
+    let tmp = sibling(&abs, "end-ship-tmp");
+    std::fs::copy(src, &tmp)?;
+    if sha512_of_file(&tmp)? != sha512 {
+        let _ = std::fs::remove_file(&tmp);
+        // 壊れたキャッシュは次回に取り直せるよう消す
+        if src.components().any(|c| c.as_os_str() == "cache") {
+            let _ = std::fs::remove_file(src);
+        }
+        return Err(Error::internal(format!(
+            "cached file for {path} is corrupted"
+        )));
+    }
+    let backup = if abs.exists() {
+        let b = sibling(&abs, "end-ship-bak");
+        std::fs::rename(&abs, &b)?;
+        Some(b)
+    } else {
+        None
+    };
+    if let Err(e) = std::fs::rename(&tmp, &abs) {
+        if let Some(b) = &backup {
+            let _ = std::fs::rename(b, &abs);
+        }
+        return Err(e.into());
+    }
+    Ok((abs, backup))
 }
 
 /// 記録にあり、内容が変わっていないファイルを消す（登録の削除で「Gateway が置いたファイルも消す」とき）。

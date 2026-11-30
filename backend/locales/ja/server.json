@@ -17,6 +17,8 @@
   "server.preview.added": { "ja": "  + %{title} %{version}%{note}" },
   "server.preview.updated": { "ja": "  ~ %{title} %{from} → %{to}" },
   "server.preview.removed": { "ja": "  - %{title} %{version}" },
+  "server.preview.modified": { "ja": "  * %{title}（必須 / 任意・タグ・コメントを変更）" },
+  "server.register.no_public_url": { "ja": "注意: 公開 URL が未設定のため、接続コードは待ち受けアドレスを指しています。`end-ship-gateway config set public_url <URL>` で設定し、`token rotate` で作り直してください。" },
   "server.preview.target": { "ja": "  Minecraft / Loader のバージョンが変わります" },
   "server.preview.dependency": { "ja": "（依存）" },
   "server.preview.client_only": { "ja": "（クライアントのみ）" },

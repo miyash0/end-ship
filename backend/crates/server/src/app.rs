@@ -258,6 +258,7 @@ impl<S: ModSource + 'static> App<S> {
     }
 
     pub async fn update(&self, id: &str, req: UpdateGatewayRequest) -> Result<GatewaySummary> {
+        let guard = self.change_lock.lock().await;
         let mut s = self.server(id).await?;
         if let Some(n) = req.display_name {
             if n.trim().is_empty() {
@@ -278,6 +279,7 @@ impl<S: ModSource + 'static> App<S> {
             s.enabled = e;
         }
         self.db.call(move |c| db::servers::update(c, &s)).await?;
+        drop(guard);
         self.summary(id).await
     }
 

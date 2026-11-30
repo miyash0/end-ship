@@ -150,6 +150,15 @@ async fn register_add_and_list_through_the_admin_api() {
         "{stdout}"
     );
 
+    let (code, stdout, stderr) =
+        out(cli(&g).args(["mod", "set", "s", "delta", "--optional", "-y"]));
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let (_, stdout, _) = out(cli(&g).args(["mod", "list", "s", "--json"]));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&stdout).unwrap()[0]["requirement"],
+        "optional"
+    );
+
     let (code, stdout, _) = out(cli(&g).args(["token", "rotate", "s", "-y"]));
     assert_eq!(code, 0);
     assert!(stdout.contains("endship://"));
@@ -166,7 +175,7 @@ async fn register_add_and_list_through_the_admin_api() {
             .as_array()
             .unwrap()
             .len(),
-        3
+        4
     );
 }
 

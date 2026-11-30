@@ -11,6 +11,14 @@ pub fn load_or_create(data: &DataDir) -> io::Result<String> {
     if let Ok(s) = std::fs::read_to_string(&path) {
         let s = s.trim().to_string();
         if !s.is_empty() {
+            // 他のユーザが読める状態なら所有者のみに直す
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if std::fs::metadata(&path)?.permissions().mode() & 0o077 != 0 {
+                    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+                }
+            }
             return Ok(s);
         }
     }

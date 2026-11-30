@@ -86,6 +86,9 @@ pub fn preview(p: &Preview) {
             )
         );
     }
+    for m in &p.modified {
+        println!("{}", t!("server.preview.modified", title = m.title));
+    }
     for r in &p.removed {
         println!(
             "{}",

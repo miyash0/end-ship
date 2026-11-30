@@ -2,4 +2,8 @@
 import type { ItemBrief } from "./ItemBrief";
 import type { ItemChange } from "./ItemChange";
 
-export type Preview = { from_revision: number | null, added: Array<ItemBrief>, updated: Array<ItemChange>, removed: Array<ItemBrief>, target_changed: boolean, };
+export type Preview = { from_revision: number | null, added: Array<ItemBrief>, updated: Array<ItemChange>, removed: Array<ItemBrief>, 
+/**
+ * 中身は同じで、必須 / 任意・タグ・コメントだけが変わったもの
+ */
+modified: Array<ItemBrief>, target_changed: boolean, };

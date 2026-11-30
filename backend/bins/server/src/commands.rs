@@ -265,6 +265,10 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
             } else {
                 println!("{}", t!("server.register.done", id = id));
                 println!("{}\n{}", t!("server.connection_code"), r.connection_code);
+                let cfg: ConfigResponse = c.get("/config").await?;
+                if cfg.public_url.is_none() {
+                    eprintln!("{}", t!("server.register.no_public_url"));
+                }
             }
         }
         Command::Show { id } => {

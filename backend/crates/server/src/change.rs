@@ -74,6 +74,11 @@ pub fn preview(prev: Option<&Lockfile>, next: &Lockfile) -> Preview {
                 from: version_of(o),
                 to: version_of(n),
             }),
+            Some(o)
+                if o.requirement != n.requirement || o.tags != n.tags || o.comment != n.comment =>
+            {
+                p.modified.push(brief(n))
+            }
             _ => {}
         }
     }
@@ -100,6 +105,17 @@ impl<S: ModSource + 'static> App<S> {
             .map(|l| l.target.clone())
             .unwrap_or(server.target.clone());
         let mut rollback: Option<Lockfile> = None;
+        if req.ops.len() > 1
+            && req
+                .ops
+                .iter()
+                .any(|o| matches!(o, ChangeOp::Rollback { .. }))
+        {
+            return Err(Error::bad_request(
+                "invalid_ops",
+                "rollback cannot be combined with other operations",
+            ));
+        }
 
         for op in req.ops.clone() {
             match op {
@@ -266,7 +282,9 @@ impl<S: ModSource + 'static> App<S> {
         let plan = install::plan(&dir, &installed, &desired)?;
 
         // ファイルを書いてから、DB を 1 つのトランザクションで更新する
-        let mut rows = install::apply(&dir, plan, 0)?;
+        let applied = install::apply(&dir, plan)?;
+        let mut rows = applied.rows();
+
         let note = note_for(&req.ops);
         let (lock, publish, ents, t, id2) = (
             next.clone(),
@@ -298,7 +316,17 @@ impl<S: ModSource + 'static> App<S> {
                 tx.commit()?;
                 Ok(n)
             })
-            .await?;
+            .await;
+        let rev = match rev {
+            Ok(n) => {
+                applied.finish();
+                n
+            }
+            Err(e) => {
+                applied.undo();
+                return Err(e.into());
+            }
+        };
         Ok(ChangeResponse {
             preview: pv,
             revision: Some(rev),
@@ -383,11 +411,18 @@ impl<S: ModSource + 'static> App<S> {
             .map(|i| (i, paths[&i.hashes.sha512].clone()))
             .collect();
         let plan = install::plan(&dir, &installed, &desired)?;
-        let rows = install::apply(Path::new(&dir), plan, published.revision)?;
-        let ents = entries_from_lock(&published.lock, &[]);
+        let applied = install::apply(Path::new(&dir), plan)?;
+        let mut rows = applied.rows();
+        for r in &mut rows {
+            r.revision = published.revision;
+        }
+        let id3 = id.to_string();
+        let current = self.db.call(move |c| db::entries::list(c, &id3)).await?;
+        let ents = entries_from_lock(&published.lock, &current);
         let id2 = id.to_string();
         let t = published.lock.target.clone();
-        self.db
+        let r = self
+            .db
             .call(move |c| {
                 let tx = c.transaction()?;
                 db::revisions::delete_written(&tx, &id2)?;
@@ -399,7 +434,14 @@ impl<S: ModSource + 'static> App<S> {
                 tx.commit()?;
                 Ok(())
             })
-            .await?;
+            .await;
+        match r {
+            Ok(()) => applied.finish(),
+            Err(e) => {
+                applied.undo();
+                return Err(e.into());
+            }
+        }
         Ok(published.revision)
     }
 }

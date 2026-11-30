@@ -31,13 +31,23 @@ impl AdminClient {
     }
 
     async fn send<T: DeserializeOwned>(&self, req: reqwest::RequestBuilder) -> Result<T, Exit> {
-        let r = req.bearer_auth(&self.token).send().await.map_err(|e| {
-            if e.is_connect() {
-                Exit::Fail(t!("server.not_running", addr = self.addr).into())
-            } else {
-                Exit::Fail(e.to_string())
-            }
-        })?;
+        // 管理 API は Host がループバックの名前でないと拒否するので、常に 127.0.0.1 を名乗る
+        let host = format!(
+            "127.0.0.1:{}",
+            self.addr.rsplit(':').next().unwrap_or_default()
+        );
+        let r = req
+            .bearer_auth(&self.token)
+            .header("host", host)
+            .send()
+            .await
+            .map_err(|e| {
+                if e.is_connect() {
+                    Exit::Fail(t!("server.not_running", addr = self.addr).into())
+                } else {
+                    Exit::Fail(e.to_string())
+                }
+            })?;
         let status = r.status();
         let body = r.bytes().await?;
         if status.is_success() {

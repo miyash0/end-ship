@@ -310,3 +310,71 @@ async fn hash_mismatch_from_cdn_changes_nothing() {
     assert_eq!(e.code, "download_failed");
     assert!(mods(&env.server_dir).is_empty());
 }
+
+#[tokio::test]
+async fn attribute_only_change_is_not_empty() {
+    let env = setup().await;
+    register(&env, "s").await;
+    env.app.change("s", req(vec![add("delta")])).await.unwrap();
+    let op = ChangeOp::Set {
+        item_id: ItemId::modrinth("DDDD"),
+        requirement: Some(Requirement::Optional),
+        tags: None,
+        comment: None,
+    };
+    let r = env
+        .app
+        .change(
+            "s",
+            ChangeRequest {
+                ops: vec![op],
+                dry_run: true,
+                publish: true,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(!r.preview.is_empty());
+    assert_eq!(r.preview.modified.len(), 1);
+}
+
+#[tokio::test]
+async fn failure_midway_leaves_no_new_files() {
+    let env = setup().await;
+    register(&env, "s").await;
+    // B の jar のキャッシュを壊しておく（A を置いたあとで失敗する）
+    let b = Hashes::of(&fabric_jar("beta", "*"));
+    let cache = env.app.data.cached_jar(&b.sha512);
+    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    std::fs::write(&cache, b"corrupted").unwrap();
+    let e = env
+        .app
+        .change("s", req(vec![add("alpha")]))
+        .await
+        .unwrap_err();
+    assert_eq!(e.status, 500, "{e:?}");
+    assert!(
+        mods(&env.server_dir).is_empty(),
+        "{:?}",
+        mods(&env.server_dir)
+    );
+    assert_eq!(
+        env.app.summary("s").await.unwrap().published_revision,
+        Some(1)
+    );
+}
+
+#[tokio::test]
+async fn rollback_must_be_the_only_op() {
+    let env = setup().await;
+    register(&env, "s").await;
+    let e = env
+        .app
+        .change(
+            "s",
+            req(vec![ChangeOp::Rollback { revision: 1 }, add("delta")]),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_ops");
+}

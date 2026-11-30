@@ -180,6 +180,8 @@ pub struct Preview {
     pub added: Vec<ItemBrief>,
     pub updated: Vec<ItemChange>,
     pub removed: Vec<ItemBrief>,
+    /// 中身は同じで、必須 / 任意・タグ・コメントだけが変わったもの
+    pub modified: Vec<ItemBrief>,
     pub target_changed: bool,
 }
 
@@ -188,6 +190,7 @@ impl Preview {
         self.added.is_empty()
             && self.updated.is_empty()
             && self.removed.is_empty()
+            && self.modified.is_empty()
             && !self.target_changed
     }
 }
@@ -223,6 +226,12 @@ pub struct GatewayDetail {
     /// 最新のリビジョン（未公開を含む）の項目
     pub items: Vec<Item>,
     pub revisions: Vec<RevisionInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct RevisionResponse {
+    #[ts(type = "number")]
+    pub revision: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
