@@ -32,7 +32,11 @@
     "pendingHint": "サーバを再起動してから公開してください。",
     "publish": "公開",
     "discard": "破棄",
-    "tabs": { "mods": "MOD", "connect": "接続", "settings": "設定" }
+    "tabs": {
+      "mods": "MOD",
+      "connect": "接続",
+      "settings": "設定"
+    }
   },
   "mods": {
     "addPlaceholder": "Modrinth の URL か名前で追加",
@@ -50,7 +54,12 @@
     "notNeeded": "不要",
     "remove": "削除",
     "requiredToggle": "必須にする",
-    "empty": "MOD はまだありません"
+    "empty": "MOD はまだありません",
+    "upload": "jar をアップロード",
+    "checkUpdates": "更新を確認",
+    "upToDate": "すべて最新です",
+    "untracked": "管理外のファイル {{count}}",
+    "custom": "カスタム"
   },
   "preview": {
     "title": "変更の確認",
@@ -108,5 +117,27 @@
     "loading": "読み込み中…",
     "error": "エラー: {{message}}",
     "loginExpired": "ログインの期限が切れました。`end-ship-gateway gui` で新しい URL を表示してください。"
+  },
+  "untracked": {
+    "title": "管理外のファイル",
+    "lead": "サーバの mods/ に、Gateway が置いていないファイルがあります。クライアントにも必要な MOD なら取り込んでください。",
+    "import": "取り込む",
+    "file": "ファイル",
+    "modrinth": "Modrinth",
+    "version": "バージョン",
+    "how": "取り込み方",
+    "notFound": "見つからない",
+    "later": "あとで",
+    "custom": "カスタム MOD として登録",
+    "serverOnly": "サーバ専用として登録",
+    "skip": "取り込まない",
+    "choose": "選んでください",
+    "reason": {
+      "unmanaged": "",
+      "modified": "中身が変わっています",
+      "missing": "無くなっています（次の変更で置き直します）"
+    },
+    "none": "管理外のファイルはありません",
+    "needsChoice": "見つからなかったファイルの扱いを選んでください"
   }
 }

@@ -46,7 +46,7 @@ function mockFetch(routes: (c: Call) => unknown) {
       const c: Call = {
         method: init.method ?? "GET",
         path: url.replace("/admin/api/v1", ""),
-        body: init.body ? JSON.parse(init.body as string) : undefined,
+        body: typeof init.body === "string" ? JSON.parse(init.body) : init.body,
         headers: init.headers as Record<string, string>,
       };
       calls.push(c);
@@ -89,6 +89,37 @@ function routes(c: Call): unknown {
     return { created_at: "2026-11-20T00:00:00Z", last_used_at: null };
   if (c.path === "/gateways/survival/token" && c.method === "POST")
     return { connection_code: "endship://h/survival?token=es_new&tls=1" };
+  if (c.path === "/gateways/survival/untracked")
+    return {
+      files: [
+        {
+          file: "krypton.jar",
+          sha512: "k",
+          size: 1,
+          modrinth: {
+            project_id: "K",
+            title: "Krypton",
+            version_id: "kv",
+            version_number: "0.2.8",
+          },
+          meta: null,
+          reason: "unmanaged",
+        },
+        {
+          file: "myplugin.jar",
+          sha512: "m",
+          size: 1,
+          modrinth: null,
+          meta: null,
+          reason: "unmanaged",
+        },
+      ],
+    };
+  if (c.path === "/gateways/survival/outdated")
+    return [{ item_id: "modrinth:AAAA", title: "Sodium", from: "0.6.0", to: "0.6.1" }];
+  if (c.path.startsWith("/uploads"))
+    return { sha512: "up", size: 3, file_name: "tool.jar", meta: null };
+  if (c.path === "/gateways/survival/untracked/ignore") return {};
   if (c.path === "/config")
     return { listen: "127.0.0.1:25590", admin_listen: "127.0.0.1:25591", public_url: null };
   return undefined;
@@ -159,4 +190,44 @@ test("rotating the token shows the code once", async () => {
   expect(screen.getByRole("textbox", { name: "接続コード" })).toHaveValue(
     "endship://h/survival?token=es_new&tls=1",
   );
+});
+
+function changeBodies(): { dry_run: boolean; ops: unknown[] }[] {
+  return calls
+    .filter((c) => c.path === "/gateways/survival/changes")
+    .map((c) => c.body as { dry_run: boolean; ops: unknown[] });
+}
+
+test("imports unmanaged files after choosing how to handle unknown ones", async () => {
+  await openDetail();
+  fireEvent.click(await screen.findByRole("button", { name: "管理外のファイル 2" }));
+  expect(await screen.findByRole("checkbox", { name: "取り込む: krypton.jar" })).toBeChecked();
+  expect(screen.getByRole("button", { name: "取り込む" })).toBeDisabled();
+  fireEvent.change(screen.getByRole("combobox", { name: "取り込み方: myplugin.jar" }), {
+    target: { value: "custom" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "取り込む" }));
+  await waitFor(() => expect(changeBodies().length).toBeGreaterThan(0));
+  expect(changeBodies()[0]?.ops).toEqual([
+    { op: "import", file: "krypton.jar", as: "modrinth" },
+    { op: "import", file: "myplugin.jar", as: "custom" },
+  ]);
+});
+
+test("checking for updates previews an update of everything", async () => {
+  await openDetail();
+  fireEvent.click(screen.getByRole("button", { name: "更新を確認" }));
+  await waitFor(() => expect(changeBodies().length).toBeGreaterThan(0));
+  expect(changeBodies()[0]?.ops).toEqual([{ op: "update", item_ids: null }]);
+});
+
+test("uploading a jar previews adding it as a custom mod", async () => {
+  await openDetail();
+  const input = screen.getByLabelText("jar をアップロード", { selector: "input" });
+  fireEvent.change(input, { target: { files: [new File(["abc"], "tool.jar")] } });
+  await waitFor(() => expect(changeBodies().length).toBeGreaterThan(0));
+  expect(calls.some((c) => c.path === "/uploads?name=tool.jar" && c.method === "POST")).toBe(true);
+  expect(changeBodies()[0]?.ops).toEqual([
+    { op: "add_custom", sha512: "up", requirement: "required", tags: [], comment: null, env: null },
+  ]);
 });

@@ -5,12 +5,15 @@ import type {
   DetectResponse,
   GatewayDetail,
   GatewaySummary,
+  OutdatedItem,
   RegisterRequest,
   RegisterResponse,
   RevisionResponse,
   TokenInfo,
   TokenResponse,
+  UntrackedResponse,
   UpdateGatewayRequest,
+  UploadResponse,
 } from "@end-ship/api-types";
 
 const BASE = "/admin/api/v1";
@@ -25,14 +28,15 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
   const headers: Record<string, string> = { "X-End-Ship": "1" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (raw !== undefined) headers["Content-Type"] = "application/java-archive";
   const r = await fetch(BASE + path, {
     method,
     headers,
     credentials: "same-origin",
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
   const text = await r.text();
   const data = text ? JSON.parse(text) : undefined;
@@ -64,6 +68,17 @@ export const api = {
   rotateToken: (id: string) => request<TokenResponse>("POST", `/gateways/${id}/token`),
   tokenInfo: (id: string) => request<TokenInfo>("GET", `/gateways/${id}/token`),
   detect: (dir: string) => request<DetectResponse>("POST", "/detect", { dir }),
+  upload: (file: File) =>
+    request<UploadResponse>(
+      "POST",
+      `/uploads?name=${encodeURIComponent(file.name)}`,
+      undefined,
+      file,
+    ),
+  outdated: (id: string) => request<OutdatedItem[]>("GET", `/gateways/${id}/outdated`),
+  untracked: (id: string) => request<UntrackedResponse>("GET", `/gateways/${id}/untracked`),
+  ignore: (id: string, sha512: string) =>
+    request<unknown>("POST", `/gateways/${id}/untracked/ignore`, { sha512 }),
   config: () => request<ConfigResponse>("GET", "/config"),
   setConfig: (key: string, value: string) =>
     request<ConfigResponse>("PATCH", "/config", { key, value }),

@@ -6,6 +6,7 @@ import { ConnectTab } from "./ConnectTab";
 import { ModsTab } from "./ModsTab";
 import { Preview } from "./Preview";
 import { SettingsTab } from "./SettingsTab";
+import { Untracked } from "./Untracked";
 import { api } from "./api";
 import { errorText, loaderName } from "./util";
 
@@ -16,6 +17,7 @@ export function ServerDetail({ id, onBack }: { id: string; onBack: () => void })
   const [d, setD] = useState<GatewayDetail | null>(null);
   const [tab, setTab] = useState<Tab>("mods");
   const [ops, setOps] = useState<ChangeOp[] | null>(null);
+  const [untracked, setUntracked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     api
@@ -41,11 +43,12 @@ export function ServerDetail({ id, onBack }: { id: string; onBack: () => void })
       className="link back"
       onClick={() => {
         if (ops) setOps(null);
+        else if (untracked) setUntracked(false);
         else onBack();
       }}
     >
       <Icon name="back" />
-      {ops ? d?.summary.display_name : t("detail.back")}
+      {ops || untracked ? d?.summary.display_name : t("detail.back")}
     </button>
   );
   if (!d)
@@ -65,10 +68,19 @@ export function ServerDetail({ id, onBack }: { id: string; onBack: () => void })
           ops={ops}
           onDone={() => {
             setOps(null);
+            setUntracked(false);
             load();
           }}
           onCancel={() => setOps(null)}
         />
+      </>
+    );
+  }
+  if (untracked) {
+    return (
+      <>
+        {back}
+        <Untracked id={id} onImport={setOps} onCancel={() => setUntracked(false)} />
       </>
     );
   }
@@ -118,7 +130,9 @@ export function ServerDetail({ id, onBack }: { id: string; onBack: () => void })
           </a>
         ))}
       </nav>
-      {tab === "mods" && <ModsTab items={d.items} onChange={setOps} />}
+      {tab === "mods" && (
+        <ModsTab id={id} items={d.items} onChange={setOps} onUntracked={() => setUntracked(true)} />
+      )}
       {tab === "connect" && <ConnectTab summary={s} onChanged={load} />}
       {tab === "settings" && <SettingsTab summary={s} onChanged={load} onDeleted={onBack} />}
     </>
