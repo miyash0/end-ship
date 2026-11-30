@@ -4,6 +4,12 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  server: { host: "0.0.0.0", port: 5174, strictPort: true },
+  server: {
+    host: "0.0.0.0",
+    port: 5174,
+    strictPort: true,
+    // マウントしたディレクトリで変更が届かない環境（Docker Desktop など）では VITE_POLL=1 にする
+    watch: { usePolling: process.env.VITE_POLL === "1" },
+  },
   test: { environment: "jsdom", globals: true, setupFiles: ["./src/test-setup.ts"] },
 });

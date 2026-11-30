@@ -16,10 +16,12 @@ services:
     environment:
       CI: "${CI:-}"
       npm_config_store_dir: /home/dev/.local/share/pnpm/store
+      VITE_POLL: "${VITE_POLL:-}"
 
   web:
     extends: dev
-    command: pnpm --dir frontend dev
+    working_dir: /work/frontend
+    command: pnpm dev
     ports:
       - "5173:5173"
       - "5174:5174"

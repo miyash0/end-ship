@@ -17,6 +17,10 @@ UID=$(id -u) GID=$(id -g) docker compose -f docker/dev/compose.yaml run --rm dev
 ```
 
 - リポジトリのルートはコンテナの `/work` にマウントされます
+- 画面を開発するときは `UID=$(id -u) GID=$(id -g) docker compose -f docker/dev/compose.yaml up web` で 2 つの Vite を起動し、ホストのブラウザで開きます（HMR が効きます）
+  - End Ship: http://localhost:5173
+  - Gateway の管理画面: http://localhost:5174
+  - ファイルの変更が届かない環境（Docker Desktop など）では `VITE_POLL=1` を付けて起動します
 - cargo のレジストリと pnpm のストアは名前付きボリュームに置きます
 - `pnpm install` はコンテナの中だけで実行してください。`frontend/node_modules` にはコンテナ（Linux）向けのネイティブ依存が入るため、ホストで実行すると入れ替わってしまいます
 - ビルド成果物（`backend/target/`、`frontend/**/dist/`）はホストからも参照できます
