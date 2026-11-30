@@ -132,6 +132,11 @@ pub enum ChangeOp {
         #[ts(type = "number")]
         revision: u64,
     },
+    /// 互換性のある新しい版に更新する（省略時はすべて）
+    Update {
+        #[serde(default)]
+        item_ids: Option<Vec<ItemId>>,
+    },
     /// サーバの mods/ にある管理外のファイルを取り込む
     Import {
         file: String,
@@ -330,4 +335,12 @@ pub struct UntrackedResponse {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct IgnoreRequest {
     pub sha512: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct OutdatedItem {
+    pub item_id: ItemId,
+    pub title: String,
+    pub from: String,
+    pub to: String,
 }

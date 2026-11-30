@@ -49,6 +49,7 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
         .route("/gateways/{id}/publish", post(publish::<S>))
         .route("/gateways/{id}/discard", post(discard::<S>))
         .route("/gateways/{id}/revisions", get(revisions::<S>))
+        .route("/gateways/{id}/outdated", get(outdated::<S>))
         .route("/gateways/{id}/untracked", get(untracked::<S>))
         .route("/gateways/{id}/untracked/ignore", post(ignore::<S>))
         .route("/detect", post(detect))
@@ -345,4 +346,11 @@ async fn ignore<S: ModSource + 'static>(
 ) -> Result<Json<serde_json::Value>> {
     app.ignore(&id, &r.sha512).await?;
     Ok(Json(serde_json::json!({})))
+}
+
+async fn outdated<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<OutdatedItem>>> {
+    Ok(Json(app.outdated(&id).await?))
 }

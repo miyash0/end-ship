@@ -194,6 +194,17 @@ pub enum ModCmd {
         #[command(flatten)]
         w: WriteOnly,
     },
+    /// 互換性のある新しい版を確認する
+    Outdated {
+        id: String,
+    },
+    /// 更新する（省略時はすべて）
+    Update {
+        id: String,
+        items: Vec<String>,
+        #[command(flatten)]
+        w: WriteOnly,
+    },
     /// カスタム MOD（jar）を登録する
     Upload {
         id: String,

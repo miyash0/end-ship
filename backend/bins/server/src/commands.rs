@@ -515,6 +515,40 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                 .collect();
             change(g, c, &id, ops, w.write_only).await?;
         }
+        Command::Mod(ModCmd::Outdated { id }) => {
+            let r: Vec<OutdatedItem> = c.get(&format!("/gateways/{id}/outdated")).await?;
+            if g.json {
+                json(&r);
+            } else if r.is_empty() {
+                println!("{}", t!("server.outdated.none"));
+            } else {
+                for o in &r {
+                    println!(
+                        "{}",
+                        t!(
+                            "server.preview.updated",
+                            title = o.title,
+                            from = o.from,
+                            to = o.to
+                        )
+                    );
+                }
+            }
+        }
+        Command::Mod(ModCmd::Update { id, items, w }) => {
+            let item_ids = if items.is_empty() {
+                None
+            } else {
+                let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
+                Some(
+                    items
+                        .iter()
+                        .map(|q| find_item(&d.items, q))
+                        .collect::<Result<Vec<_>, _>>()?,
+                )
+            };
+            change(g, c, &id, vec![ChangeOp::Update { item_ids }], w.write_only).await?;
+        }
         Command::Mod(ModCmd::Upload {
             id,
             jars,

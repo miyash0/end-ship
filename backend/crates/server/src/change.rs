@@ -119,8 +119,29 @@ impl<S: ModSource + 'static> App<S> {
 
         // 取り込んだ管理外のファイル（mods/ からの相対パスとハッシュ）
         let mut adopted: Vec<(String, String)> = Vec::new();
+        // 固定を外して解決し直す Modrinth のプロジェクト（None は更新しない）
+        let mut unlock: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
         for op in req.ops.clone() {
             match op {
+                ChangeOp::Update { item_ids } => {
+                    let all: Vec<ItemId> = prev
+                        .iter()
+                        .flat_map(|l| l.items.iter())
+                        .map(|i| i.item_id.clone())
+                        .collect();
+                    for id in item_ids.unwrap_or(all) {
+                        let Some(p) = id.modrinth_project() else {
+                            continue;
+                        };
+                        unlock.insert(p.to_string());
+                        if let Some(e) = entries
+                            .iter_mut()
+                            .find(|e| e.project_id.as_deref() == Some(p))
+                        {
+                            e.pinned_version = None;
+                        }
+                    }
+                }
                 ChangeOp::Import { file, r#as } => {
                     let name = crate::custom::sanitize_name(&file)
                         .filter(|n| n == &file)
@@ -322,6 +343,7 @@ impl<S: ModSource + 'static> App<S> {
                         let v = i.mod_info.as_ref()?.version.modrinth_version_id.clone()?;
                         Some((p.to_string(), v))
                     })
+                    .filter(|(p, _)| !unlock.contains(p))
                     .collect();
                 let rentries = entries
                     .iter()
@@ -640,6 +662,13 @@ fn note_for(ops: &[ChangeOp]) -> String {
             } => format!("retarget {mc_version} / {loader_version}"),
             ChangeOp::Rollback { revision } => format!("rollback to {revision}"),
             ChangeOp::Import { file, .. } => format!("import {file}"),
+            ChangeOp::Update { item_ids: None } => "update all".to_string(),
+            ChangeOp::Update {
+                item_ids: Some(ids),
+            } => format!(
+                "update {}",
+                ids.iter().map(|i| i.as_str()).collect::<Vec<_>>().join(" ")
+            ),
             ChangeOp::AddCustom { sha512, .. } => {
                 format!("add custom {}", &sha512[..12.min(sha512.len())])
             }

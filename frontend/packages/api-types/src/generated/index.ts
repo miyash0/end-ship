@@ -32,6 +32,7 @@ export type { Manifest } from "./Manifest";
 export type { ModInfo } from "./ModInfo";
 export type { ModVersion } from "./ModVersion";
 export type { ModrinthMatch } from "./ModrinthMatch";
+export type { OutdatedItem } from "./OutdatedItem";
 export type { Preview } from "./Preview";
 export type { RegisterRequest } from "./RegisterRequest";
 export type { RegisterResponse } from "./RegisterResponse";
