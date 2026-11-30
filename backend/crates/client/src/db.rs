@@ -74,7 +74,9 @@ impl Db {
             tx.pragma_update(None, "user_version", (i + 1) as i64)?;
             tx.commit()?;
         }
-        Ok(Db { conn: Arc::new(Mutex::new(c)) })
+        Ok(Db {
+            conn: Arc::new(Mutex::new(c)),
+        })
     }
 
     pub async fn call<T, F>(&self, f: F) -> DbResult<T>
@@ -117,7 +119,11 @@ pub mod profiles {
 
     fn read(r: &rusqlite::Row) -> rusqlite::Result<(ProfileRow, String)> {
         let target_json: String = r.get(4)?;
-        let placeholder = Target { mc_version: String::new(), loader: es_core::Loader::Fabric, loader_version: String::new() };
+        let placeholder = Target {
+            mc_version: String::new(),
+            loader: es_core::Loader::Fabric,
+            loader_version: String::new(),
+        };
         Ok((
             ProfileRow {
                 key: r.get(0)?,
@@ -159,11 +165,20 @@ pub mod profiles {
     }
 
     pub fn get(c: &Connection, key: &str) -> DbResult<Option<ProfileRow>> {
-        c.query_row(&format!("SELECT {COLS} FROM profiles WHERE key = ?1"), [key], read).optional()?.map(finish).transpose()
+        c.query_row(
+            &format!("SELECT {COLS} FROM profiles WHERE key = ?1"),
+            [key],
+            read,
+        )
+        .optional()?
+        .map(finish)
+        .transpose()
     }
 
     pub fn list(c: &Connection) -> DbResult<Vec<ProfileRow>> {
-        let mut st = c.prepare(&format!("SELECT {COLS} FROM profiles ORDER BY created_at, key"))?;
+        let mut st = c.prepare(&format!(
+            "SELECT {COLS} FROM profiles ORDER BY created_at, key"
+        ))?;
         let rows: Vec<_> = st.query_map([], read)?.collect::<Result<_, _>>()?;
         rows.into_iter().map(finish).collect()
     }
@@ -186,7 +201,8 @@ pub mod choices {
     use super::*;
 
     pub fn list(c: &Connection, key: &str) -> DbResult<BTreeMap<ItemId, bool>> {
-        let mut st = c.prepare("SELECT item_id, enabled FROM optional_choices WHERE profile_key = ?1")?;
+        let mut st =
+            c.prepare("SELECT item_id, enabled FROM optional_choices WHERE profile_key = ?1")?;
         let rows = st.query_map([key], |r| Ok((ItemId(r.get(0)?), r.get::<_, bool>(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -205,7 +221,12 @@ pub mod settings {
     use super::*;
 
     pub fn get(c: &Connection, key: &str) -> DbResult<Option<String>> {
-        Ok(c.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).optional()?)
+        Ok(
+            c.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })
+            .optional()?,
+        )
     }
 
     pub fn set(c: &Connection, key: &str, value: &str) -> DbResult<()> {

@@ -47,7 +47,9 @@ impl PrismPin {
         }
     }
     pub fn asset(&self) -> Result<&Asset> {
-        self.assets.get(&platform_key()).ok_or_else(|| Error::Prism(format!("no Prism build for {}", platform_key())))
+        self.assets
+            .get(&platform_key())
+            .ok_or_else(|| Error::Prism(format!("no Prism build for {}", platform_key())))
     }
 }
 
@@ -75,7 +77,11 @@ pub fn installed(data: &DataDir, pin: &PrismPin) -> Option<PrismInstall> {
     let m: Marker = serde_json::from_str(&std::fs::read_to_string(dir.join(MARKER)).ok()?).ok()?;
     let asset = pin.asset().ok()?;
     let exe = dir.join(&asset.exe);
-    (m.version == pin.version && m.sha256 == asset.sha256 && exe.exists()).then_some(PrismInstall { dir, exe, version: m.version })
+    (m.version == pin.version && m.sha256 == asset.sha256 && exe.exists()).then_some(PrismInstall {
+        dir,
+        exe,
+        version: m.version,
+    })
 }
 
 /// 固定版の Prism が無ければ取得して展開する。`progress(done, total)`。
@@ -92,7 +98,11 @@ pub async fn ensure_prism(
     let dir = data.prism();
     std::fs::create_dir_all(&dir)?;
     let fail = |m: String| Error::Prism(m);
-    let r = http.get(&asset.url).send().await.map_err(|e| fail(format!("download failed: {e}")))?;
+    let r = http
+        .get(&asset.url)
+        .send()
+        .await
+        .map_err(|e| fail(format!("download failed: {e}")))?;
     if !r.status().is_success() {
         return Err(fail(format!("download failed: HTTP {}", r.status())));
     }
@@ -111,11 +121,16 @@ pub async fn ensure_prism(
     std::fs::create_dir_all(&staging)?;
     let url = asset.url.clone();
     let st = staging.clone();
-    tokio::task::spawn_blocking(move || extract(&url, &buf, &st)).await.map_err(|e| fail(e.to_string()))??;
+    tokio::task::spawn_blocking(move || extract(&url, &buf, &st))
+        .await
+        .map_err(|e| fail(e.to_string()))??;
     // トップのフォルダが 1 つだけなら、その中身を使う
     let mut root = staging.clone();
     let tops: Vec<_> = std::fs::read_dir(&staging)?.flatten().collect();
-    if tops.len() == 1 && tops[0].path().is_dir() && !tops[0].file_name().to_string_lossy().ends_with(".app") {
+    if tops.len() == 1
+        && tops[0].path().is_dir()
+        && !tops[0].file_name().to_string_lossy().ends_with(".app")
+    {
         root = tops[0].path();
     }
     // 前の版の本体を消す（instances/ や Prism の設定は残す）
@@ -124,7 +139,11 @@ pub async fn ensure_prism(
     {
         for e in old.entries {
             let p = dir.join(&e);
-            let _ = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+            let _ = if p.is_dir() {
+                std::fs::remove_dir_all(&p)
+            } else {
+                std::fs::remove_file(&p)
+            };
         }
     }
     let mut entries = Vec::new();
@@ -135,7 +154,11 @@ pub async fn ensure_prism(
         }
         let dest = dir.join(&name);
         if dest.exists() {
-            let _ = if dest.is_dir() { std::fs::remove_dir_all(&dest) } else { std::fs::remove_file(&dest) };
+            let _ = if dest.is_dir() {
+                std::fs::remove_dir_all(&dest)
+            } else {
+                std::fs::remove_file(&dest)
+            };
         }
         std::fs::rename(e.path(), &dest)?;
         entries.push(name);
@@ -145,18 +168,32 @@ pub async fn ensure_prism(
     if !exe.exists() {
         return Err(fail(format!("{} not found in the archive", asset.exe)));
     }
-    let marker = Marker { version: pin.version.clone(), sha256: asset.sha256.clone(), entries };
-    std::fs::write(dir.join(MARKER), serde_json::to_vec_pretty(&marker).expect("json"))?;
-    Ok(PrismInstall { dir, exe, version: pin.version.clone() })
+    let marker = Marker {
+        version: pin.version.clone(),
+        sha256: asset.sha256.clone(),
+        entries,
+    };
+    std::fs::write(
+        dir.join(MARKER),
+        serde_json::to_vec_pretty(&marker).expect("json"),
+    )?;
+    Ok(PrismInstall {
+        dir,
+        exe,
+        version: pin.version.clone(),
+    })
 }
 
 fn extract(url: &str, buf: &[u8], dest: &Path) -> Result<()> {
     let fail = |e: String| Error::Prism(format!("cannot extract: {e}"));
     if url.ends_with(".zip") {
-        let mut z = zip::ZipArchive::new(std::io::Cursor::new(buf)).map_err(|e| fail(e.to_string()))?;
+        let mut z =
+            zip::ZipArchive::new(std::io::Cursor::new(buf)).map_err(|e| fail(e.to_string()))?;
         for i in 0..z.len() {
             let mut f = z.by_index(i).map_err(|e| fail(e.to_string()))?;
-            let Some(rel) = f.enclosed_name() else { continue };
+            let Some(rel) = f.enclosed_name() else {
+                continue;
+            };
             if rel.starts_with("__MACOSX") {
                 continue;
             }
@@ -220,7 +257,10 @@ pub fn write_instance(instance: &Path, name: &str, target: &Target) -> Result<()
         Loader::NeoForge => vec![mc, loader("net.neoforged")],
     };
     let pack = serde_json::json!({ "components": components, "formatVersion": 1 });
-    std::fs::write(instance.join("mmc-pack.json"), serde_json::to_vec_pretty(&pack).expect("json"))?;
+    std::fs::write(
+        instance.join("mmc-pack.json"),
+        serde_json::to_vec_pretty(&pack).expect("json"),
+    )?;
     Ok(())
 }
 
@@ -244,12 +284,20 @@ impl PrismBackend {
 impl LaunchBackend for PrismBackend {
     fn launch(&self, instance_id: &str, server: Option<&str>) -> Result<()> {
         let mut c = Command::new(&self.install.exe);
-        c.arg("--dir").arg(&self.install.dir).arg("--launch").arg(instance_id);
+        c.arg("--dir")
+            .arg(&self.install.dir)
+            .arg("--launch")
+            .arg(instance_id);
         if let Some(s) = server.filter(|s| !s.trim().is_empty()) {
             c.arg("--server").arg(s);
         }
-        c.current_dir(&self.install.dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        c.spawn().map_err(|e| Error::Prism(format!("cannot start {}: {e}", self.install.exe.display())))?;
+        c.current_dir(&self.install.dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        c.spawn().map_err(|e| {
+            Error::Prism(format!("cannot start {}: {e}", self.install.exe.display()))
+        })?;
         Ok(())
     }
 
@@ -268,12 +316,16 @@ pub fn is_game_running(instance_dir: &Path) -> bool {
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
         true,
-        ProcessRefreshKind::nothing().with_cwd(UpdateKind::Always).with_cmd(UpdateKind::Always),
+        ProcessRefreshKind::nothing()
+            .with_cwd(UpdateKind::Always)
+            .with_cmd(UpdateKind::Always),
     );
     let me = sysinfo::get_current_pid().ok();
     sys.processes().iter().any(|(pid, p)| {
         Some(*pid) != me
             && (p.cwd().is_some_and(|c| c.starts_with(&game))
-                || p.cmd().iter().any(|a| a.to_string_lossy().contains(&needle)))
+                || p.cmd()
+                    .iter()
+                    .any(|a| a.to_string_lossy().contains(&needle)))
     })
 }

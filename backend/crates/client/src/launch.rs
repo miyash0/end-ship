@@ -52,7 +52,10 @@ impl Client {
 
     pub async fn set_choice(&self, key: &str, item: &ItemId, enabled: bool) -> Result<()> {
         let (k, i) = (key.to_string(), item.clone());
-        Ok(self.db.call(move |c| db::choices::set(c, &k, &i, enabled)).await?)
+        Ok(self
+            .db
+            .call(move |c| db::choices::set(c, &k, &i, enabled))
+            .await?)
     }
 
     pub async fn status(&self, key: &str) -> Result<Status> {
@@ -74,11 +77,19 @@ impl Client {
             }
             Err(e) => Err(e),
         };
-        Ok(Status { profile, remote, local_revision: state.revision })
+        Ok(Status {
+            profile,
+            remote,
+            local_revision: state.revision,
+        })
     }
 
     /// マニフェストを取り、同期の計画を立てる（何も書かない）
-    pub async fn prepare(&self, profile: &ProfileRow, backend: &dyn LaunchBackend) -> Result<Prepared> {
+    pub async fn prepare(
+        &self,
+        profile: &ProfileRow,
+        backend: &dyn LaunchBackend,
+    ) -> Result<Prepared> {
         let inst = self.data().instance(&profile.instance_id);
         if backend.is_running(&inst) {
             return Err(Error::GameRunning);
@@ -90,13 +101,29 @@ impl Client {
         let selected = sync::selected(&manifest, &choices);
         let state = State::load(&inst)?;
         let plan = sync::plan(&manifest, &selected, &state, &inst)?;
-        Ok(Prepared { profile: profile.clone(), gateway, remote, manifest, selected, plan, state })
+        Ok(Prepared {
+            profile: profile.clone(),
+            gateway,
+            remote,
+            manifest,
+            selected,
+            plan,
+            state,
+        })
     }
 
     /// 計画どおりに同期し、プロファイルとインスタンスの設定を更新する
     pub async fn apply(&self, p: &Prepared, progress: &(dyn Fn(Progress) + Sync)) -> Result<State> {
         let inst = self.data().instance(&p.profile.instance_id);
-        let st = sync::apply(&p.plan, &p.manifest, &p.selected, &p.gateway, &inst, progress).await?;
+        let st = sync::apply(
+            &p.plan,
+            &p.manifest,
+            &p.selected,
+            &p.gateway,
+            &inst,
+            progress,
+        )
+        .await?;
         let mut profile = p.profile.clone();
         profile.target = p.manifest.target.clone();
         profile.server_address = p.remote.server_address.clone();
@@ -136,12 +163,18 @@ impl Client {
                 self.apply(&p, progress).await?;
                 let profile = self.find(Some(key)).await?;
                 self.start(&profile, backend).await?;
-                Ok(LaunchOutcome { offline_fallback: false, synced: true })
+                Ok(LaunchOutcome {
+                    offline_fallback: false,
+                    synced: true,
+                })
             }
             // 接続できないときだけ前回の状態で起動する。無効・token 無効では起動しない（data-model 8.1）
             Err(Error::Gateway(GatewayError::Unreachable(_))) => {
                 self.start(&profile, backend).await?;
-                Ok(LaunchOutcome { offline_fallback: true, synced: false })
+                Ok(LaunchOutcome {
+                    offline_fallback: true,
+                    synced: false,
+                })
             }
             Err(e) => Err(e),
         }

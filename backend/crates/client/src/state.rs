@@ -79,7 +79,9 @@ impl State {
     /// 無ければ空の状態
     pub fn load(instance: &Path) -> io::Result<State> {
         match std::fs::read_to_string(meta_dir(instance).join("state.json")) {
-            Ok(s) => serde_json::from_str(&s).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e)),
+            Ok(s) => {
+                serde_json::from_str(&s).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(State::default()),
             Err(e) => Err(e),
         }

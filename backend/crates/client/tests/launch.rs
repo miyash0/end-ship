@@ -17,7 +17,10 @@ struct Recorder {
 
 impl LaunchBackend for Recorder {
     fn launch(&self, id: &str, server: Option<&str>) -> es_client::error::Result<()> {
-        self.launched.lock().unwrap().push((id.into(), server.map(Into::into)));
+        self.launched
+            .lock()
+            .unwrap()
+            .push((id.into(), server.map(Into::into)));
         Ok(())
     }
     fn is_running(&self, _: &Path) -> bool {
@@ -31,7 +34,9 @@ async fn setup() -> (FakeGateway, tempfile::TempDir, Client, String) {
     g.set_manifest(2, vec![a]);
     let t = tempfile::tempdir().unwrap();
     unsafe { std::env::set_var("END_SHIP_TOKEN_STORE", "file") };
-    let c = Client::open(DataDir::resolve(Some(t.path().into()))).await.unwrap();
+    let c = Client::open(DataDir::resolve(Some(t.path().into())))
+        .await
+        .unwrap();
     let key = c.add_gateway(g.code(), None).await.unwrap().profile.key;
     (g, t, c, key)
 }
@@ -40,12 +45,17 @@ async fn setup() -> (FakeGateway, tempfile::TempDir, Client, String) {
 async fn launch_syncs_then_starts() {
     let (_g, _t, c, key) = setup().await;
     let r = Recorder::default();
-    c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await.unwrap();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
     let p = c.find(None).await.unwrap();
     let inst = c.data().instance(&p.instance_id);
     assert!(inst.join("minecraft/mods/a.jar").exists());
     assert!(inst.join("mmc-pack.json").exists());
-    assert_eq!(r.launched.lock().unwrap()[0], (p.instance_id.clone(), Some("mc.example.com".into())));
+    assert_eq!(
+        r.launched.lock().unwrap()[0],
+        (p.instance_id.clone(), Some("mc.example.com".into()))
+    );
     let st = c.status(&key).await.unwrap();
     assert_eq!(st.local_revision, 2);
 }
@@ -54,10 +64,17 @@ async fn launch_syncs_then_starts() {
 async fn disabled_gateway_does_not_launch_even_offline_fallback() {
     let (g, _t, c, key) = setup().await;
     let r = Recorder::default();
-    c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await.unwrap();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
     g.state.lock().unwrap().disabled = Some("メンテナンス".into());
-    let e = c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await.unwrap_err();
-    assert!(matches!(e, Error::Gateway(es_client::gateway::GatewayError::Disabled(m)) if m == "メンテナンス"));
+    let e = c
+        .launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(e, Error::Gateway(es_client::gateway::GatewayError::Disabled(m)) if m == "メンテナンス")
+    );
     assert_eq!(r.launched.lock().unwrap().len(), 1);
 }
 
@@ -66,13 +83,29 @@ async fn unreachable_gateway_launches_last_synced_state() {
     let (g, _t, c, key) = setup().await;
     let r = Recorder::default();
     // 一度も同期していなければ起動できない
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    c.set(&key, Some(format!("http://127.0.0.1:{port}")), None).await.unwrap();
-    assert!(matches!(c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await, Err(Error::NeverSynced)));
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    c.set(&key, Some(format!("http://127.0.0.1:{port}")), None)
+        .await
+        .unwrap();
+    assert!(matches!(
+        c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await,
+        Err(Error::NeverSynced)
+    ));
     c.set(&key, Some(g.base.clone()), None).await.unwrap();
-    c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await.unwrap();
-    c.set(&key, Some(format!("http://127.0.0.1:{port}")), None).await.unwrap();
-    let out = c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await.unwrap();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    c.set(&key, Some(format!("http://127.0.0.1:{port}")), None)
+        .await
+        .unwrap();
+    let out = c
+        .launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
     assert!(out.offline_fallback);
     assert_eq!(r.launched.lock().unwrap().len(), 2);
 }
@@ -81,9 +114,21 @@ async fn unreachable_gateway_launches_last_synced_state() {
 async fn offline_does_not_contact_gateway() {
     let (g, _t, c, key) = setup().await;
     let r = Recorder::default();
-    c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await.unwrap();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
     let calls = g.state.lock().unwrap().manifest_calls;
-    c.launch(&key, LaunchOptions { offline: true, no_sync: false }, &r, &|_| {}).await.unwrap();
+    c.launch(
+        &key,
+        LaunchOptions {
+            offline: true,
+            no_sync: false,
+        },
+        &r,
+        &|_| {},
+    )
+    .await
+    .unwrap();
     assert_eq!(g.state.lock().unwrap().manifest_calls, calls);
     assert_eq!(r.launched.lock().unwrap().len(), 2);
 }
@@ -91,8 +136,14 @@ async fn offline_does_not_contact_gateway() {
 #[tokio::test]
 async fn running_game_blocks_sync_and_launch() {
     let (g, _t, c, key) = setup().await;
-    let r = Recorder { running: true, ..Default::default() };
-    assert!(matches!(c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await, Err(Error::GameRunning)));
+    let r = Recorder {
+        running: true,
+        ..Default::default()
+    };
+    assert!(matches!(
+        c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await,
+        Err(Error::GameRunning)
+    ));
     assert!(r.launched.lock().unwrap().is_empty());
     assert_eq!(g.state.lock().unwrap().manifest_calls, 0);
 }

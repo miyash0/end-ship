@@ -1,0 +1,209 @@
+//! 偽の Gateway と偽の Prism に対して CLI を通しで動かす
+use std::process::{Command, Stdio};
+
+use assert_cmd::cargo::CommandCargoExt;
+use axum::Json;
+use axum::extract::Path;
+use axum::http::HeaderMap;
+use axum::response::IntoResponse;
+use axum::routing::get;
+use es_core::*;
+
+const TOKEN: &str = "es_clitoken";
+
+fn tar_gz(script: &str) -> Vec<u8> {
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    {
+        let mut t = tar::Builder::new(&mut gz);
+        let mut h = tar::Header::new_gnu();
+        h.set_size(script.len() as u64);
+        h.set_mode(0o755);
+        h.set_cksum();
+        t.append_data(&mut h, "PrismLauncher", script.as_bytes())
+            .unwrap();
+        t.finish().unwrap();
+    }
+    gz.finish().unwrap()
+}
+
+async fn fake(base_holder: std::sync::Arc<std::sync::OnceLock<String>>, prism: Vec<u8>) -> String {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    base_holder.set(base.clone()).unwrap();
+    let jar_a = b"jar-a".to_vec();
+    let jar_x = b"jar-x".to_vec();
+    let b2 = base_holder.clone();
+    let item = move |id: &str, file: &str, body: &[u8], req: Requirement| Item {
+        item_id: ItemId::modrinth(id),
+        kind: ItemKind::Mod,
+        path: format!("mods/{file}"),
+        download: Download::Url(format!("{}/cdn/{file}", b2.get().unwrap())),
+        hashes: Hashes::of(body),
+        size: body.len() as u64,
+        requirement: req,
+        reason: InstallReason::Explicit,
+        title: id.into(),
+        tags: vec![],
+        comment: Some("コメント".into()),
+        mod_info: None,
+        file: None,
+    };
+    let manifest = Manifest {
+        format_version: 1,
+        revision: 5,
+        gateway_id: "survival".into(),
+        target: Target {
+            mc_version: "1.21.1".into(),
+            loader: Loader::Fabric,
+            loader_version: "0.16.5".into(),
+        },
+        items: vec![
+            item("A", "a.jar", &jar_a, Requirement::Required),
+            item("X", "x.jar", &jar_x, Requirement::Optional),
+        ],
+    };
+    let ok = |h: &HeaderMap| {
+        h.get("authorization").and_then(|v| v.to_str().ok()) == Some(&format!("Bearer {TOKEN}"))
+    };
+    let app = axum::Router::new()
+        .route("/api/v1/info", get(|| async { Json(serde_json::json!({"gateway_version":"0.1.0","api_version":1,"min_client_version":"0.1.0"})) }))
+        .route(
+            "/api/v1/gateways/survival",
+            get(move |h: HeaderMap| async move {
+                if !ok(&h) {
+                    return axum::http::StatusCode::UNAUTHORIZED.into_response();
+                }
+                Json(serde_json::json!({"gateway_id":"survival","display_name":"みんなのサバイバル","target":{"mc_version":"1.21.1","loader":"fabric","loader_version":"0.16.5"},"server_address":"mc.example.com","revision":5})).into_response()
+            }),
+        )
+        .route(
+            "/api/v1/gateways/survival/manifest",
+            get(move |h: HeaderMap| {
+                let m = manifest.clone();
+                async move { if ok(&h) { Json(m).into_response() } else { axum::http::StatusCode::UNAUTHORIZED.into_response() } }
+            }),
+        )
+        .route(
+            "/cdn/{f}",
+            get(move |Path(f): Path<String>| {
+                let (a, x) = (jar_a.clone(), jar_x.clone());
+                async move { if f == "a.jar" { a } else { x } }
+            }),
+        )
+        .route("/prism.tar.gz", get(move || { let p = prism.clone(); async move { p } }));
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    base
+}
+
+fn run(data: &std::path::Path, args: &[&str]) -> (i32, String, String) {
+    let o = Command::cargo_bin("end-ship")
+        .unwrap()
+        .arg("--data-dir")
+        .arg(data)
+        .args(args)
+        .env("END_SHIP_TOKEN_STORE", "file")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).into(),
+        String::from_utf8_lossy(&o.stderr).into(),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn add_sync_launch_remove() {
+    let t = tempfile::tempdir().unwrap();
+    let out_file = t.path().join("prism-args.txt");
+    let script = format!("#!/bin/sh\necho \"$*\" > '{}'\n", out_file.display());
+    let archive = tar_gz(&script);
+    let holder = std::sync::Arc::new(std::sync::OnceLock::new());
+    let base = fake(holder, archive.clone()).await;
+    let data = t.path().join("data");
+    let code = format!(
+        "endship://{}/survival?token={TOKEN}&tls=0",
+        base.trim_start_matches("http://")
+    );
+
+    let (c, so, se) = run(&data, &["gateway", "add", &code]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(so.contains("みんなのサバイバル"), "{so}");
+
+    let (c, so, _) = run(&data, &["gateway", "list", "--json"]);
+    assert_eq!(c, 0);
+    let v: serde_json::Value = serde_json::from_str(&so).unwrap();
+    assert_eq!(v[0]["gateway_id"], "survival");
+
+    let (c, so, _) = run(&data, &["optional", "list", "--json"]);
+    assert_eq!(c, 0, "{so}");
+    let v: serde_json::Value = serde_json::from_str(&so).unwrap();
+    assert_eq!(v[0]["item_id"], "modrinth:X");
+    assert_eq!(v[0]["enabled"], false);
+
+    // 確認が要るのに端末が無ければ 3
+    let (c, _, _) = run(&data, &["sync"]);
+    assert_eq!(c, 3);
+
+    let (c, so, se) = run(&data, &["optional", "enable", "X"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let (c, so, se) = run(&data, &["sync", "-y"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let instances = data.join("prism/instances");
+    let inst = std::fs::read_dir(&instances)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert!(inst.join("minecraft/mods/a.jar").exists());
+    assert!(inst.join("minecraft/mods/x.jar").exists());
+
+    let (c, so, _) = run(&data, &["status", "--json"]);
+    assert_eq!(c, 0, "{so}");
+    let v: serde_json::Value = serde_json::from_str(&so).unwrap();
+    assert_eq!(v["local_revision"], 5);
+
+    // 偽の Prism で起動する
+    use sha2::Digest;
+    let pin = t.path().join("pin.toml");
+    let key = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+    std::fs::write(&pin, format!("version = \"t\"\n[assets.{key}]\nurl = \"{base}/prism.tar.gz\"\nsha256 = \"{}\"\nexe = \"PrismLauncher\"\n", hex::encode(sha2::Sha256::digest(&archive)))).unwrap();
+    let o = Command::cargo_bin("end-ship")
+        .unwrap()
+        .arg("--data-dir")
+        .arg(&data)
+        .args(["launch", "-y"])
+        .env("END_SHIP_TOKEN_STORE", "file")
+        .env("END_SHIP_PRISM_PIN", &pin)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !out_file.exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "prism was not started"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let args = std::fs::read_to_string(&out_file).unwrap();
+    assert!(
+        args.contains("--launch es-survival-") && args.contains("--server mc.example.com"),
+        "{args}"
+    );
+
+    let (c, _, _) = run(&data, &["gateway", "remove", "-y"]);
+    assert_eq!(c, 0);
+    assert!(std::fs::read_dir(&instances).unwrap().next().is_none());
+}

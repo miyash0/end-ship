@@ -1,32 +1,53 @@
 // Windows のリリースビルドでコンソールを出さない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use clap::{Parser, Subcommand};
+mod cli;
+mod commands;
+mod output;
 
-/// End Ship
-#[derive(Parser)]
-#[command(name = "end-ship", version)]
-struct Cli {
-    #[command(subcommand)]
-    command: Option<Command>,
+use std::process::ExitCode;
+
+use clap::Parser;
+
+rust_i18n::i18n!("../../locales", fallback = "ja");
+
+pub enum Exit {
+    Fail(String),
+    /// 利用者の判断が必要で止まった
+    Decide(String),
 }
 
-#[derive(Subcommand)]
-enum Command {
-    /// Print the version
-    Version,
+impl<E: std::fmt::Display> From<E> for Exit {
+    fn from(e: E) -> Self {
+        Exit::Fail(e.to_string())
+    }
 }
 
-fn main() {
-    match Cli::parse().command {
-        // サブコマンドがあるときは Tauri を初期化しない（画面の無い環境でも動かすため）
-        Some(Command::Version) => {
-            attach_parent_console();
-            println!("{} {}", env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"))
-        }
-        None => tauri::Builder::default()
+pub type CmdResult = Result<(), Exit>;
+
+fn main() -> ExitCode {
+    rust_i18n::set_locale("ja");
+    let cli = cli::Cli::parse();
+    let Some(command) = cli.command else {
+        // サブコマンドが無いときは GUI
+        tauri::Builder::default()
             .run(tauri::generate_context!())
-            .expect("failed to run the End Ship GUI"),
+            .expect("failed to run the End Ship GUI");
+        return ExitCode::SUCCESS;
+    };
+    // サブコマンドがあるときは Tauri を初期化しない（画面の無い環境でも動かすため）
+    attach_parent_console();
+    let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+    match rt.block_on(commands::run(cli.g, command)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Exit::Fail(m)) => {
+            eprintln!("{m}");
+            ExitCode::from(1)
+        }
+        Err(Exit::Decide(m)) => {
+            eprintln!("{m}");
+            ExitCode::from(3)
+        }
     }
 }
 

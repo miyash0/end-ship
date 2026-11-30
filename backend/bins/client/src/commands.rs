@@ -1,0 +1,519 @@
+use std::io::Read;
+
+use clap::CommandFactory;
+use es_client::db::ProfileRow;
+use es_client::gateway::GatewayError;
+use es_client::launch::Prepared;
+use es_client::paths::DataDir;
+use es_client::prism::{self, PrismBackend, PrismPin};
+use es_client::state::State;
+use es_client::sync::Progress;
+use es_client::{Client, Error};
+use es_core::{ConnectionCode, Requirement};
+use rust_i18n::t;
+use serde::Serialize;
+
+use crate::cli::*;
+use crate::output::{bytes, confirm, json, table};
+use crate::{CmdResult, Exit};
+
+/// クライアントのエラーを利用者向けの文に直す
+fn explain(e: Error) -> Exit {
+    let m: String = match &e {
+        Error::Gateway(GatewayError::Disabled(m)) => t!("client.disabled", message = m).into(),
+        Error::Gateway(GatewayError::Unauthorized) => t!("client.unauthorized").into(),
+        Error::Gateway(GatewayError::Unreachable(err)) => {
+            t!("client.unreachable", error = err).into()
+        }
+        Error::Gateway(GatewayError::TooOld { min }) => t!("client.too_old", min = min).into(),
+        Error::GameRunning => t!("client.game_running").into(),
+        Error::NeverSynced => t!("client.never_synced_error").into(),
+        _ => t!("common.error", message = e.to_string()).into(),
+    };
+    Exit::Fail(m)
+}
+
+fn msg(e: Exit) -> String {
+    match e {
+        Exit::Fail(m) | Exit::Decide(m) => m,
+    }
+}
+
+trait Explain<T> {
+    fn ex(self) -> Result<T, Exit>;
+}
+impl<T> Explain<T> for Result<T, Error> {
+    fn ex(self) -> Result<T, Exit> {
+        self.map_err(explain)
+    }
+}
+
+pub async fn run(g: Global, cmd: Command) -> CmdResult {
+    match cmd {
+        Command::Version => {
+            println!("{} {}", env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        Command::Completions { shell } => {
+            clap_complete::generate(
+                shell,
+                &mut Cli::command(),
+                "end-ship",
+                &mut std::io::stdout(),
+            );
+            return Ok(());
+        }
+        _ => {}
+    }
+    let client = Client::open(DataDir::resolve(g.data_dir.clone()))
+        .await
+        .ex()?;
+    let c = &client;
+    match cmd {
+        Command::Gateway(GatewayCmd::Add {
+            code,
+            url,
+            id,
+            token_stdin,
+            name,
+        }) => {
+            let code = match code {
+                Some(s) => ConnectionCode::parse(&s)?,
+                None => {
+                    let token = if token_stdin {
+                        read_stdin()?
+                    } else {
+                        return Err(Exit::Fail("--token-stdin is required".into()));
+                    };
+                    ConnectionCode {
+                        base_url: url.unwrap_or_default(),
+                        gateway_id: id.unwrap_or_default(),
+                        token,
+                    }
+                }
+            };
+            let r = c.add_gateway(code, name).await.ex()?;
+            if r.plain_http_warning && c.setting("hide_plain_http_warning").await.ex()?.is_none() {
+                eprintln!("{}", t!("client.plain_http", url = r.profile.base_url));
+            }
+            if r.token_fallback {
+                eprintln!(
+                    "{}",
+                    t!("client.token_fallback", path = c.data().tokens().display())
+                );
+            }
+            if g.json {
+                json(&ProfileOut::from(&r.profile, 0));
+            } else if !g.quiet {
+                println!("{}", t!("client.added", name = r.profile.display_name));
+            }
+        }
+        Command::Gateway(GatewayCmd::List) => {
+            let mut out = Vec::new();
+            for p in c.profiles().await.ex()? {
+                let rev = State::load(&c.data().instance(&p.instance_id))?.revision;
+                out.push(ProfileOut::from(&p, rev));
+            }
+            if g.json {
+                json(&out);
+            } else if out.is_empty() {
+                println!("{}", t!("client.list.empty"));
+            } else {
+                let rows: Vec<Vec<String>> = out
+                    .iter()
+                    .map(|p| {
+                        vec![
+                            p.display_name.clone(),
+                            p.gateway_id.clone(),
+                            format!(
+                                "{} / {} {}",
+                                p.target.mc_version, p.target.loader, p.target.loader_version
+                            ),
+                            if p.local_revision == 0 {
+                                t!("client.never_synced").into()
+                            } else {
+                                p.local_revision.to_string()
+                            },
+                            p.base_url.clone(),
+                        ]
+                    })
+                    .collect();
+                table(&t!("client.list.header"), &rows);
+            }
+        }
+        Command::Gateway(GatewayCmd::Remove { gw }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            confirm(&g, &t!("client.remove.confirm", name = p.display_name))?;
+            c.remove(&p.key).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.removed", name = p.display_name));
+            }
+        }
+        Command::Gateway(GatewayCmd::Set { gw, url, name }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            c.set(&p.key, url, name).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.updated"));
+            }
+        }
+        Command::Gateway(GatewayCmd::Token { gw }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            if !g.quiet {
+                eprintln!("{}", t!("client.token.prompt"));
+            }
+            let token = read_stdin()?;
+            c.replace_token(&p.key, &token).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.token.replaced"));
+            }
+        }
+        Command::Status { gw } => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let s = c.status(&p.key).await.ex()?;
+            let (remote_revision, changes, error) = match s.remote {
+                Ok((rp, ch)) => (Some(rp.revision), Some(ch), None),
+                Err(e) => (None, None, Some(explain(Error::Gateway(e)))),
+            };
+            if g.json {
+                #[derive(Serialize)]
+                struct Out {
+                    gateway_id: String,
+                    local_revision: u64,
+                    remote_revision: Option<u64>,
+                    added: Option<usize>,
+                    updated: Option<usize>,
+                    removed: Option<usize>,
+                    error: Option<String>,
+                }
+                json(&Out {
+                    gateway_id: s.profile.gateway_id,
+                    local_revision: s.local_revision,
+                    remote_revision,
+                    added: changes.as_ref().map(|c| c.added),
+                    updated: changes.as_ref().map(|c| c.updated),
+                    removed: changes.as_ref().map(|c| c.removed),
+                    error: error.map(msg),
+                });
+            } else {
+                println!("{}", s.profile.display_name);
+                let local = if s.local_revision == 0 {
+                    t!("client.never_synced").to_string()
+                } else {
+                    s.local_revision.to_string()
+                };
+                println!("{}", t!("client.status.synced", rev = local));
+                if let Some(r) = remote_revision {
+                    println!("{}", t!("client.status.remote", rev = r));
+                }
+                match (changes, error) {
+                    (Some(ch), _) if ch.added + ch.updated + ch.removed > 0 => {
+                        println!(
+                            "{}",
+                            t!(
+                                "client.status.changes",
+                                added = ch.added,
+                                updated = ch.updated,
+                                removed = ch.removed
+                            )
+                        )
+                    }
+                    (Some(_), _) => println!("{}", t!("client.status.up_to_date")),
+                    (None, Some(e)) => println!("{}", msg(e)),
+                    _ => {}
+                }
+            }
+        }
+        Command::Sync { gw } => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let backend = running_check(c);
+            let prepared = c.prepare(&p, &backend).await.ex()?;
+            sync(&g, c, &prepared).await?;
+        }
+        Command::Launch {
+            gw,
+            offline,
+            no_sync,
+        } => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let backend = PrismBackend::new(ensure_prism(&g, c).await?);
+            if offline || no_sync {
+                c.start(&p, &backend).await.ex()?;
+            } else {
+                match c.prepare(&p, &backend).await {
+                    Ok(prepared) => {
+                        sync(&g, c, &prepared).await?;
+                        let p = c.find(Some(&p.key)).await.ex()?;
+                        c.start(&p, &backend).await.ex()?;
+                    }
+                    Err(Error::Gateway(GatewayError::Unreachable(_))) => {
+                        eprintln!("{}", t!("client.offline_fallback"));
+                        c.start(&p, &backend).await.ex()?;
+                    }
+                    Err(e) => return Err(explain(e)),
+                }
+            }
+            if !g.quiet {
+                println!("{}", t!("client.launched", name = p.display_name));
+            }
+        }
+        Command::Optional(OptionalCmd::List { gw }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let m = c
+                .gateway(&p)
+                .await
+                .ex()?
+                .manifest()
+                .await
+                .map_err(|e| explain(e.into()))?;
+            let choices = c.choices(&p.key).await.ex()?;
+            #[derive(Serialize)]
+            struct Out {
+                item_id: String,
+                title: String,
+                enabled: bool,
+                tags: Vec<String>,
+                comment: Option<String>,
+            }
+            let out: Vec<Out> = m
+                .items
+                .iter()
+                .filter(|i| i.requirement == Requirement::Optional)
+                .map(|i| Out {
+                    item_id: i.item_id.to_string(),
+                    title: i.title.clone(),
+                    enabled: choices.get(&i.item_id) == Some(&true),
+                    tags: i.tags.clone(),
+                    comment: i.comment.clone(),
+                })
+                .collect();
+            if g.json {
+                json(&out);
+            } else if out.is_empty() {
+                println!("{}", t!("client.optional.empty"));
+            } else {
+                let rows: Vec<Vec<String>> = out
+                    .iter()
+                    .map(|o| {
+                        vec![
+                            o.title.clone(),
+                            if o.enabled {
+                                "✓".into()
+                            } else {
+                                "—".into()
+                            },
+                            o.tags.join(", "),
+                            o.comment.clone().unwrap_or_default(),
+                        ]
+                    })
+                    .collect();
+                table(&t!("client.optional.header"), &rows);
+            }
+        }
+        Command::Optional(OptionalCmd::Enable { args }) => choose(&g, c, args, true).await?,
+        Command::Optional(OptionalCmd::Disable { args }) => choose(&g, c, args, false).await?,
+        Command::Open { gw } => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let dir = es_client::state::game_dir(&c.data().instance(&p.instance_id));
+            std::fs::create_dir_all(&dir)?;
+            let opener = if cfg!(windows) {
+                "explorer"
+            } else if cfg!(target_os = "macos") {
+                "open"
+            } else {
+                "xdg-open"
+            };
+            std::process::Command::new(opener).arg(&dir).spawn()?;
+            if !g.quiet {
+                println!("{}", dir.display());
+            }
+        }
+        Command::Doctor => {
+            let pin = PrismPin::current().ex()?;
+            match prism::installed(c.data(), &pin) {
+                Some(i) => println!("{}", t!("client.doctor.prism_ok", version = i.version)),
+                None => println!("{}", t!("client.doctor.prism_missing")),
+            }
+            if es_client::secrets::KeyringStore::available() {
+                println!("{}", t!("client.doctor.keyring_ok"));
+            } else {
+                println!("{}", t!("client.doctor.keyring_missing"));
+            }
+            for p in c.profiles().await.ex()? {
+                let r = match c.gateway(&p).await {
+                    Ok(gw) => gw.profile().await.map_err(Error::Gateway),
+                    Err(e) => Err(e),
+                };
+                match r {
+                    Ok(rp) => println!(
+                        "{}",
+                        t!(
+                            "client.doctor.gateway_ok",
+                            name = p.display_name,
+                            rev = rp.revision
+                        )
+                    ),
+                    Err(e) => {
+                        let m = msg(explain(e));
+                        println!(
+                            "{}",
+                            t!("client.doctor.gateway_ng", name = p.display_name, error = m)
+                        )
+                    }
+                }
+            }
+        }
+        Command::Version | Command::Completions { .. } => unreachable!(),
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct ProfileOut {
+    key: String,
+    gateway_id: String,
+    display_name: String,
+    base_url: String,
+    target: es_core::Target,
+    server_address: Option<String>,
+    instance_id: String,
+    local_revision: u64,
+}
+
+impl ProfileOut {
+    fn from(p: &ProfileRow, local_revision: u64) -> ProfileOut {
+        ProfileOut {
+            key: p.key.clone(),
+            gateway_id: p.gateway_id.clone(),
+            display_name: p.display_name.clone(),
+            base_url: p.base_url.clone(),
+            target: p.target.clone(),
+            server_address: p.server_address.clone(),
+            instance_id: p.instance_id.clone(),
+            local_revision,
+        }
+    }
+}
+
+fn read_stdin() -> Result<String, Exit> {
+    let mut s = String::new();
+    std::io::stdin().read_to_string(&mut s)?;
+    let s = s.trim().to_string();
+    if s.is_empty() {
+        return Err(Exit::Fail("empty token".into()));
+    }
+    Ok(s)
+}
+
+/// 起動中かどうかだけを確かめる（sync では Prism を取らない）
+fn running_check(c: &Client) -> PrismBackend {
+    PrismBackend::new(prism::PrismInstall {
+        dir: c.data().prism(),
+        exe: c.data().prism(),
+        version: String::new(),
+    })
+}
+
+async fn ensure_prism(g: &Global, c: &Client) -> Result<prism::PrismInstall, Exit> {
+    let pin = PrismPin::current().ex()?;
+    if let Some(i) = prism::installed(c.data(), &pin) {
+        return Ok(i);
+    }
+    if !g.quiet {
+        eprintln!("{}", t!("client.prism.fetching", version = pin.version));
+        eprintln!("{}", t!("client.prism.license"));
+    }
+    prism::ensure_prism(c.data(), c.http(), &pin, &|_, _| {})
+        .await
+        .ex()
+}
+
+async fn sync(g: &Global, c: &Client, p: &Prepared) -> CmdResult {
+    let plan = &p.plan;
+    if !plan.skipped_files.is_empty() && !g.quiet {
+        eprintln!(
+            "{}",
+            t!(
+                "client.plan.files_skipped",
+                count = plan.skipped_files.len()
+            )
+        );
+    }
+    let nothing = plan.download.is_empty()
+        && plan.delete.is_empty()
+        && p.state.revision == p.manifest.revision;
+    if nothing {
+        if !g.quiet && !g.json {
+            println!("{}", t!("client.nothing_to_sync"));
+        }
+        return Ok(());
+    }
+    if !g.json {
+        let ch = &plan.changes;
+        println!(
+            "{}",
+            t!(
+                "client.plan",
+                added = ch.added,
+                updated = ch.updated,
+                removed = ch.removed,
+                download = bytes(plan.download_bytes),
+                total = bytes(plan.total_bytes)
+            )
+        );
+    }
+    if !plan.download.is_empty() || !plan.delete.is_empty() {
+        confirm(g, &t!("client.plan.confirm"))?;
+    }
+    let quiet = g.quiet || g.json;
+    let st = c
+        .apply(p, &move |pr| {
+            if let Progress::Download { file, .. } = pr
+                && !quiet
+            {
+                eprintln!("{}", t!("client.downloading", file = file));
+            }
+        })
+        .await
+        .ex()?;
+    if g.json {
+        json(&serde_json::json!({ "revision": st.revision }));
+    } else if !g.quiet {
+        println!("{}", t!("client.synced", rev = st.revision));
+    }
+    Ok(())
+}
+
+/// `[<gw>] <item>...`。先頭が Gateway に一致し、ほかにも引数があれば Gateway として扱う
+async fn choose(g: &Global, c: &Client, args: Vec<String>, enabled: bool) -> CmdResult {
+    let (p, items) = match c.find(Some(&args[0])).await {
+        Ok(p) if args.len() > 1 => (p, &args[1..]),
+        _ => (c.find(None).await.ex()?, &args[..]),
+    };
+    let m = c
+        .gateway(&p)
+        .await
+        .ex()?
+        .manifest()
+        .await
+        .map_err(|e| explain(e.into()))?;
+    for q in items {
+        let ql = q.to_lowercase();
+        let hit = m
+            .items
+            .iter()
+            .filter(|i| i.requirement == Requirement::Optional)
+            .find(|i| {
+                i.item_id.as_str() == q
+                    || i.item_id.modrinth_project() == Some(q)
+                    || i.title.to_lowercase() == ql
+            });
+        let Some(item) = hit else {
+            return Err(Exit::Fail(t!("client.optional.not_found", item = q).into()));
+        };
+        c.set_choice(&p.key, &item.item_id, enabled).await.ex()?;
+    }
+    if !g.quiet {
+        println!("{}", t!("client.optional.saved"));
+    }
+    Ok(())
+}

@@ -12,7 +12,11 @@ pub struct DataDir {
 impl DataDir {
     pub fn resolve(flag: Option<PathBuf>) -> DataDir {
         let root = flag
-            .or_else(|| std::env::var_os(ENV_DATA_DIR).filter(|v| !v.is_empty()).map(PathBuf::from))
+            .or_else(|| {
+                std::env::var_os(ENV_DATA_DIR)
+                    .filter(|v| !v.is_empty())
+                    .map(PathBuf::from)
+            })
             .unwrap_or_else(|| {
                 directories::BaseDirs::new()
                     .map(|b| b.data_dir().to_path_buf())
@@ -49,7 +53,12 @@ impl DataDir {
     }
 
     pub fn ensure(&self) -> io::Result<()> {
-        for d in [self.root.clone(), self.cache(), self.logs(), self.instances()] {
+        for d in [
+            self.root.clone(),
+            self.cache(),
+            self.logs(),
+            self.instances(),
+        ] {
             std::fs::create_dir_all(d)?;
         }
         Ok(())

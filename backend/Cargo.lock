@@ -1142,9 +1142,26 @@ name = "es-client-bin"
 version = "0.1.0"
 dependencies = [
  "assert_cmd",
+ "axum",
  "clap",
+ "clap_complete",
+ "es-api",
+ "es-client",
+ "es-core",
+ "flate2",
+ "hex",
+ "rust-i18n",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
  "tauri",
  "tauri-build",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
  "windows-sys 0.59.0",
 ]
 

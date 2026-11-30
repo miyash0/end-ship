@@ -37,12 +37,15 @@ pub enum Progress {
 
 /// 必須 ＋ 選んだ任意 ＋ それらの depends_on の閉包
 pub fn selected(m: &Manifest, choices: &BTreeMap<ItemId, bool>) -> BTreeSet<ItemId> {
-    let by_id: BTreeMap<&ItemId, &es_core::Item> = m.items.iter().map(|i| (&i.item_id, i)).collect();
+    let by_id: BTreeMap<&ItemId, &es_core::Item> =
+        m.items.iter().map(|i| (&i.item_id, i)).collect();
     let mut out = BTreeSet::new();
     let mut stack: Vec<&ItemId> = m
         .items
         .iter()
-        .filter(|i| i.requirement == Requirement::Required || choices.get(&i.item_id) == Some(&true))
+        .filter(|i| {
+            i.requirement == Requirement::Required || choices.get(&i.item_id) == Some(&true)
+        })
         .map(|i| &i.item_id)
         .collect();
     while let Some(id) = stack.pop() {
@@ -57,7 +60,12 @@ pub fn selected(m: &Manifest, choices: &BTreeMap<ItemId, bool>) -> BTreeSet<Item
 }
 
 /// 何を取って何を消すかを計算する（何も書かない）
-pub fn plan(m: &Manifest, selected: &BTreeSet<ItemId>, st: &State, instance: &Path) -> Result<SyncPlan> {
+pub fn plan(
+    m: &Manifest,
+    selected: &BTreeSet<ItemId>,
+    st: &State,
+    instance: &Path,
+) -> Result<SyncPlan> {
     for i in &m.items {
         validate_item_path(i.kind, &i.path).map_err(|e| Error::InvalidManifest(e.to_string()))?;
     }
@@ -79,7 +87,11 @@ pub fn plan(m: &Manifest, selected: &BTreeSet<ItemId>, st: &State, instance: &Pa
         p.total_bytes += i.size;
         wanted_files.insert(i.file_name().to_string());
         let have = st.managed.get(&i.item_id);
-        let present = have.is_some_and(|h| h.sha512 == i.hashes.sha512 && managed.join(&h.file_name).exists() && h.file_name == i.file_name());
+        let present = have.is_some_and(|h| {
+            h.sha512 == i.hashes.sha512
+                && managed.join(&h.file_name).exists()
+                && h.file_name == i.file_name()
+        });
         match have {
             None => p.changes.added += 1,
             Some(h) if h.sha512 != i.hashes.sha512 => p.changes.updated += 1,
@@ -91,7 +103,10 @@ pub fn plan(m: &Manifest, selected: &BTreeSet<ItemId>, st: &State, instance: &Pa
         }
     }
     for (id, h) in &st.managed {
-        let still = m.items.iter().any(|i| &i.item_id == id && selected.contains(id) && i.kind == ItemKind::Mod);
+        let still = m
+            .items
+            .iter()
+            .any(|i| &i.item_id == id && selected.contains(id) && i.kind == ItemKind::Mod);
         if !still {
             p.changes.removed += 1;
         }
@@ -111,7 +126,10 @@ fn unique_name(dir: &Path, name: &str) -> PathBuf {
         Some((s, e)) => (s.to_string(), format!(".{e}")),
         None => (name.to_string(), String::new()),
     };
-    (1..).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !p.exists()).expect("some free name")
+    (1..)
+        .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+        .find(|p| !p.exists())
+        .expect("some free name")
 }
 
 fn link_or_copy(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -148,12 +166,21 @@ pub async fn apply(
     // 1. すべて staging に取る。1 つでも失敗したら何も変えない
     let mut done = 0;
     for i in &plan.download {
-        progress(Progress::Download { file: i.file_name().to_string(), done, total: plan.download_bytes });
+        progress(Progress::Download {
+            file: i.file_name().to_string(),
+            done,
+            total: plan.download_bytes,
+        });
         let url = match &i.download {
             es_core::Download::Url(u) => u.clone(),
-            es_core::Download::GatewayFile(_) => return Err(Error::InvalidManifest(format!("{} has no URL", i.item_id))),
+            es_core::Download::GatewayFile(_) => {
+                return Err(Error::InvalidManifest(format!("{} has no URL", i.item_id)));
+            }
         };
-        if let Err(e) = gw.download(&url, &i.hashes, &staging.join(i.file_name())).await {
+        if let Err(e) = gw
+            .download(&url, &i.hashes, &staging.join(i.file_name()))
+            .await
+        {
             let _ = std::fs::remove_dir_all(&staging);
             return Err(e.into());
         }
@@ -184,7 +211,15 @@ pub async fn apply(
         .items
         .iter()
         .filter(|i| i.kind == ItemKind::Mod && selected.contains(&i.item_id))
-        .map(|i| (i.item_id.clone(), ManagedEntry { file_name: i.file_name().to_string(), sha512: i.hashes.sha512.clone() }))
+        .map(|i| {
+            (
+                i.item_id.clone(),
+                ManagedEntry {
+                    file_name: i.file_name().to_string(),
+                    sha512: i.hashes.sha512.clone(),
+                },
+            )
+        })
         .collect();
 
     // 4. user/ の記録を実際のファイルに合わせる
@@ -197,7 +232,10 @@ pub async fn apply(
         let sha = sha512_of(&e.path())?;
         let prev = st.user.get(&name).filter(|u| u.sha512 == sha).cloned();
         let entry = prev.unwrap_or_else(|| UserEntry {
-            mod_id: std::fs::read(e.path()).ok().and_then(|b| es_jar::parse_jar(&b).ok()).map(|j| j.mod_id),
+            mod_id: std::fs::read(e.path())
+                .ok()
+                .and_then(|b| es_jar::parse_jar(&b).ok())
+                .map(|j| j.mod_id),
             sha512: sha,
             enabled: true,
             disabled_reason: None,
@@ -230,6 +268,11 @@ pub async fn apply(
 }
 
 /// 前回同期したリビジョンからの変更の数（config-change 3.6）。何も取らずに数える。
-pub fn changes_since(m: &Manifest, selected: &BTreeSet<ItemId>, st: &State, instance: &Path) -> Result<Changes> {
+pub fn changes_since(
+    m: &Manifest,
+    selected: &BTreeSet<ItemId>,
+    st: &State,
+    instance: &Path,
+) -> Result<Changes> {
     Ok(plan(m, selected, st, instance)?.changes)
 }

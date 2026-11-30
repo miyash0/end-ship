@@ -36,7 +36,11 @@ impl Drop for FakeGateway {
 }
 
 pub fn target() -> Target {
-    Target { mc_version: "1.21.1".into(), loader: Loader::Fabric, loader_version: "0.16.5".into() }
+    Target {
+        mc_version: "1.21.1".into(),
+        loader: Loader::Fabric,
+        loader_version: "0.16.5".into(),
+    }
 }
 
 type St = State<Arc<Mutex<FakeState>>>;
@@ -46,19 +50,32 @@ fn authed(h: &HeaderMap) -> bool {
 }
 
 fn err(status: StatusCode, code: &str, message: &str) -> Response {
-    (status, Json(serde_json::json!({"code": code, "message": message}))).into_response()
+    (
+        status,
+        Json(serde_json::json!({"code": code, "message": message})),
+    )
+        .into_response()
 }
 
 fn guard(s: &FakeState, h: &HeaderMap) -> Option<Response> {
     if !authed(h) {
-        return Some(err(StatusCode::UNAUTHORIZED, "unauthorized", "missing or invalid token"));
+        return Some(err(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "missing or invalid token",
+        ));
     }
-    s.disabled.as_ref().map(|m| err(StatusCode::SERVICE_UNAVAILABLE, "gateway_disabled", m))
+    s.disabled
+        .as_ref()
+        .map(|m| err(StatusCode::SERVICE_UNAVAILABLE, "gateway_disabled", m))
 }
 
 impl FakeGateway {
     pub async fn start() -> FakeGateway {
-        let state = Arc::new(Mutex::new(FakeState { min_client_version: "0.1.0".into(), ..Default::default() }));
+        let state = Arc::new(Mutex::new(FakeState {
+            min_client_version: "0.1.0".into(),
+            ..Default::default()
+        }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let app = axum::Router::new()
@@ -123,16 +140,35 @@ impl FakeGateway {
             )
             .with_state(state.clone());
         let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        FakeGateway { base, state, _task: task }
+        FakeGateway {
+            base,
+            state,
+            _task: task,
+        }
     }
 
     pub fn code(&self) -> ConnectionCode {
-        ConnectionCode { base_url: self.base.clone(), gateway_id: "survival".into(), token: TOKEN.into() }
+        ConnectionCode {
+            base_url: self.base.clone(),
+            gateway_id: "survival".into(),
+            token: TOKEN.into(),
+        }
     }
 
     /// CDN に jar を置き、マニフェストの項目を作る
-    pub fn mod_item(&self, project: &str, file: &str, content: &[u8], requirement: Requirement, deps: &[&str]) -> Item {
-        self.state.lock().unwrap().blobs.insert(file.to_string(), content.to_vec());
+    pub fn mod_item(
+        &self,
+        project: &str,
+        file: &str,
+        content: &[u8],
+        requirement: Requirement,
+        deps: &[&str],
+    ) -> Item {
+        self.state
+            .lock()
+            .unwrap()
+            .blobs
+            .insert(file.to_string(), content.to_vec());
         Item {
             item_id: ItemId::modrinth(project),
             kind: ItemKind::Mod,
@@ -147,7 +183,10 @@ impl FakeGateway {
             comment: None,
             mod_info: Some(ModInfo {
                 mod_id: Some(project.to_lowercase()),
-                version: ModVersion { modrinth_version_id: Some(format!("{project}-v")), version_number: "1.0".into() },
+                version: ModVersion {
+                    modrinth_version_id: Some(format!("{project}-v")),
+                    version_number: "1.0".into(),
+                },
                 env: Env::BOTH,
                 depends_on: deps.iter().map(|d| ItemId::modrinth(d)).collect(),
                 incompatible_with: vec![],
@@ -157,7 +196,12 @@ impl FakeGateway {
     }
 
     pub fn set_manifest(&self, revision: u64, items: Vec<Item>) {
-        self.state.lock().unwrap().manifest =
-            Some(Manifest { format_version: 1, revision, gateway_id: "survival".into(), target: target(), items });
+        self.state.lock().unwrap().manifest = Some(Manifest {
+            format_version: 1,
+            revision,
+            gateway_id: "survival".into(),
+            target: target(),
+            items,
+        });
     }
 }

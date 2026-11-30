@@ -46,9 +46,15 @@ pub fn http_client() -> reqwest::Client {
 
 /// localhost 以外への平文 http か（gateway-api-and-auth 4.6）
 pub fn is_plain_remote(base_url: &str) -> bool {
-    let Some(rest) = base_url.strip_prefix("http://") else { return false };
+    let Some(rest) = base_url.strip_prefix("http://") else {
+        return false;
+    };
     let host = rest.split('/').next().unwrap_or("");
-    let name = if let Some(v6) = host.strip_prefix('[') { v6.split(']').next().unwrap_or("") } else { host.split(':').next().unwrap_or("") };
+    let name = if let Some(v6) = host.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        host.split(':').next().unwrap_or("")
+    };
     !(name == "localhost" || name == "::1" || name.starts_with("127."))
 }
 
@@ -61,7 +67,11 @@ pub struct GatewayClient {
 }
 
 fn send_err(e: reqwest::Error) -> GatewayError {
-    if e.is_connect() || e.is_timeout() { GatewayError::Unreachable(e.to_string()) } else { GatewayError::Http(e.to_string()) }
+    if e.is_connect() || e.is_timeout() {
+        GatewayError::Unreachable(e.to_string())
+    } else {
+        GatewayError::Http(e.to_string())
+    }
 }
 
 impl GatewayClient {
@@ -79,7 +89,10 @@ impl GatewayClient {
     }
 
     async fn get<T: DeserializeOwned>(&self, path: &str, auth: bool) -> Result<T, GatewayError> {
-        let mut req = self.http.get(format!("{}{path}", self.base)).timeout(Duration::from_secs(30));
+        let mut req = self
+            .http
+            .get(format!("{}{path}", self.base))
+            .timeout(Duration::from_secs(30));
         if auth {
             req = req.bearer_auth(&self.token);
         }
@@ -87,7 +100,8 @@ impl GatewayClient {
         let status = r.status();
         let body = r.bytes().await.map_err(send_err)?;
         if status.is_success() {
-            return serde_json::from_slice(&body).map_err(|e| GatewayError::Http(format!("invalid response: {e}")));
+            return serde_json::from_slice(&body)
+                .map_err(|e| GatewayError::Http(format!("invalid response: {e}")));
         }
         let api: Option<ApiError> = serde_json::from_slice(&body).ok();
         Err(match (status.as_u16(), api) {
@@ -102,15 +116,25 @@ impl GatewayClient {
         self.get("/api/v1/info", false).await
     }
     pub async fn profile(&self) -> Result<GatewayProfile, GatewayError> {
-        self.get(&format!("/api/v1/gateways/{}", self.gateway_id), true).await
+        self.get(&format!("/api/v1/gateways/{}", self.gateway_id), true)
+            .await
     }
     pub async fn manifest(&self) -> Result<Manifest, GatewayError> {
-        self.get(&format!("/api/v1/gateways/{}/manifest", self.gateway_id), true).await
+        self.get(
+            &format!("/api/v1/gateways/{}/manifest", self.gateway_id),
+            true,
+        )
+        .await
     }
 
     /// 一時ファイルに取り、ハッシュを確かめてから `dest` に置く。
     /// Gateway 自身の URL にだけ token を付ける（Modrinth の CDN には送らない）。
-    pub async fn download(&self, url: &str, hashes: &Hashes, dest: &Path) -> Result<(), GatewayError> {
+    pub async fn download(
+        &self,
+        url: &str,
+        hashes: &Hashes,
+        dest: &Path,
+    ) -> Result<(), GatewayError> {
         let mut req = self.http.get(url);
         if url.starts_with(&format!("{}/api/", self.base)) {
             req = req.bearer_auth(&self.token);
@@ -124,7 +148,10 @@ impl GatewayClient {
         if let Some(parent) = dest.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
-        let tmp = dest.with_file_name(format!(".{}.part", dest.file_name().unwrap_or_default().to_string_lossy()));
+        let tmp = dest.with_file_name(format!(
+            ".{}.part",
+            dest.file_name().unwrap_or_default().to_string_lossy()
+        ));
         let result = async {
             let mut f = tokio::fs::File::create(&tmp).await?;
             let mut h = Hasher::default();

@@ -28,7 +28,9 @@ impl KeyringStore {
     /// 実際に書いて読めるかを確かめる
     pub fn available() -> bool {
         let probe = "end-ship-probe";
-        let Ok(e) = Self::entry(probe) else { return false };
+        let Ok(e) = Self::entry(probe) else {
+            return false;
+        };
         let ok = e.set_password("probe").is_ok() && e.get_password().is_ok();
         let _ = e.delete_credential();
         ok
@@ -44,7 +46,9 @@ impl TokenStore for KeyringStore {
         }
     }
     fn set(&self, key: &str, token: &str) -> Result<(), SecretError> {
-        Self::entry(key)?.set_password(token).map_err(|e| SecretError(e.to_string()))
+        Self::entry(key)?
+            .set_password(token)
+            .map_err(|e| SecretError(e.to_string()))
     }
     fn delete(&self, key: &str) -> Result<(), SecretError> {
         match Self::entry(key)?.delete_credential() {
@@ -62,7 +66,10 @@ pub struct FileStore {
 
 impl FileStore {
     pub fn new(data: &DataDir) -> FileStore {
-        FileStore { path: data.tokens(), lock: Mutex::new(()) }
+        FileStore {
+            path: data.tokens(),
+            lock: Mutex::new(()),
+        }
     }
     fn read(&self) -> Result<BTreeMap<String, String>, SecretError> {
         match std::fs::read_to_string(&self.path) {
@@ -82,7 +89,8 @@ impl FileStore {
             opts.mode(0o600);
         }
         let mut f = opts.open(&tmp).map_err(err)?;
-        f.write_all(serde_json::to_string_pretty(m).unwrap().as_bytes()).map_err(err)?;
+        f.write_all(serde_json::to_string_pretty(m).unwrap().as_bytes())
+            .map_err(err)?;
         drop(f);
         std::fs::rename(&tmp, &self.path).map_err(err)
     }
