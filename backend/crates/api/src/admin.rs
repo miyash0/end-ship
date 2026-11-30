@@ -1,5 +1,5 @@
 //! 管理 API（`/admin/api/v1/...`）の型
-use es_core::{InstallReason, Item, ItemId, Loader, Requirement, Target};
+use es_core::{Env, InstallReason, Item, ItemId, Loader, Requirement, Target};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -132,6 +132,19 @@ pub enum ChangeOp {
         #[ts(type = "number")]
         revision: u64,
     },
+    /// アップロード済みの jar をカスタム MOD として登録する
+    AddCustom {
+        sha512: String,
+        #[serde(default = "required")]
+        requirement: Requirement,
+        #[serde(default)]
+        tags: Vec<String>,
+        #[serde(default)]
+        comment: Option<String>,
+        /// サーバ / クライアントでの動作の上書き（サーバ専用など）
+        #[serde(default)]
+        env: Option<Env>,
+    },
 }
 
 fn required() -> Requirement {
@@ -250,4 +263,22 @@ pub struct ConfigSetRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct GuiTokenResponse {
     pub token: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct JarMetaView {
+    pub loader: Loader,
+    pub mod_id: String,
+    pub version: String,
+    pub depends: Vec<String>,
+    pub env: Env,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UploadResponse {
+    pub sha512: String,
+    #[ts(type = "number")]
+    pub size: u64,
+    pub file_name: String,
+    pub meta: Option<JarMetaView>,
 }

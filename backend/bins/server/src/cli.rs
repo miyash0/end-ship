@@ -191,6 +191,23 @@ pub enum ModCmd {
         #[command(flatten)]
         w: WriteOnly,
     },
+    /// カスタム MOD（jar）を登録する
+    Upload {
+        id: String,
+        #[arg(required = true)]
+        jars: Vec<std::path::PathBuf>,
+        #[arg(long)]
+        optional: bool,
+        #[arg(long = "tag")]
+        tags: Vec<String>,
+        #[arg(long)]
+        comment: Option<String>,
+        /// サーバにだけ置き、クライアントには配らない
+        #[arg(long)]
+        server_only: bool,
+        #[command(flatten)]
+        w: WriteOnly,
+    },
     /// MOD を削除する
     Remove {
         id: String,

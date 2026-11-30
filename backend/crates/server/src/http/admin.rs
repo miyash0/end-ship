@@ -51,6 +51,12 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
         .route("/gateways/{id}/revisions", get(revisions::<S>))
         .route("/detect", post(detect))
         .route("/config", get(config::<S>).patch(set_config::<S>))
+        .route(
+            "/uploads",
+            post(upload::<S>).layer(axum::extract::DefaultBodyLimit::max(
+                crate::custom::MAX_UPLOAD,
+            )),
+        )
         .route("/gui-token", post(gui_token::<S>))
         .route("/session", post(session::<S>));
     let ui = ui.unwrap_or_else(|| Arc::new(|_: &str| None));
@@ -308,4 +314,17 @@ async fn set_config<S: ModSource + 'static>(
     Json(r): Json<ConfigSetRequest>,
 ) -> Result<Json<ConfigResponse>> {
     Ok(Json(app.set_config(&r.key, &r.value).await?))
+}
+
+#[derive(Deserialize)]
+struct UploadQuery {
+    name: String,
+}
+
+async fn upload<S: ModSource + 'static>(
+    State(app): St<S>,
+    Query(q): Query<UploadQuery>,
+    body: axum::body::Bytes,
+) -> Result<Json<UploadResponse>> {
+    Ok(Json(app.upload(&q.name, body.to_vec()).await?))
 }

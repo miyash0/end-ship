@@ -4,6 +4,7 @@ pub mod admin_token;
 mod app;
 mod change;
 pub mod config;
+pub mod custom;
 pub mod db;
 pub mod detect;
 pub mod error;

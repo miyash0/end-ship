@@ -515,6 +515,52 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                 .collect();
             change(g, c, &id, ops, w.write_only).await?;
         }
+        Command::Mod(ModCmd::Upload {
+            id,
+            jars,
+            optional,
+            tags,
+            comment,
+            server_only,
+            w,
+        }) => {
+            let requirement = if optional {
+                Requirement::Optional
+            } else {
+                Requirement::Required
+            };
+            let env = server_only.then_some(es_core::Env {
+                client: es_core::EnvSupport::Unsupported,
+                server: es_core::EnvSupport::Required,
+            });
+            let mut ops = Vec::new();
+            for jar in jars {
+                let name = jar
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let bytes = std::fs::read(&jar)?;
+                let q: String = name
+                    .bytes()
+                    .map(|b| {
+                        if b.is_ascii_alphanumeric() || b"-_.".contains(&b) {
+                            (b as char).to_string()
+                        } else {
+                            format!("%{b:02X}")
+                        }
+                    })
+                    .collect();
+                let r: UploadResponse = c.upload(&format!("/uploads?name={q}"), bytes).await?;
+                ops.push(ChangeOp::AddCustom {
+                    sha512: r.sha512,
+                    requirement,
+                    tags: tags.clone(),
+                    comment: comment.clone(),
+                    env,
+                });
+            }
+            change(g, c, &id, ops, w.write_only).await?;
+        }
         Command::Mod(ModCmd::Remove { id, items, w }) => {
             let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
             let ops = items

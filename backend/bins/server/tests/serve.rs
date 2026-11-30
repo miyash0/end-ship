@@ -159,6 +159,12 @@ async fn register_add_and_list_through_the_admin_api() {
         "optional"
     );
 
+    let custom = tmp.path().join("My Tool.jar");
+    std::fs::write(&custom, jar("mytool")).unwrap();
+    let (code, stdout, stderr) = out(cli(&g).args(["mod", "upload", "s", "-y"]).arg(&custom));
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    assert!(server.join("mods/My Tool.jar").exists());
+
     let (code, stdout, _) = out(cli(&g).args(["gui", "--no-open", "--json"]));
     assert_eq!(code, 0);
     let url = serde_json::from_str::<serde_json::Value>(&stdout).unwrap()["url"]
@@ -174,7 +180,7 @@ async fn register_add_and_list_through_the_admin_api() {
     assert_eq!(code, 0);
     assert!(stdout.contains("endship://"));
 
-    let (code, _, _) = out(cli(&g).args(["mod", "remove", "s", "delta", "-y"]));
+    let (code, _, _) = out(cli(&g).args(["mod", "remove", "s", "delta", "mytool", "-y"]));
     assert_eq!(code, 0);
     assert!(!server.join("mods/DDDD-4.0.0.jar").exists());
 
@@ -186,7 +192,7 @@ async fn register_add_and_list_through_the_admin_api() {
             .as_array()
             .unwrap()
             .len(),
-        4
+        5
     );
 }
 

@@ -86,6 +86,15 @@ impl AdminClient {
         self.send(self.http.patch(format!("{}{path}", self.base)).json(body))
             .await
     }
+    pub async fn upload<T: DeserializeOwned>(&self, path: &str, body: Vec<u8>) -> Result<T, Exit> {
+        self.send(
+            self.http
+                .post(format!("{}{path}", self.base))
+                .header("content-type", "application/java-archive")
+                .body(body),
+        )
+        .await
+    }
     pub async fn delete<T: DeserializeOwned>(&self, path: &str) -> Result<T, Exit> {
         self.send(self.http.delete(format!("{}{path}", self.base)))
             .await

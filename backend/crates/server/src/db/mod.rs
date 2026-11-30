@@ -1,5 +1,6 @@
 //! Gateway の DB（data-model 7 章）。読み書きの関数は同期で、`Db::call` の中で呼ぶ。
 
+pub mod custom;
 pub mod entries;
 pub mod installed;
 pub mod revisions;

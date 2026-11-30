@@ -150,6 +150,40 @@ impl<S: ModSource + 'static> App<S> {
                     e.comment = comment.filter(|c| !c.trim().is_empty());
                     entries.push(e);
                 }
+                ChangeOp::AddCustom {
+                    sha512,
+                    requirement,
+                    tags,
+                    comment,
+                    env,
+                } => {
+                    let sha = sha512.clone();
+                    if self
+                        .db
+                        .call(move |c| db::custom::get(c, &sha))
+                        .await?
+                        .is_none()
+                    {
+                        return Err(Error::not_found("file_not_found", "upload the file first"));
+                    }
+                    if entries
+                        .iter()
+                        .any(|e| e.current_sha512.as_deref() == Some(&sha512))
+                    {
+                        return Err(Error::conflict(
+                            "already_added",
+                            "this file is already added",
+                        ));
+                    }
+                    let mut e = EntryRow::modrinth(&new_entry_id(), "", requirement);
+                    e.source = "custom".into();
+                    e.project_id = None;
+                    e.current_sha512 = Some(sha512);
+                    e.env_override = env;
+                    e.tags = tags;
+                    e.comment = comment.filter(|c| !c.trim().is_empty());
+                    entries.push(e);
+                }
                 ChangeOp::Remove { item_id } => {
                     let pos = self.find_entry(&entries, prev.as_ref(), &item_id)?;
                     entries.remove(pos);
@@ -224,7 +258,19 @@ impl<S: ModSource + 'static> App<S> {
                         comment: e.comment.clone(),
                         env_override: e.env_override,
                     })
-                    .collect();
+                    .collect::<Vec<_>>();
+                let mut rentries = rentries;
+                for e in entries.iter().filter(|e| e.source == "custom") {
+                    let sha = e.current_sha512.clone().unwrap_or_default();
+                    let f = self
+                        .db
+                        .call(move |c| db::custom::get(c, &sha))
+                        .await?
+                        .ok_or_else(|| {
+                            Error::internal(format!("custom file of {} is missing", e.id))
+                        })?;
+                    rentries.push(Entry::Item(Box::new(crate::custom::custom_item(e, &f))));
+                }
                 let items = resolve(
                     &self.source,
                     &ResolveRequest {
@@ -327,6 +373,7 @@ impl<S: ModSource + 'static> App<S> {
                 return Err(e.into());
             }
         };
+        let _ = self.gc_custom_files().await;
         Ok(ChangeResponse {
             preview: pv,
             revision: Some(rev),
@@ -508,6 +555,9 @@ fn note_for(ops: &[ChangeOp]) -> String {
                 loader_version,
             } => format!("retarget {mc_version} / {loader_version}"),
             ChangeOp::Rollback { revision } => format!("rollback to {revision}"),
+            ChangeOp::AddCustom { sha512, .. } => {
+                format!("add custom {}", &sha512[..12.min(sha512.len())])
+            }
         })
         .collect::<Vec<_>>()
         .join(", ")

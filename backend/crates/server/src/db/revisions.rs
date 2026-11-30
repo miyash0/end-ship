@@ -52,6 +52,15 @@ pub fn insert(
         "INSERT INTO revisions (gateway_id, revision, lock_json, state, note, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![gateway_id, n, serde_json::to_string(&lock)?, state, note, super::now_ms()],
     )?;
+    // このリビジョンが参照するカスタムファイル（配布の可否と実体の削除の判断に使う）
+    for i in &lock.items {
+        if let es_core::Download::GatewayFile(sha) = &i.download {
+            c.execute(
+                "INSERT OR IGNORE INTO revision_files (gateway_id, revision, sha512) VALUES (?1, ?2, ?3)",
+                params![gateway_id, n, sha],
+            )?;
+        }
+    }
     Ok(n)
 }
 
