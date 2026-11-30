@@ -2,8 +2,9 @@
 
 mod client;
 pub mod db;
-mod error;
+pub mod error;
 pub mod gateway;
+pub mod launch;
 pub mod paths;
 pub mod prism;
 pub mod secrets;
