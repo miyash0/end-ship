@@ -14,6 +14,7 @@ pub mod paths;
 pub mod session;
 pub mod store;
 pub mod token;
+mod untracked;
 
 pub use app::App;
 pub use change::{parse_project_ref, preview};

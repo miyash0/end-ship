@@ -1,6 +1,13 @@
 {
   "_version": 2,
   "server.gui.url": { "ja": "管理画面の URL（5 分以内に 1 度だけ使えます）:" },
+  "server.untracked.none": { "ja": "管理外のファイルはありません。" },
+  "server.untracked.header": { "ja": "ファイル\t状態\tModrinth" },
+  "server.untracked.not_found": { "ja": "見つからない" },
+  "server.untracked.reason.unmanaged": { "ja": "Gateway が置いていない" },
+  "server.untracked.reason.modified": { "ja": "中身が変わっている" },
+  "server.untracked.reason.missing": { "ja": "無くなっている（次の変更で置き直します）" },
+  "server.untracked.undecided": { "ja": "Modrinth で見つからなかったファイルは取り込んでいません: %{files}。--as <file>=custom|server-only|skip で扱いを指定してください。" },
   "server.not_running": { "ja": "Gateway が起動していません（%{addr}）。先に `end-ship-gateway serve` を実行してください。" },
   "server.list.empty": { "ja": "登録はまだありません。`end-ship-gateway register <id> --dir <path>` で登録します。" },
   "server.list.header": { "ja": "ID\t名前\tバージョン\tMOD\t状態\tリビジョン" },

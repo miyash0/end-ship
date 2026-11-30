@@ -117,8 +117,84 @@ impl<S: ModSource + 'static> App<S> {
             ));
         }
 
+        // 取り込んだ管理外のファイル（mods/ からの相対パスとハッシュ）
+        let mut adopted: Vec<(String, String)> = Vec::new();
         for op in req.ops.clone() {
             match op {
+                ChangeOp::Import { file, r#as } => {
+                    let name = crate::custom::sanitize_name(&file)
+                        .filter(|n| n == &file)
+                        .ok_or_else(|| {
+                            Error::bad_request(
+                                "invalid_file",
+                                format!("{file:?} is not a file in mods/"),
+                            )
+                        })?;
+                    let abs = PathBuf::from(&server.dir).join("mods").join(&name);
+                    let bytes = std::fs::read(&abs).map_err(|_| {
+                        Error::not_found("file_not_found", format!("mods/{name} not found"))
+                    })?;
+                    let sha = Hashes::of(&bytes).sha512;
+                    match r#as {
+                        es_api::admin::ImportAs::Modrinth => {
+                            let found = self
+                                .source
+                                .versions_by_sha512(std::slice::from_ref(&sha))
+                                .await
+                                .map_err(|e| {
+                                    Error::new(502, "source_unavailable", e.to_string())
+                                })?;
+                            let v = found.get(&sha).ok_or_else(|| {
+                                Error::not_found(
+                                    "not_on_modrinth",
+                                    format!("{name} was not found on Modrinth"),
+                                )
+                            })?;
+                            if entries
+                                .iter()
+                                .any(|e| e.project_id.as_deref() == Some(&v.project_id))
+                            {
+                                return Err(Error::conflict(
+                                    "already_added",
+                                    format!("{name} is already added"),
+                                ));
+                            }
+                            // 置かれている jar の版に固定する（server-mod-apply 4 章）
+                            let mut e = EntryRow::modrinth(
+                                &new_entry_id(),
+                                &v.project_id,
+                                Requirement::Required,
+                            );
+                            e.pinned_version = Some(v.id.clone());
+                            entries.push(e);
+                        }
+                        kind => {
+                            let up = self.upload(&name, bytes).await?;
+                            if entries
+                                .iter()
+                                .any(|e| e.current_sha512.as_deref() == Some(&up.sha512))
+                            {
+                                return Err(Error::conflict(
+                                    "already_added",
+                                    format!("{name} is already added"),
+                                ));
+                            }
+                            let mut e =
+                                EntryRow::modrinth(&new_entry_id(), "", Requirement::Required);
+                            e.source = "custom".into();
+                            e.project_id = None;
+                            e.current_sha512 = Some(up.sha512);
+                            if kind == es_api::admin::ImportAs::ServerOnly {
+                                e.env_override = Some(Env {
+                                    client: EnvSupport::Unsupported,
+                                    server: EnvSupport::Required,
+                                });
+                            }
+                            entries.push(e);
+                        }
+                    }
+                    adopted.push((format!("mods/{name}"), sha));
+                }
                 ChangeOp::AddModrinth {
                     project,
                     requirement,
@@ -320,12 +396,20 @@ impl<S: ModSource + 'static> App<S> {
 
         let dir = PathBuf::from(&server.dir);
         let id2 = id.to_string();
-        let installed = self.db.call(move |c| db::installed::list(c, &id2)).await?;
+        let installed: Vec<_> = self
+            .db
+            .call(move |c| db::installed::list(c, &id2))
+            .await?
+            .into_iter()
+            // 取り込んだファイルは、Gateway が置いたものとして扱い直す
+            .filter(|r| !adopted.iter().any(|(p, _)| p == &r.path))
+            .collect();
         let desired: Vec<(&Item, PathBuf)> = install::server_items(&next.items)
             .into_iter()
             .map(|i| (i, sources[&i.hashes.sha512].clone()))
             .collect();
-        let plan = install::plan(&dir, &installed, &desired)?;
+        let mut plan = install::plan(&dir, &installed, &desired)?;
+        plan.adopt(&adopted, &desired);
 
         // ファイルを書いてから、DB を 1 つのトランザクションで更新する
         let applied = install::apply(&dir, plan)?;
@@ -555,6 +639,7 @@ fn note_for(ops: &[ChangeOp]) -> String {
                 loader_version,
             } => format!("retarget {mc_version} / {loader_version}"),
             ChangeOp::Rollback { revision } => format!("rollback to {revision}"),
+            ChangeOp::Import { file, .. } => format!("import {file}"),
             ChangeOp::AddCustom { sha512, .. } => {
                 format!("add custom {}", &sha512[..12.min(sha512.len())])
             }

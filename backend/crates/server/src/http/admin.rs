@@ -49,6 +49,8 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
         .route("/gateways/{id}/publish", post(publish::<S>))
         .route("/gateways/{id}/discard", post(discard::<S>))
         .route("/gateways/{id}/revisions", get(revisions::<S>))
+        .route("/gateways/{id}/untracked", get(untracked::<S>))
+        .route("/gateways/{id}/untracked/ignore", post(ignore::<S>))
         .route("/detect", post(detect))
         .route("/config", get(config::<S>).patch(set_config::<S>))
         .route(
@@ -327,4 +329,20 @@ async fn upload<S: ModSource + 'static>(
     body: axum::body::Bytes,
 ) -> Result<Json<UploadResponse>> {
     Ok(Json(app.upload(&q.name, body.to_vec()).await?))
+}
+
+async fn untracked<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+) -> Result<Json<UntrackedResponse>> {
+    Ok(Json(app.untracked(&id).await?))
+}
+
+async fn ignore<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+    Json(r): Json<IgnoreRequest>,
+) -> Result<Json<serde_json::Value>> {
+    app.ignore(&id, &r.sha512).await?;
+    Ok(Json(serde_json::json!({})))
 }

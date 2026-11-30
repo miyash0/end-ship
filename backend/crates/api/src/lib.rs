@@ -33,6 +33,8 @@ pub fn export_types(dir: &Path) -> Result<(), ts_rs::ExportError> {
     RevisionResponse::export_all_to(dir)?;
     GuiTokenResponse::export_all_to(dir)?;
     UploadResponse::export_all_to(dir)?;
+    UntrackedResponse::export_all_to(dir)?;
+    IgnoreRequest::export_all_to(dir)?;
     ConfigSetRequest::export_all_to(dir)?;
     Ok(())
 }

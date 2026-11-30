@@ -159,6 +159,27 @@ async fn register_add_and_list_through_the_admin_api() {
         "optional"
     );
 
+    std::fs::write(server.join("mods/hand.jar"), jar("hand")).unwrap();
+    let (code, stdout, _) = out(cli(&g).args(["untracked", "list", "s", "--json"]));
+    assert_eq!(code, 0);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&stdout).unwrap()["files"][0]["file"],
+        "hand.jar"
+    );
+    // 見つからないファイルの扱いを決めなければ取り込まず 3
+    let (code, _, _) = out(cli(&g).args(["untracked", "import", "s", "-y"]));
+    assert_eq!(code, 3);
+    let (code, _, stderr) =
+        out(cli(&g).args(["untracked", "import", "s", "-y", "--as", "hand.jar=skip"]));
+    assert_eq!(code, 0, "{stderr}");
+    let (_, stdout, _) = out(cli(&g).args(["untracked", "list", "s", "--json"]));
+    assert!(
+        serde_json::from_str::<serde_json::Value>(&stdout).unwrap()["files"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+
     let custom = tmp.path().join("My Tool.jar");
     std::fs::write(&custom, jar("mytool")).unwrap();
     let (code, stdout, stderr) = out(cli(&g).args(["mod", "upload", "s", "-y"]).arg(&custom));

@@ -149,6 +149,9 @@ pub enum Command {
     /// リビジョン
     #[command(subcommand)]
     Revision(RevisionCmd),
+    /// サーバの mods/ にある管理外のファイル
+    #[command(subcommand)]
+    Untracked(UntrackedCmd),
 }
 
 #[derive(Args, Clone, Copy)]
@@ -242,6 +245,25 @@ pub enum RevisionCmd {
     Rollback {
         id: String,
         revision: u64,
+        #[command(flatten)]
+        w: WriteOnly,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum UntrackedCmd {
+    List {
+        id: String,
+    },
+    /// 取り込む。Modrinth で見つかったものは既定ですべて取り込む
+    Import {
+        id: String,
+        /// 取り込まないファイル（Modrinth で見つかったもの）
+        #[arg(long = "skip")]
+        skip: Vec<String>,
+        /// 見つからなかったファイルの扱い: <file>=custom|server-only|skip
+        #[arg(long = "as")]
+        r#as: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
     },

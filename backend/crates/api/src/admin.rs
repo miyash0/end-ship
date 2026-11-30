@@ -132,6 +132,11 @@ pub enum ChangeOp {
         #[ts(type = "number")]
         revision: u64,
     },
+    /// サーバの mods/ にある管理外のファイルを取り込む
+    Import {
+        file: String,
+        r#as: ImportAs,
+    },
     /// アップロード済みの jar をカスタム MOD として登録する
     AddCustom {
         sha512: String,
@@ -281,4 +286,48 @@ pub struct UploadResponse {
     pub size: u64,
     pub file_name: String,
     pub meta: Option<JarMetaView>,
+}
+
+/// 管理外のファイルの取り込み方（server-mod-apply 3.3）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportAs {
+    /// Modrinth で見つかった版に固定して取り込む
+    Modrinth,
+    /// カスタム MOD として登録する（クライアントにも配る）
+    Custom,
+    /// サーバ専用として記録する（クライアントには配らない）
+    ServerOnly,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ModrinthMatch {
+    pub project_id: String,
+    pub title: String,
+    pub version_id: String,
+    pub version_number: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UntrackedFile {
+    /// mods/ の中のファイル名
+    pub file: String,
+    /// missing のときは記録にあるハッシュ
+    pub sha512: String,
+    #[ts(type = "number")]
+    pub size: u64,
+    pub modrinth: Option<ModrinthMatch>,
+    pub meta: Option<JarMetaView>,
+    /// unmanaged（記録に無い）/ modified（Gateway が置いたものと中身が違う）/ missing（Gateway が置いたものが無い）
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct UntrackedResponse {
+    pub files: Vec<UntrackedFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct IgnoreRequest {
+    pub sha512: String,
 }

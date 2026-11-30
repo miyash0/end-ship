@@ -25,6 +25,19 @@ pub struct Plan {
     remove: Vec<String>,
 }
 
+impl Plan {
+    /// 取り込んだ管理外のファイルのうち、同じ中身を別の名前で置き直すものは、置いたあとで消す
+    pub fn adopt(&mut self, adopted: &[(String, String)], desired: &[(&Item, PathBuf)]) {
+        for (path, sha) in adopted {
+            let replaced = !desired.iter().any(|(i, _)| &i.path == path)
+                && desired.iter().any(|(i, _)| &i.hashes.sha512 == sha);
+            if replaced {
+                self.remove.push(path.clone());
+            }
+        }
+    }
+}
+
 /// 書く前にすべてを検査する。管理外のファイルを上書きする必要があれば何もせずに Err。
 pub fn plan(dir: &Path, installed: &[InstalledRow], desired: &[(&Item, PathBuf)]) -> Result<Plan> {
     let recorded: BTreeMap<&str, &InstalledRow> =

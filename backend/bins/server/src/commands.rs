@@ -632,6 +632,85 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                 }
             }
         }
+        Command::Untracked(UntrackedCmd::List { id }) => {
+            let r: UntrackedResponse = c.get(&format!("/gateways/{id}/untracked")).await?;
+            if g.json {
+                json(&r);
+            } else if r.files.is_empty() {
+                println!("{}", t!("server.untracked.none"));
+            } else {
+                let rows: Vec<Vec<String>> = r
+                    .files
+                    .iter()
+                    .map(|f| {
+                        let k = format!("server.untracked.reason.{}", f.reason);
+                        vec![
+                            f.file.clone(),
+                            t!(k.as_str()).into_owned(),
+                            f.modrinth
+                                .as_ref()
+                                .map(|m| format!("{} {}", m.title, m.version_number))
+                                .unwrap_or_else(|| t!("server.untracked.not_found").into()),
+                        ]
+                    })
+                    .collect();
+                table(&t!("server.untracked.header"), &rows);
+            }
+        }
+        Command::Untracked(UntrackedCmd::Import { id, skip, r#as, w }) => {
+            let r: UntrackedResponse = c.get(&format!("/gateways/{id}/untracked")).await?;
+            let mut decided: std::collections::BTreeMap<String, String> =
+                std::collections::BTreeMap::new();
+            for a in &r#as {
+                let (f, k) = a.split_once('=').ok_or_else(|| {
+                    Exit::Fail(format!("--as {a}: expected <file>=custom|server-only|skip"))
+                })?;
+                decided.insert(f.to_string(), k.to_string());
+            }
+            let mut ops = Vec::new();
+            let mut undecided = Vec::new();
+            for f in r.files.iter().filter(|f| f.reason != "missing") {
+                let kind = match (decided.get(&f.file).map(String::as_str), &f.modrinth) {
+                    (Some("skip"), _) => {
+                        let _: Value = c
+                            .post(
+                                &format!("/gateways/{id}/untracked/ignore"),
+                                &IgnoreRequest {
+                                    sha512: f.sha512.clone(),
+                                },
+                            )
+                            .await?;
+                        continue;
+                    }
+                    (Some("custom"), _) => ImportAs::Custom,
+                    (Some("server-only"), _) => ImportAs::ServerOnly,
+                    (Some(other), _) => {
+                        return Err(Exit::Fail(format!(
+                            "--as {}={other}: expected custom|server-only|skip",
+                            f.file
+                        )));
+                    }
+                    (None, Some(_)) if skip.contains(&f.file) => continue,
+                    (None, Some(_)) => ImportAs::Modrinth,
+                    (None, None) => {
+                        undecided.push(f.file.clone());
+                        continue;
+                    }
+                };
+                ops.push(ChangeOp::Import {
+                    file: f.file.clone(),
+                    r#as: kind,
+                });
+            }
+            if !ops.is_empty() {
+                change(g, c, &id, ops, w.write_only).await?;
+            }
+            if !undecided.is_empty() {
+                return Err(Exit::Decide(
+                    t!("server.untracked.undecided", files = undecided.join(", ")).into(),
+                ));
+            }
+        }
         Command::Revision(RevisionCmd::Rollback { id, revision, w }) => {
             change(
                 g,
