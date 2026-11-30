@@ -14,3 +14,18 @@ clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 assert_cmd = "2"
+thiserror = "2"
+sha1 = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+axum = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+toml = "0.8"
+futures = "0.3"
+es-core = { path = "crates/core" }
+es-jar = { path = "crates/jar" }
+es-modrinth = { path = "crates/modrinth" }
+es-resolver = { path = "crates/resolver" }
+es-api = { path = "crates/api" }
