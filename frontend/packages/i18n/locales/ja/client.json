@@ -103,5 +103,22 @@
     "close": "閉じる",
     "back": "戻る",
     "yes": "起動する"
+  },
+  "diff": {
+    "title": "設定ファイルが更新されました",
+    "lead": "{{path}} — あなたも変更しているため、使う方を選んでください。",
+    "later": "あとで",
+    "allMine": "すべて自分の方",
+    "allTheirs": "すべて Gateway の方",
+    "line": "{{line}} 行目",
+    "by": {
+      "gateway": "Gateway が変更",
+      "me": "自分が変更",
+      "both": "両方が変更"
+    },
+    "mine": "自分",
+    "theirs": "Gateway",
+    "binary": "自分の版 {{mine}} · Gateway の版 {{theirs}}",
+    "continue": "この内容で続ける"
   }
 }

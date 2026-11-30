@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 /// End Ship
 #[derive(Parser)]
@@ -37,7 +37,14 @@ pub enum Command {
     /// 構成の変更と同期の状態
     Status { gw: Option<String> },
     /// 同期だけ行う
-    Sync { gw: Option<String> },
+    Sync {
+        gw: Option<String>,
+        /// 設定ファイルの差分の扱い
+        #[arg(long, value_enum, default_value = "ask")]
+        on_conflict: OnConflict,
+    },
+    /// 設定ファイルの未解決の差分を解決する
+    Diff { gw: Option<String> },
     /// 同期してから起動する
     Launch {
         gw: Option<String>,
@@ -47,6 +54,9 @@ pub enum Command {
         /// 同期を確認せずに起動する
         #[arg(long)]
         no_sync: bool,
+        /// 設定ファイルの差分の扱い
+        #[arg(long, value_enum, default_value = "ask")]
+        on_conflict: OnConflict,
     },
     /// 任意 MOD
     #[command(subcommand)]
@@ -139,4 +149,16 @@ pub enum UsermodCmd {
         #[arg(long)]
         off: bool,
     },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum OnConflict {
+    /// 対話で選ぶ（対話できなければ終了コード 3）
+    Ask,
+    /// すべて自分の方を使う
+    Keep,
+    /// すべて Gateway の方を使う
+    Theirs,
+    /// 差分を残したまま終了コード 3 で止まる
+    Fail,
 }

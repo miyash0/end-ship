@@ -223,16 +223,22 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 }
             }
         }
-        Command::Sync { gw } => {
+        Command::Sync { gw, on_conflict } => {
             let p = c.find(gw.as_deref()).await.ex()?;
             let backend = running_check(c);
             let prepared = c.prepare(&p, &backend).await.ex()?;
             sync(&g, c, &prepared).await?;
+            conflicts(&g, c, &p.key, on_conflict).await?;
+        }
+        Command::Diff { gw } => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            conflicts(&g, c, &p.key, OnConflict::Ask).await?;
         }
         Command::Launch {
             gw,
             offline,
             no_sync,
+            on_conflict,
         } => {
             let p = c.find(gw.as_deref()).await.ex()?;
             let backend = PrismBackend::new(ensure_prism(&g, c).await?);
@@ -242,6 +248,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 match c.prepare(&p, &backend).await {
                     Ok(prepared) => {
                         sync(&g, c, &prepared).await?;
+                        conflicts(&g, c, &p.key, on_conflict).await?;
                         let p = c.find(Some(&p.key)).await.ex()?;
                         c.start(&p, &backend).await.ex()?;
                     }
@@ -574,6 +581,78 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, enabled: bool) -> Cmd
     }
     if !g.quiet {
         println!("{}", t!("client.optional.saved"));
+    }
+    Ok(())
+}
+
+/// 設定ファイルの差分（file-sync 4.4）。対話では変更箇所ごとに y / n で選ぶ
+async fn conflicts(g: &Global, c: &Client, key: &str, mode: OnConflict) -> CmdResult {
+    use es_client::diff::{By, Side};
+    use es_client::launch::Resolution;
+    use std::io::{BufRead, IsTerminal, Write};
+    let list = c.conflicts(key).await.ex()?;
+    if list.is_empty() {
+        return Ok(());
+    }
+    let ask = |q: &str| -> Result<bool, Exit> {
+        print!("{q} ");
+        std::io::stdout().flush()?;
+        let mut line = String::new();
+        std::io::stdin().lock().read_line(&mut line)?;
+        Ok(matches!(line.trim(), "y" | "Y" | "yes" | "t"))
+    };
+    for cf in list {
+        let r = match mode {
+            OnConflict::Keep => Resolution::All(Side::Mine),
+            OnConflict::Theirs => Resolution::All(Side::Theirs),
+            OnConflict::Fail => {
+                return Err(Exit::Decide(
+                    t!("client.diff.pending", path = cf.path).into(),
+                ));
+            }
+            OnConflict::Ask if g.yes || !std::io::stdin().is_terminal() => {
+                return Err(Exit::Decide(
+                    t!("client.diff.pending", path = cf.path).into(),
+                ));
+            }
+            OnConflict::Ask => {
+                println!("{}", t!("client.diff.file", path = cf.path));
+                if cf.binary {
+                    let theirs = ask(&t!(
+                        "client.diff.binary",
+                        mine = bytes(cf.mine_size),
+                        theirs = bytes(cf.theirs_size)
+                    ))?;
+                    Resolution::All(if theirs { Side::Theirs } else { Side::Mine })
+                } else {
+                    let mut choices = Vec::new();
+                    for h in &cf.hunks {
+                        let by = match h.by {
+                            By::Gateway => t!("client.diff.by_gateway"),
+                            By::Me => t!("client.diff.by_me"),
+                            By::Both => t!("client.diff.by_both"),
+                        };
+                        println!("@@ {} {} @@", t!("client.diff.line", line = h.line), by);
+                        for l in &h.mine {
+                            println!("- {l}");
+                        }
+                        for l in &h.theirs {
+                            println!("+ {l}");
+                        }
+                        choices.push(if ask(&t!("client.diff.take"))? {
+                            Side::Theirs
+                        } else {
+                            Side::Mine
+                        });
+                    }
+                    Resolution::Hunks(choices)
+                }
+            }
+        };
+        c.resolve(key, &cf.item_id, r).await.ex()?;
+        if !g.quiet {
+            println!("{}", t!("client.diff.resolved", path = cf.path));
+        }
     }
     Ok(())
 }

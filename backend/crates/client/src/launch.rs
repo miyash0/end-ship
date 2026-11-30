@@ -394,3 +394,118 @@ impl Client {
         Ok(out)
     }
 }
+
+/// 衝突の解決の仕方
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(tag = "kind", content = "choices", rename_all = "snake_case")]
+pub enum Resolution {
+    /// 変更箇所ごとに選ぶ（テキストのみ）
+    Hunks(Vec<crate::diff::Side>),
+    /// 全体をどちらかにする
+    All(crate::diff::Side),
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ConflictView {
+    pub item_id: es_core::ItemId,
+    pub path: String,
+    pub binary: bool,
+    pub hunks: Vec<crate::diff::Hunk>,
+    pub mine_size: u64,
+    pub theirs_size: u64,
+}
+
+impl Client {
+    /// 自分もサーバも変えたため、どちらを使うか決めていないファイル
+    pub async fn conflicts(&self, key: &str) -> Result<Vec<ConflictView>> {
+        let p = self.find(Some(key)).await?;
+        let inst = self.data().instance(&p.instance_id);
+        let st = State::load(&inst)?;
+        let mut out = Vec::new();
+        for c in &st.conflicts {
+            let mine =
+                std::fs::read(crate::state::game_dir(&inst).join(&c.path)).unwrap_or_default();
+            let theirs = std::fs::read(crate::state::incoming_dir(&inst).join(&c.path))?;
+            let base = std::fs::read(crate::state::base_dir(&inst).join(&c.path)).ok();
+            let text =
+                crate::diff::is_text(&c.path, &mine) && crate::diff::is_text(&c.path, &theirs);
+            let hunks = if text {
+                let base = base.as_deref().and_then(|b| std::str::from_utf8(b).ok());
+                crate::diff::hunks(
+                    base,
+                    std::str::from_utf8(&mine).unwrap_or(""),
+                    std::str::from_utf8(&theirs).unwrap_or(""),
+                )
+            } else {
+                vec![]
+            };
+            out.push(ConflictView {
+                item_id: c.item_id.clone(),
+                path: c.path.clone(),
+                binary: !text,
+                hunks,
+                mine_size: mine.len() as u64,
+                theirs_size: theirs.len() as u64,
+            });
+        }
+        Ok(out)
+    }
+
+    /// 選んだ内容で書き、base を Gateway の新しい版にする（file-sync 4.4）
+    pub async fn resolve(&self, key: &str, item_id: &es_core::ItemId, r: Resolution) -> Result<()> {
+        let p = self.find(Some(key)).await?;
+        let inst = self.data().instance(&p.instance_id);
+        let mut st = State::load(&inst)?;
+        let c = st
+            .conflicts
+            .iter()
+            .find(|c| &c.item_id == item_id)
+            .cloned()
+            .ok_or_else(|| Error::Io(format!("{item_id} has no conflict")))?;
+        let target = crate::state::game_dir(&inst).join(&c.path);
+        let incoming = crate::state::incoming_dir(&inst).join(&c.path);
+        let theirs = std::fs::read(&incoming)?;
+        let content: Option<Vec<u8>> = match r {
+            Resolution::All(crate::diff::Side::Mine) => None,
+            Resolution::All(crate::diff::Side::Theirs) => Some(theirs.clone()),
+            Resolution::Hunks(choices) => {
+                let mine = std::fs::read_to_string(&target).unwrap_or_default();
+                let t = String::from_utf8(theirs.clone())
+                    .map_err(|_| Error::Io("not a text file".into()))?;
+                Some(crate::diff::merge(&mine, &t, &choices).into_bytes())
+            }
+        };
+        if let Some(bytes) = content {
+            if let Some(dir) = target.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let tmp = target.with_extension("end-ship-tmp");
+            std::fs::write(&tmp, bytes)?;
+            std::fs::rename(&tmp, &target)?;
+        }
+        let base = crate::state::base_dir(&inst).join(&c.path);
+        if let Some(dir) = base.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(&base, &theirs)?;
+        let _ = std::fs::remove_file(&incoming);
+        if let Some(e) = st.files.get_mut(item_id) {
+            e.placed_sha512 = c.incoming_sha512.clone();
+            e.deleted_by_user = false;
+        } else {
+            st.files.insert(
+                item_id.clone(),
+                crate::state::FileEntry {
+                    path: c.path.clone(),
+                    policy: es_core::SyncPolicy::Once,
+                    placed_sha512: c.incoming_sha512.clone(),
+                    base: format!(".end-ship/base/{}", c.path),
+                    deleted_by_user: false,
+                },
+            );
+        }
+        st.conflicts.retain(|x| &x.item_id != item_id);
+        st.save(&inst)?;
+        Ok(())
+    }
+}

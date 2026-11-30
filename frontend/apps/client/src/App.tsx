@@ -3,18 +3,20 @@ import { IconButton } from "@end-ship/ui";
 import { useCallback, useEffect, useState } from "react";
 import { AddModal } from "./AddModal";
 import { ChangesModal } from "./ChangesModal";
+import { DiffModal } from "./DiffModal";
 import { GatewayTable } from "./GatewayTable";
 import { LaunchFlow } from "./LaunchFlow";
 import { OptionalModal } from "./OptionalModal";
 import { UserModsModal } from "./UserModsModal";
-import { type GatewayRow, type ProgressEvent, type Status, api } from "./api";
+import { type GatewayRow, type ProgressEvent, type Status, api, errorMessage } from "./api";
 
 export type Dialog =
   | { kind: "add" }
   | { kind: "changes"; key: string }
   | { kind: "optional"; key: string }
   | { kind: "usermods"; key: string }
-  | { kind: "launch"; key: string };
+  | { kind: "launch"; key: string }
+  | { kind: "diff"; key: string };
 
 export function App() {
   const { t } = useTranslation("client");
@@ -99,6 +101,23 @@ export function App() {
       {dialog?.kind === "changes" && <ChangesModal gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "optional" && <OptionalModal gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "usermods" && <UserModsModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "diff" && (
+        <DiffModal
+          gwKey={dialog.key}
+          onLater={close}
+          onDone={() => {
+            const key = dialog.key;
+            started(key);
+            api
+              .launch(key, false)
+              .then(() => finished(key))
+              .catch((e) => {
+                finished(key);
+                setError(errorMessage(t, e));
+              });
+          }}
+        />
+      )}
       {dialog?.kind === "launch" && (
         <LaunchFlow
           gwKey={dialog.key}
@@ -106,6 +125,7 @@ export function App() {
           onStarted={started}
           onFinished={finished}
           onError={setError}
+          onConflicts={(key) => setDialog({ kind: "diff", key })}
         />
       )}
     </div>

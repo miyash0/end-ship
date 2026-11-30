@@ -17,6 +17,8 @@ export function LaunchFlow(props: {
   onStarted: (key: string) => void;
   onFinished: (key: string) => void;
   onError: (message: string) => void;
+  /** 同期は済んだが、設定ファイルの差分を選ぶ必要がある */
+  onConflicts: (key: string) => void;
 }) {
   const { t } = useTranslation("client");
   const [step, setStep] = useState<Step>({ kind: "loading" });
@@ -72,7 +74,8 @@ export function LaunchFlow(props: {
       .then(() => cb.current.onFinished(gwKey))
       .catch((e) => {
         cb.current.onFinished(gwKey);
-        cb.current.onError(errorMessage(tr.current, e));
+        if (parseError(e).kind === "conflicts") cb.current.onConflicts(gwKey);
+        else cb.current.onError(errorMessage(tr.current, e));
       });
   };
 

@@ -42,6 +42,22 @@ export type UserModState =
   | { state: "disabled"; reason: string }
   | { state: "forced"; reason: string };
 export type UserMod = { file_name: string; mod_id: string | null; state: UserModState };
+export type Side = "mine" | "theirs";
+export type Hunk = {
+  line: number;
+  mine: string[];
+  theirs: string[];
+  by: "gateway" | "me" | "both";
+};
+export type Conflict = {
+  item_id: string;
+  path: string;
+  binary: boolean;
+  hunks: Hunk[];
+  mine_size: number;
+  theirs_size: number;
+};
+export type Resolution = { kind: "hunks"; choices: Side[] } | { kind: "all"; choices: Side };
 export type ProgressEvent = {
   key: string;
   phase: string;
@@ -63,6 +79,9 @@ export const api = {
   prepare: (key: string) => invoke<Plan>("prepare_launch", { key }),
   launch: (key: string, sync: boolean) => invoke<void>("launch", { key, sync }),
   discardPlan: (key: string) => invoke<void>("discard_plan", { key }),
+  conflicts: (key: string) => invoke<Conflict[]>("conflicts", { key }),
+  resolve: (key: string, itemId: string, resolution: Resolution) =>
+    invoke<void>("resolve_conflict", { key, itemId, resolution }),
   userMods: (key: string) => invoke<UserMod[]>("user_mods", { key }),
   addUserMod: (key: string, path: string) => invoke<string>("add_user_mod", { key, path }),
   removeUserMod: (key: string, file: string) => invoke<void>("remove_user_mod", { key, file }),

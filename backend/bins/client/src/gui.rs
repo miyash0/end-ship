@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use es_client::db::ProfileRow;
 use es_client::gateway::GatewayError;
-use es_client::launch::{ChangeEntry, Prepared};
+use es_client::launch::{ChangeEntry, ConflictView, Prepared, Resolution};
 use es_client::paths::DataDir;
 use es_client::prism::{self, PrismBackend, PrismPin};
 use es_client::state::State;
@@ -397,9 +397,32 @@ async fn launch(
             .await
             .map_err(err)?;
     }
+    // 設定ファイルの差分が残っていれば、選んでもらってから起動する
+    if !g.client.conflicts(&key).await.map_err(err)?.is_empty() {
+        return Err("conflicts".into());
+    }
     emit("launching", 0, 0, None);
     let p = g.client.find(Some(&key)).await.map_err(err)?;
     g.client.start(&p, &b).await.map_err(err)
+}
+
+#[tauri::command]
+async fn conflicts(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<ConflictView>> {
+    g.client.conflicts(&key).await.map_err(err)
+}
+
+#[tauri::command]
+async fn resolve_conflict(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    item_id: String,
+    resolution: Resolution,
+) -> Res<()> {
+    let _busy = g.lock(&key)?;
+    g.client
+        .resolve(&key, &es_core::ItemId(item_id), resolution)
+        .await
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -481,6 +504,8 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             prepare_launch,
             discard_plan,
             launch,
+            conflicts,
+            resolve_conflict,
             user_mods,
             add_user_mod,
             remove_user_mod,

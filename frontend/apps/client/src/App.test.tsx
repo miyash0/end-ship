@@ -177,3 +177,47 @@ test("closing the confirmation discards the plan", async () => {
   await waitFor(() => expect(calls.some((c) => c.cmd === "discard_plan")).toBe(true));
   expect(calls.filter((c) => c.cmd === "prepare_launch").length).toBe(1);
 });
+
+test("conflicting config files are chosen hunk by hunk before starting", async () => {
+  handlers.optional_items = () => [];
+  let launches = 0;
+  handlers.launch = () => {
+    launches++;
+    if (launches === 1) throw "conflicts";
+    return null;
+  };
+  handlers.conflicts = () => [
+    {
+      item_id: "custom:e1",
+      path: "config/xaerominimap.txt",
+      binary: false,
+      mine_size: 10,
+      theirs_size: 10,
+      hunks: [
+        { line: 12, mine: ["minimapSize:0"], theirs: ["minimapSize:2"], by: "gateway" },
+        { line: 27, mine: ["zoomKey:c"], theirs: ["zoomKey:z"], by: "me" },
+      ],
+    },
+  ];
+  handlers.resolve_conflict = () => null;
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  fireEvent.click(firstPlay());
+  await screen.findByRole("dialog", { name: "この内容で起動します" });
+  fireEvent.click(lastPlay());
+  expect(
+    await screen.findByRole("dialog", { name: "設定ファイルが更新されました" }),
+  ).toBeInTheDocument();
+  // 既定: Gateway が変えた箇所は Gateway の方、自分が変えた箇所は自分の方
+  expect(screen.getAllByRole("radio", { name: "Gateway" })[0]).toBeChecked();
+  expect(screen.getAllByRole("radio", { name: "自分" })[1]).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "この内容で続ける" }));
+  await waitFor(() => expect(calls.some((c) => c.cmd === "resolve_conflict")).toBe(true));
+  expect(calls.find((c) => c.cmd === "resolve_conflict")?.args?.resolution).toEqual({
+    kind: "hunks",
+    choices: ["theirs", "mine"],
+  });
+  await waitFor(() =>
+    expect(calls.filter((c) => c.cmd === "launch").map((c) => c.args?.sync)).toEqual([true, false]),
+  );
+});
