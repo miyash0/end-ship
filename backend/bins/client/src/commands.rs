@@ -311,6 +311,57 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
         }
         Command::Optional(OptionalCmd::Enable { args }) => choose(&g, c, args, true).await?,
         Command::Optional(OptionalCmd::Disable { args }) => choose(&g, c, args, false).await?,
+        Command::Usermod(UsermodCmd::List { gw }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let mods = c.user_mods(&p.key).await.ex()?;
+            if g.json {
+                json(&mods);
+            } else if mods.is_empty() {
+                println!("{}", t!("client.usermod.empty"));
+            } else {
+                let rows: Vec<Vec<String>> = mods
+                    .iter()
+                    .map(|m| {
+                        let state: String = match &m.state {
+                            es_client::UserModState::Enabled => t!("client.usermod.enabled").into(),
+                            es_client::UserModState::Disabled(r) => {
+                                let k = format!("client.usermod.reason.{r}");
+                                t!(k.as_str()).into_owned()
+                            }
+                            es_client::UserModState::Forced(_) => {
+                                t!("client.usermod.forced").into()
+                            }
+                        };
+                        vec![
+                            m.mod_id.clone().unwrap_or_default(),
+                            m.file_name.clone(),
+                            state,
+                        ]
+                    })
+                    .collect();
+                table(&t!("client.usermod.header"), &rows);
+            }
+        }
+        Command::Usermod(UsermodCmd::Add { args }) => {
+            let (p, rest) = split_gw(c, &args).await?;
+            let path = std::path::absolute(&rest[0])?;
+            let name = c.add_user_mod(&p.key, &path).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.usermod.added", file = name));
+            }
+        }
+        Command::Usermod(UsermodCmd::Remove { args }) => {
+            let (p, rest) = split_gw(c, &args).await?;
+            confirm(&g, &t!("client.usermod.remove_confirm", file = rest[0]))?;
+            c.remove_user_mod(&p.key, &rest[0]).await.ex()?;
+        }
+        Command::Usermod(UsermodCmd::Force { args, off }) => {
+            let (p, rest) = split_gw(c, &args).await?;
+            c.force_user_mod(&p.key, &rest[0], !off).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.updated"));
+            }
+        }
         Command::Open { gw } => {
             let p = c.find(gw.as_deref()).await.ex()?;
             let dir = es_client::state::game_dir(&c.data().instance(&p.instance_id));
@@ -481,6 +532,15 @@ async fn sync(g: &Global, c: &Client, p: &Prepared) -> CmdResult {
         println!("{}", t!("client.synced", rev = st.revision));
     }
     Ok(())
+}
+
+/// 引数が 2 つなら 1 つめが Gateway
+async fn split_gw<'a>(c: &Client, args: &'a [String]) -> Result<(ProfileRow, &'a [String]), Exit> {
+    if args.len() == 2 {
+        Ok((c.find(Some(&args[0])).await.ex()?, &args[1..]))
+    } else {
+        Ok((c.find(None).await.ex()?, args))
+    }
 }
 
 /// `[<gw>] <item>...`。先頭が Gateway に一致し、ほかにも引数があれば Gateway として扱う

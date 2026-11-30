@@ -1,8 +1,8 @@
 //! MOD の同期（mod-source-and-launch 5.5、5.7）
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-use es_core::{ItemId, ItemKind, Manifest, Requirement, validate_item_path};
+use es_core::{ItemId, ItemKind, Manifest, Requirement, Version, validate_item_path};
 
 use crate::error::{Error, Result};
 use crate::gateway::GatewayClient;
@@ -117,7 +117,7 @@ pub fn plan(
     Ok(p)
 }
 
-fn unique_name(dir: &Path, name: &str) -> PathBuf {
+pub(crate) fn unique_name(dir: &Path, name: &str) -> PathBuf {
     let candidate = dir.join(name);
     if !candidate.exists() {
         return candidate;
@@ -150,6 +150,7 @@ pub async fn apply(
     selected: &BTreeSet<ItemId>,
     gw: &GatewayClient,
     instance: &Path,
+    lookup: &HashMap<String, Version>,
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<State> {
     let meta = state::meta_dir(instance);
@@ -187,7 +188,30 @@ pub async fn apply(
         done += i.size;
     }
     progress(Progress::Assemble);
+    // 3. 取ったものを managed/ に移し、不要なものを消す
+    for i in &plan.download {
+        std::fs::rename(staging.join(i.file_name()), managed.join(i.file_name()))?;
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    for name in &plan.delete {
+        let _ = std::fs::remove_file(managed.join(name));
+    }
+    assemble(instance, m, selected, lookup)
+}
 
+/// mods/ を組み立て直す（取得は済んでいる前提）。ユーザ MOD を追加・削除したあとにも使う
+pub fn assemble(
+    instance: &Path,
+    m: &Manifest,
+    selected: &BTreeSet<ItemId>,
+    lookup: &HashMap<String, Version>,
+) -> Result<State> {
+    let managed = state::managed_dir(instance);
+    let user = state::user_dir(instance);
+    let mods = state::mods_dir(instance);
+    for d in [&managed, &user, &mods] {
+        std::fs::create_dir_all(d)?;
+    }
     let mut st = State::load(instance)?;
     // 2. 記録に無い mods/ のファイルは、ユーザが置いたものとして user/ に移す
     let ours: BTreeSet<&String> = st.mods_dir.iter().collect();
@@ -211,14 +235,6 @@ pub async fn apply(
         }
         let dest = unique_name(&user, &name);
         std::fs::rename(e.path(), &dest)?;
-    }
-    // 3. 取ったものを managed/ に移し、不要なものを消す
-    for i in &plan.download {
-        std::fs::rename(staging.join(i.file_name()), managed.join(i.file_name()))?;
-    }
-    let _ = std::fs::remove_dir_all(&staging);
-    for name in &plan.delete {
-        let _ = std::fs::remove_file(managed.join(name));
     }
     st.managed = m
         .items
@@ -257,6 +273,7 @@ pub async fn apply(
         users.insert(name, entry);
     }
     st.user = users;
+    crate::usermods::check(&mut st, m, selected, lookup, &user);
 
     // 5. mods/ を組み立て直す。途中で落ちても次回に自分のものと分かるよう、先に記録する
     let mut planned: BTreeSet<String> = st.mods_dir.iter().cloned().collect();
@@ -291,6 +308,7 @@ pub async fn apply(
     st.mods_dir = built;
     st.revision = m.revision;
     st.save(instance)?;
+    save_manifest(instance, m)?;
     Ok(st)
 }
 
@@ -302,4 +320,23 @@ pub fn changes_since(
     instance: &Path,
 ) -> Result<Changes> {
     Ok(plan(m, selected, st, instance)?.changes)
+}
+
+/// 最後に同期したマニフェスト（ユーザ MOD の確認をやり直すときに使う）
+pub fn save_manifest(instance: &Path, m: &Manifest) -> Result<()> {
+    let p = state::meta_dir(instance).join("manifest.json");
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec(m).expect("json"))?;
+    std::fs::rename(tmp, p)?;
+    Ok(())
+}
+
+pub fn load_manifest(instance: &Path) -> Result<Option<Manifest>> {
+    match std::fs::read(state::meta_dir(instance).join("manifest.json")) {
+        Ok(b) => Ok(Some(
+            serde_json::from_slice(&b).map_err(|e| Error::InvalidManifest(e.to_string()))?,
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
 }

@@ -147,12 +147,14 @@ impl Client {
     /// 計画どおりに同期し、プロファイルとインスタンスの設定を更新する
     pub async fn apply(&self, p: &Prepared, progress: &(dyn Fn(Progress) + Sync)) -> Result<State> {
         let inst = self.data().instance(&p.profile.instance_id);
+        let lookup = self.lookup_user_mods(&inst).await;
         let st = sync::apply(
             &p.plan,
             &p.manifest,
             &p.selected,
             &p.gateway,
             &inst,
+            &lookup,
             progress,
         )
         .await?;
@@ -211,5 +213,102 @@ impl Client {
             }
             Err(e) => Err(e),
         }
+    }
+}
+
+impl Client {
+    /// ユーザ MOD を Modrinth のハッシュ検索で照合する。失敗しても jar のメタデータだけで続ける
+    pub(crate) async fn lookup_user_mods(
+        &self,
+        inst: &std::path::Path,
+    ) -> std::collections::HashMap<String, es_core::Version> {
+        use es_core::ModSource;
+        let dir = crate::state::user_dir(inst);
+        let hashes: Vec<String> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.path().is_file())
+            .filter_map(|e| {
+                std::fs::read(e.path())
+                    .ok()
+                    .map(|b| es_core::Hashes::of(&b).sha512)
+            })
+            .collect();
+        if hashes.is_empty() {
+            return Default::default();
+        }
+        let q = self.modrinth.versions_by_sha512(&hashes);
+        match tokio::time::timeout(std::time::Duration::from_secs(10), q).await {
+            Ok(Ok(m)) => m.into_iter().collect(),
+            _ => Default::default(),
+        }
+    }
+
+    /// ユーザ MOD の確認と mods/ の組み立てだけをやり直す（最後に同期したマニフェストを使う）
+    pub async fn recheck(&self, key: &str) -> Result<()> {
+        let p = self.find(Some(key)).await?;
+        let inst = self.data().instance(&p.instance_id);
+        if prism::is_game_running(&inst) {
+            return Err(Error::GameRunning);
+        }
+        let Some(m) = sync::load_manifest(&inst)? else {
+            return Ok(());
+        };
+        let selected = sync::selected(&m, &self.choices(&p.key).await?);
+        let lookup = self.lookup_user_mods(&inst).await;
+        sync::assemble(&inst, &m, &selected, &lookup)?;
+        Ok(())
+    }
+
+    pub async fn user_mods(&self, key: &str) -> Result<Vec<crate::UserMod>> {
+        let p = self.find(Some(key)).await?;
+        Ok(crate::usermods::list(&State::load(
+            &self.data().instance(&p.instance_id),
+        )?))
+    }
+
+    /// 自分の MOD を追加する（user/ にコピーし、確認をやり直す）
+    pub async fn add_user_mod(&self, key: &str, path: &std::path::Path) -> Result<String> {
+        let p = self.find(Some(key)).await?;
+        let dir = crate::state::user_dir(&self.data().instance(&p.instance_id));
+        std::fs::create_dir_all(&dir)?;
+        let name = path
+            .file_name()
+            .ok_or_else(|| Error::Io("not a file".into()))?
+            .to_string_lossy()
+            .into_owned();
+        let dest = sync::unique_name(&dir, &name);
+        std::fs::copy(path, &dest)?;
+        self.recheck(&p.key).await?;
+        Ok(dest
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned())
+    }
+
+    pub async fn remove_user_mod(&self, key: &str, file: &str) -> Result<()> {
+        let p = self.find(Some(key)).await?;
+        let inst = self.data().instance(&p.instance_id);
+        if file.contains(['/', '\\']) || file == ".." {
+            return Err(Error::Io("invalid file name".into()));
+        }
+        std::fs::remove_file(crate::state::user_dir(&inst).join(file))?;
+        self.recheck(&p.key).await
+    }
+
+    /// 「それでも使う」
+    pub async fn force_user_mod(&self, key: &str, file: &str, on: bool) -> Result<()> {
+        let p = self.find(Some(key)).await?;
+        let inst = self.data().instance(&p.instance_id);
+        let mut st = State::load(&inst)?;
+        let u = st
+            .user
+            .get_mut(file)
+            .ok_or_else(|| Error::Io(format!("{file} is not a user mod")))?;
+        u.override_ = on;
+        st.save(&inst)?;
+        self.recheck(&p.key).await
     }
 }

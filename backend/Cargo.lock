@@ -1118,6 +1118,7 @@ dependencies = [
  "es-api",
  "es-core",
  "es-jar",
+ "es-modrinth",
  "flate2",
  "futures",
  "hex",

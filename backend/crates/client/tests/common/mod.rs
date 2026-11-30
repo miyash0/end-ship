@@ -72,6 +72,8 @@ fn guard(s: &FakeState, h: &HeaderMap) -> Option<Response> {
 
 impl FakeGateway {
     pub async fn start() -> FakeGateway {
+        // ユーザ MOD の照合で本物の Modrinth に問い合わせない
+        unsafe { std::env::set_var("END_SHIP_MODRINTH_URL", "http://127.0.0.1:9") };
         let state = Arc::new(Mutex::new(FakeState {
             min_client_version: "0.1.0".into(),
             ..Default::default()
@@ -204,4 +206,18 @@ impl FakeGateway {
             items,
         });
     }
+}
+
+pub fn fabric_jar(mod_id: &str, env: &str, depends: &[&str]) -> Vec<u8> {
+    use std::io::Write;
+    let deps: Vec<String> = depends.iter().map(|d| format!("\"{d}\":\"*\"")).collect();
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut z = zip::ZipWriter::new(&mut buf);
+        z.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        write!(z, r#"{{"schemaVersion":1,"id":"{mod_id}","version":"1","environment":"{env}","depends":{{{}}}}}"#, deps.join(",")).unwrap();
+        z.finish().unwrap();
+    }
+    buf.into_inner()
 }

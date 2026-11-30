@@ -51,6 +51,9 @@ pub enum Command {
     /// 任意 MOD
     #[command(subcommand)]
     Optional(OptionalCmd),
+    /// 自分の MOD
+    #[command(subcommand)]
+    Usermod(UsermodCmd),
     /// インスタンスのフォルダを開く
     Open { gw: Option<String> },
     /// 環境を確認する
@@ -110,5 +113,30 @@ pub enum OptionalCmd {
     Disable {
         #[arg(required = true)]
         args: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum UsermodCmd {
+    List {
+        gw: Option<String>,
+    },
+    /// 追加する（`[<gw>] <jar>`）
+    Add {
+        #[arg(required = true, num_args = 1..=2)]
+        args: Vec<String>,
+    },
+    /// 削除する（`[<gw>] <ファイル名>`）
+    Remove {
+        #[arg(required = true, num_args = 1..=2)]
+        args: Vec<String>,
+    },
+    /// Gateway の MOD と重複していても使う（`[<gw>] <ファイル名>`）
+    Force {
+        #[arg(required = true, num_args = 1..=2)]
+        args: Vec<String>,
+        /// 承知の選択を外す
+        #[arg(long)]
+        off: bool,
     },
 }

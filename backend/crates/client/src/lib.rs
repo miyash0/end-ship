@@ -10,7 +10,9 @@ pub mod prism;
 pub mod secrets;
 pub mod state;
 pub mod sync;
+pub mod usermods;
 pub mod version;
 
 pub use client::{AddResult, Client};
 pub use error::Error;
+pub use usermods::{UserMod, UserModState};

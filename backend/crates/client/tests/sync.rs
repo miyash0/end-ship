@@ -30,7 +30,16 @@ async fn run(
     let sel = sync::selected(&m, choices);
     let state = State::load(inst).unwrap();
     let plan = sync::plan(&m, &sel, &state, inst)?;
-    sync::apply(&plan, &m, &sel, &gw, inst, &|_p: Progress| {}).await
+    sync::apply(
+        &plan,
+        &m,
+        &sel,
+        &gw,
+        inst,
+        &Default::default(),
+        &|_p: Progress| {},
+    )
+    .await
 }
 
 fn manifest(g: &FakeGateway, rev: u64) {
@@ -180,7 +189,7 @@ async fn second_sync_downloads_only_changes() {
         (1, 1, 0)
     );
     assert_eq!(plan.download_bytes, 4);
-    sync::apply(&plan, &m, &sel, &gw, t.path(), &|_| {})
+    sync::apply(&plan, &m, &sel, &gw, t.path(), &Default::default(), &|_| {})
         .await
         .unwrap();
     assert_eq!(

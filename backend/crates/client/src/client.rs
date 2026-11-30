@@ -13,7 +13,11 @@ pub struct Client {
     tokens: Box<dyn TokenStore>,
     token_fallback: bool,
     pub(crate) http: reqwest::Client,
+    pub(crate) modrinth: es_modrinth::ModrinthClient,
 }
+
+/// テストや自前のミラーで Modrinth の URL を変える
+pub const ENV_MODRINTH_URL: &str = "END_SHIP_MODRINTH_URL";
 
 pub struct AddResult {
     pub profile: ProfileRow,
@@ -28,12 +32,17 @@ impl Client {
         data.ensure()?;
         let db = Db::open(&data.db())?;
         let (tokens, token_fallback) = secrets::open(&data);
+        let modrinth = match std::env::var(ENV_MODRINTH_URL) {
+            Ok(u) if !u.is_empty() => es_modrinth::ModrinthClient::new(&u),
+            _ => es_modrinth::ModrinthClient::default(),
+        };
         Ok(Client {
             data,
             db,
             tokens,
             token_fallback,
             http: crate::gateway::http_client(),
+            modrinth,
         })
     }
 
