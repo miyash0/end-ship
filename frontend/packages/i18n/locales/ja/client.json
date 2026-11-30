@@ -1,5 +1,105 @@
 {
   "gateways": {
-    "title": "Gateway"
+    "title": "Gateway",
+    "add": "Gateway を追加",
+    "empty": "Gateway はまだありません。管理者から受け取った接続コードで追加してください。",
+    "name": "名前",
+    "version": "バージョン",
+    "address": "アドレス",
+    "state": "状態",
+    "optional": "任意 MOD",
+    "user": "自分の MOD",
+    "openFolder": "フォルダを開く",
+    "play": "起動",
+    "remove": "削除"
+  },
+  "status": {
+    "checking": "確認中…",
+    "ready": "準備完了",
+    "never_synced": "未同期",
+    "changes": "構成の変更 {{count}} 件",
+    "disabled": "無効 · {{message}}",
+    "unauthorized": "接続できません（token が無効か、削除されました）",
+    "unreachable": "接続できません",
+    "too_old": "End Ship {{min}} 以降が必要です",
+    "downloading": "ダウンロード中",
+    "assembling": "準備中",
+    "prism": "Prism Launcher を取得中",
+    "launching": "起動中"
+  },
+  "add": {
+    "title": "Gateway を追加",
+    "lead": "Gateway の管理者から受け取った接続コードを貼り付けてください。",
+    "code": "接続コード",
+    "manual": "個別に入力する",
+    "url": "Gateway のアドレス（https://…）",
+    "id": "Gateway ID",
+    "token": "token",
+    "submit": "追加",
+    "plainHttp": "このアドレスは暗号化されていない http です。token と通信内容が経路上で読める状態で流れます。",
+    "alreadyAdded": "この Gateway は追加済みです"
+  },
+  "changes": {
+    "title": "構成の変更",
+    "lead": "前回の同期のあと、Gateway で次の MOD が変わりました。起動時に反映されます。",
+    "added": "追加",
+    "updated": "更新",
+    "removed": "削除",
+    "none": "変更はありません"
+  },
+  "optional": {
+    "title": "任意 MOD",
+    "lead": "入れなくてもサーバに参加できます。必要な MOD は一緒に入ります。",
+    "use": "使う",
+    "mod": "MOD",
+    "tag": "分類",
+    "description": "説明",
+    "extra": "他に {{count}} 個の MOD が入ります",
+    "next": "次へ",
+    "empty": "任意 MOD はありません"
+  },
+  "confirm": {
+    "title": "この内容で起動します",
+    "download": "ダウンロード",
+    "downloadValue": "{{count}} 個 · {{size}}",
+    "delete": "削除",
+    "deleteValue": "{{count}} 個",
+    "space": "使用する容量",
+    "free": "空き {{size}}",
+    "first": "初回のみ、Minecraft 本体と Java のダウンロードが別途行われます。Microsoft アカウントでのログインは Prism Launcher の画面で行います。"
+  },
+  "usermods": {
+    "title": "自分の MOD",
+    "lead": "Gateway の MOD とは別に、自分で追加した MOD です。起動前に自動で確認されます。",
+    "addFile": "ファイルを追加",
+    "openFolder": "フォルダを開く",
+    "mod": "MOD",
+    "file": "ファイル",
+    "state": "状態",
+    "enabled": "使用中",
+    "forced": "警告を承知で使用中",
+    "reason": {
+      "duplicate_mod_id": "重複のため不使用",
+      "incompatible": "非互換のため不使用",
+      "server_only": "サーバ専用のため不使用",
+      "missing_dependency": "必要な MOD が無いため不使用"
+    },
+    "force": "それでも使う",
+    "unforce": "使わない",
+    "remove": "削除",
+    "empty": "自分の MOD はありません"
+  },
+  "errors": {
+    "game_running": "ゲームが起動中です。終了してから起動してください。",
+    "unreachable": "Gateway に接続できません。前回同期した状態で起動しますか？",
+    "never_synced": "まだ一度も同期していないため、Gateway に接続できないと起動できません。",
+    "unauthorized": "接続できません（token が無効になったか、サーバが削除された可能性があります）。",
+    "disabled": "このサーバは現在無効です: {{message}}",
+    "generic": "エラー: {{message}}"
+  },
+  "common": {
+    "close": "閉じる",
+    "back": "戻る",
+    "yes": "起動する"
   }
 }

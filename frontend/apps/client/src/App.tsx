@@ -1,6 +1,97 @@
 import { useTranslation } from "@end-ship/i18n";
+import { IconButton } from "@end-ship/ui";
+import { useCallback, useEffect, useState } from "react";
+import { AddModal } from "./AddModal";
+import { ChangesModal } from "./ChangesModal";
+import { GatewayTable } from "./GatewayTable";
+import { LaunchFlow } from "./LaunchFlow";
+import { OptionalModal } from "./OptionalModal";
+import { UserModsModal } from "./UserModsModal";
+import { type GatewayRow, type ProgressEvent, type Status, api } from "./api";
+
+export type Dialog =
+  | { kind: "add" }
+  | { kind: "changes"; key: string }
+  | { kind: "optional"; key: string }
+  | { kind: "usermods"; key: string }
+  | { kind: "launch"; key: string };
 
 export function App() {
-  const { t } = useTranslation();
-  return <h1>{t("client:gateways.title")}</h1>;
+  const { t } = useTranslation("client");
+  const [rows, setRows] = useState<GatewayRow[] | null>(null);
+  const [status, setStatus] = useState<Record<string, Status>>({});
+  const [progress, setProgress] = useState<Record<string, ProgressEvent>>({});
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const list = await api.list();
+    setRows(list);
+    for (const r of list) {
+      api
+        .status(r.key)
+        .then((s) => setStatus((m) => ({ ...m, [r.key]: s })))
+        .catch(() =>
+          setStatus((m) => ({ ...m, [r.key]: { kind: "unreachable", count: 0, message: null } })),
+        );
+    }
+  }, []);
+
+  useEffect(() => {
+    load().catch((e) => setError(String(e)));
+    const un = api.onProgress((e) => setProgress((m) => ({ ...m, [e.key]: e })));
+    return () => {
+      un.then((f) => f());
+    };
+  }, [load]);
+
+  const close = () => {
+    setDialog(null);
+    load().catch((e) => setError(String(e)));
+  };
+
+  return (
+    <div className="app">
+      <div className="main">
+        <div className="head">
+          <h1>{t("gateways.title")}</h1>
+          <IconButton
+            icon="plus"
+            label={t("gateways.add")}
+            onClick={() => setDialog({ kind: "add" })}
+          />
+        </div>
+        {error && <p className="error">{error}</p>}
+        {rows && rows.length === 0 && <p className="muted">{t("gateways.empty")}</p>}
+        {rows && rows.length > 0 && (
+          <GatewayTable
+            rows={rows}
+            status={status}
+            progress={progress}
+            onOpen={setDialog}
+            onFolder={(key) => api.openFolder(key, false).catch((e) => setError(String(e)))}
+          />
+        )}
+      </div>
+      {dialog?.kind === "add" && <AddModal onClose={close} />}
+      {dialog?.kind === "changes" && <ChangesModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "optional" && <OptionalModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "usermods" && <UserModsModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "launch" && (
+        <LaunchFlow
+          gwKey={dialog.key}
+          onClose={close}
+          onStarted={() => setDialog(null)}
+          onFinished={() => {
+            setProgress((m) => {
+              const { [dialog.key]: _, ...rest } = m;
+              return rest;
+            });
+            load().catch((e) => setError(String(e)));
+          }}
+          onError={setError}
+        />
+      )}
+    </div>
+  );
 }

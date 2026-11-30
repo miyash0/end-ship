@@ -1,0 +1,104 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export type Target = { mc_version: string; loader: string; loader_version: string };
+export type GatewayRow = {
+  key: string;
+  gateway_id: string;
+  display_name: string;
+  target: Target;
+  server_address: string | null;
+  local_revision: number;
+  optional_total: number;
+  optional_selected: number;
+  user_total: number;
+  user_enabled: number;
+};
+export type Status = { kind: string; count: number; message: string | null };
+export type ChangeEntry = {
+  kind: "added" | "updated" | "removed";
+  title: string;
+  from: string | null;
+  to: string | null;
+};
+export type OptionalItem = {
+  item_id: string;
+  title: string;
+  tags: string[];
+  comment: string | null;
+  enabled: boolean;
+  extra: number;
+};
+export type Plan = {
+  download_count: number;
+  download_bytes: number;
+  delete_count: number;
+  total_bytes: number;
+  free_bytes: number | null;
+  first_launch: boolean;
+};
+export type UserModState =
+  | { state: "enabled" }
+  | { state: "disabled"; reason: string }
+  | { state: "forced"; reason: string };
+export type UserMod = { file_name: string; mod_id: string | null; state: UserModState };
+export type ProgressEvent = {
+  key: string;
+  phase: string;
+  done: number;
+  total: number;
+  file: string | null;
+};
+
+export const api = {
+  list: () => invoke<GatewayRow[]>("list_gateways"),
+  status: (key: string) => invoke<Status>("gateway_status", { key }),
+  add: (a: { code?: string; url?: string; id?: string; token?: string }) =>
+    invoke<{ key: string; plain_http: boolean; token_fallback: boolean }>("add_gateway", a),
+  remove: (key: string) => invoke<void>("remove_gateway", { key }),
+  changes: (key: string) => invoke<ChangeEntry[]>("change_list", { key }),
+  optional: (key: string) => invoke<OptionalItem[]>("optional_items", { key }),
+  setOptional: (key: string, itemId: string, enabled: boolean) =>
+    invoke<void>("set_optional", { key, itemId, enabled }),
+  prepare: (key: string) => invoke<Plan>("prepare_launch", { key }),
+  launch: (key: string) => invoke<void>("launch", { key }),
+  userMods: (key: string) => invoke<UserMod[]>("user_mods", { key }),
+  addUserMod: (key: string, path: string) => invoke<string>("add_user_mod", { key, path }),
+  removeUserMod: (key: string, file: string) => invoke<void>("remove_user_mod", { key, file }),
+  forceUserMod: (key: string, file: string, on: boolean) =>
+    invoke<void>("force_user_mod", { key, file, on }),
+  openFolder: (key: string, user: boolean) => invoke<void>("open_folder", { key, user }),
+  onProgress: (f: (e: ProgressEvent) => void) =>
+    listen<ProgressEvent>("sync-progress", (e) => f(e.payload)),
+};
+
+export function bytes(n: number): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let v = n;
+  let u = 0;
+  while (v >= 1024 && u < units.length - 1) {
+    v /= 1024;
+    u++;
+  }
+  return u === 0 ? `${n} B` : `${v.toFixed(1)} ${units[u]}`;
+}
+
+const loaders: Record<string, string> = {
+  fabric: "Fabric",
+  quilt: "Quilt",
+  forge: "Forge",
+  neoforge: "NeoForge",
+};
+export function targetText(t: Target): string {
+  return `${t.mc_version} · ${loaders[t.loader] ?? t.loader} ${t.loader_version}`;
+}
+
+/** Rust 側のエラー文字列（"disabled:<msg>" など）を種類とメッセージに分ける */
+export function parseError(e: unknown): { kind: string; message: string } {
+  const s = String(e);
+  const i = s.indexOf(":");
+  const known = ["disabled", "too_old"];
+  if (i > 0 && known.includes(s.slice(0, i)))
+    return { kind: s.slice(0, i), message: s.slice(i + 1) };
+  return { kind: s, message: s };
+}

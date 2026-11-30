@@ -312,3 +312,74 @@ impl Client {
         self.recheck(&p.key).await
     }
 }
+
+/// 構成の変更の 1 件（GUI の「構成の変更」に出す）
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ChangeEntry {
+    /// added / updated / removed
+    pub kind: &'static str,
+    pub title: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+impl Client {
+    /// 前回同期した状態から、いまの Gateway の構成までの変更
+    pub async fn change_list(&self, key: &str) -> Result<Vec<ChangeEntry>> {
+        let p = self.find(Some(key)).await?;
+        let inst = self.data().instance(&p.instance_id);
+        let m = self.gateway(&p).await?.manifest().await?;
+        let old = sync::load_manifest(&inst)?;
+        let st = State::load(&inst)?;
+        let sel = sync::selected(&m, &self.choices(&p.key).await?);
+        let ver = |i: &es_core::Item| {
+            i.mod_info
+                .as_ref()
+                .map(|mi| mi.version.version_number.clone())
+        };
+        let mut out = Vec::new();
+        for i in m
+            .items
+            .iter()
+            .filter(|i| sel.contains(&i.item_id) && i.kind == es_core::ItemKind::Mod)
+        {
+            match st.managed.get(&i.item_id) {
+                None => out.push(ChangeEntry {
+                    kind: "added",
+                    title: i.title.clone(),
+                    from: None,
+                    to: ver(i),
+                }),
+                Some(h) if h.sha512 != i.hashes.sha512 => {
+                    let from = old
+                        .as_ref()
+                        .and_then(|o| o.items.iter().find(|x| x.item_id == i.item_id))
+                        .and_then(ver);
+                    out.push(ChangeEntry {
+                        kind: "updated",
+                        title: i.title.clone(),
+                        from,
+                        to: ver(i),
+                    })
+                }
+                _ => {}
+            }
+        }
+        for id in st.managed.keys() {
+            if !m.items.iter().any(|i| &i.item_id == id && sel.contains(id)) {
+                let title = old
+                    .as_ref()
+                    .and_then(|o| o.items.iter().find(|x| &x.item_id == id))
+                    .map(|x| x.title.clone())
+                    .unwrap_or_else(|| id.to_string());
+                out.push(ChangeEntry {
+                    kind: "removed",
+                    title,
+                    from: None,
+                    to: None,
+                });
+            }
+        }
+        Ok(out)
+    }
+}

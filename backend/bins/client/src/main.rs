@@ -3,6 +3,7 @@
 
 mod cli;
 mod commands;
+mod gui;
 mod output;
 
 use std::process::ExitCode;
@@ -31,9 +32,7 @@ fn main() -> ExitCode {
     let Some(command) = cli.command else {
         // サブコマンドが無いときは GUI
         hide_own_console();
-        tauri::Builder::default()
-            .run(tauri::generate_context!())
-            .expect("failed to run the End Ship GUI");
+        gui::run(cli.g.data_dir.clone());
         return ExitCode::SUCCESS;
     };
     // サブコマンドがあるときは Tauri を初期化しない（画面の無い環境でも動かすため）

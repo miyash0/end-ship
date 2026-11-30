@@ -1,0 +1,446 @@
+//! GUI（Tauri）のコマンド。処理は es-client の Client に任せ、ここでは形を整えるだけ
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use es_client::db::ProfileRow;
+use es_client::gateway::GatewayError;
+use es_client::launch::{ChangeEntry, Prepared};
+use es_client::paths::DataDir;
+use es_client::prism::{self, PrismBackend, PrismPin};
+use es_client::state::State;
+use es_client::sync::{self, Progress};
+use es_client::{Client, Error, UserMod};
+use es_core::{ConnectionCode, Requirement, Target};
+use serde::Serialize;
+use tauri::{Emitter, Manager};
+use tokio::sync::Mutex;
+
+pub struct Gui {
+    client: Client,
+    /// 確認の画面を出している間の同期の計画（gateway key → 計画）
+    prepared: Mutex<HashMap<String, Prepared>>,
+}
+
+type Res<T> = Result<T, String>;
+
+fn err(e: Error) -> String {
+    match e {
+        Error::Gateway(GatewayError::Disabled(m)) => format!("disabled:{m}"),
+        Error::Gateway(GatewayError::Unauthorized) => "unauthorized".into(),
+        Error::Gateway(GatewayError::Unreachable(_)) => "unreachable".into(),
+        Error::Gateway(GatewayError::TooOld { min }) => format!("too_old:{min}"),
+        Error::GameRunning => "game_running".into(),
+        Error::NeverSynced => "never_synced".into(),
+        Error::AlreadyAdded => "already_added".into(),
+        e => e.to_string(),
+    }
+}
+
+#[derive(Serialize)]
+pub struct GatewayRow {
+    key: String,
+    gateway_id: String,
+    display_name: String,
+    target: Target,
+    server_address: Option<String>,
+    local_revision: u64,
+    optional_total: usize,
+    optional_selected: usize,
+    user_total: usize,
+    user_enabled: usize,
+}
+
+fn row(
+    c: &Client,
+    p: &ProfileRow,
+    choices: &std::collections::BTreeMap<es_core::ItemId, bool>,
+) -> GatewayRow {
+    let inst = c.data().instance(&p.instance_id);
+    let st = State::load(&inst).unwrap_or_default();
+    let m = sync::load_manifest(&inst).ok().flatten();
+    let optional: Vec<_> = m
+        .iter()
+        .flat_map(|m| m.items.iter())
+        .filter(|i| i.requirement == Requirement::Optional)
+        .collect();
+    GatewayRow {
+        key: p.key.clone(),
+        gateway_id: p.gateway_id.clone(),
+        display_name: p.display_name.clone(),
+        target: p.target.clone(),
+        server_address: p.server_address.clone(),
+        local_revision: st.revision,
+        optional_total: optional.len(),
+        optional_selected: optional
+            .iter()
+            .filter(|i| choices.get(&i.item_id) == Some(&true))
+            .count(),
+        user_total: st.user.len(),
+        user_enabled: st.user.values().filter(|u| u.enabled).count(),
+    }
+}
+
+#[tauri::command]
+async fn list_gateways(g: tauri::State<'_, Arc<Gui>>) -> Res<Vec<GatewayRow>> {
+    let mut out = Vec::new();
+    for p in g.client.profiles().await.map_err(err)? {
+        let ch = g.client.choices(&p.key).await.map_err(err)?;
+        out.push(row(&g.client, &p, &ch));
+    }
+    Ok(out)
+}
+
+#[derive(Serialize)]
+pub struct StatusOut {
+    /// ready / changes / disabled / unauthorized / unreachable / never_synced / too_old
+    kind: String,
+    count: usize,
+    message: Option<String>,
+}
+
+#[tauri::command]
+async fn gateway_status(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<StatusOut> {
+    let s = g.client.status(&key).await.map_err(err)?;
+    let out = match s.remote {
+        Ok((_, ch)) if s.local_revision == 0 => StatusOut {
+            kind: "never_synced".into(),
+            count: ch.added,
+            message: None,
+        },
+        Ok((_, ch)) if ch.added + ch.updated + ch.removed > 0 => StatusOut {
+            kind: "changes".into(),
+            count: ch.added + ch.updated + ch.removed,
+            message: None,
+        },
+        Ok(_) => StatusOut {
+            kind: "ready".into(),
+            count: 0,
+            message: None,
+        },
+        Err(GatewayError::Disabled(m)) => StatusOut {
+            kind: "disabled".into(),
+            count: 0,
+            message: Some(m),
+        },
+        Err(GatewayError::Unauthorized) => StatusOut {
+            kind: "unauthorized".into(),
+            count: 0,
+            message: None,
+        },
+        Err(GatewayError::TooOld { min }) => StatusOut {
+            kind: "too_old".into(),
+            count: 0,
+            message: Some(min),
+        },
+        Err(e) => StatusOut {
+            kind: "unreachable".into(),
+            count: 0,
+            message: Some(e.to_string()),
+        },
+    };
+    Ok(out)
+}
+
+#[derive(Serialize)]
+pub struct AddOut {
+    key: String,
+    plain_http: bool,
+    token_fallback: bool,
+}
+
+#[tauri::command]
+async fn add_gateway(
+    g: tauri::State<'_, Arc<Gui>>,
+    code: Option<String>,
+    url: Option<String>,
+    id: Option<String>,
+    token: Option<String>,
+) -> Res<AddOut> {
+    let code = match code.filter(|c| !c.trim().is_empty()) {
+        Some(c) => ConnectionCode::parse(&c).map_err(|e| e.to_string())?,
+        None => ConnectionCode {
+            base_url: url.unwrap_or_default().trim().to_string(),
+            gateway_id: id.unwrap_or_default().trim().to_string(),
+            token: token.unwrap_or_default().trim().to_string(),
+        },
+    };
+    let r = g.client.add_gateway(code, None).await.map_err(err)?;
+    Ok(AddOut {
+        key: r.profile.key,
+        plain_http: r.plain_http_warning,
+        token_fallback: r.token_fallback,
+    })
+}
+
+#[tauri::command]
+async fn remove_gateway(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
+    g.client.remove(&key).await.map_err(err)
+}
+
+#[tauri::command]
+async fn change_list(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<ChangeEntry>> {
+    g.client.change_list(&key).await.map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct OptionalOut {
+    item_id: String,
+    title: String,
+    tags: Vec<String>,
+    comment: Option<String>,
+    enabled: bool,
+    /// これを選ぶと一緒に入る、まだ入らない MOD の数
+    extra: usize,
+}
+
+#[tauri::command]
+async fn optional_items(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<OptionalOut>> {
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    let m = g
+        .client
+        .gateway(&p)
+        .await
+        .map_err(err)?
+        .manifest()
+        .await
+        .map_err(|e| err(e.into()))?;
+    let choices = g.client.choices(&key).await.map_err(err)?;
+    let base = sync::selected(&m, &choices);
+    Ok(m.items
+        .iter()
+        .filter(|i| {
+            i.requirement == Requirement::Optional && i.reason == es_core::InstallReason::Explicit
+        })
+        .map(|i| {
+            let mut with = choices.clone();
+            with.insert(i.item_id.clone(), true);
+            let extra = sync::selected(&m, &with)
+                .difference(&base)
+                .filter(|x| **x != i.item_id)
+                .count();
+            OptionalOut {
+                item_id: i.item_id.to_string(),
+                title: i.title.clone(),
+                tags: i.tags.clone(),
+                comment: i.comment.clone(),
+                enabled: choices.get(&i.item_id) == Some(&true),
+                extra: if base.contains(&i.item_id) { 0 } else { extra },
+            }
+        })
+        .collect())
+}
+
+#[tauri::command]
+async fn set_optional(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    item_id: String,
+    enabled: bool,
+) -> Res<()> {
+    g.client
+        .set_choice(&key, &es_core::ItemId(item_id), enabled)
+        .await
+        .map_err(err)
+}
+
+#[derive(Serialize)]
+pub struct PlanOut {
+    download_count: usize,
+    download_bytes: u64,
+    delete_count: usize,
+    total_bytes: u64,
+    free_bytes: Option<u64>,
+    first_launch: bool,
+}
+
+fn free_space(path: &std::path::Path) -> Option<u64> {
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    disks
+        .list()
+        .iter()
+        .filter(|d| path.starts_with(d.mount_point()))
+        .max_by_key(|d| d.mount_point().as_os_str().len())
+        .map(|d| d.available_space())
+}
+
+fn backend(c: &Client) -> PrismBackend {
+    PrismBackend::new(prism::PrismInstall {
+        dir: c.data().prism(),
+        exe: c.data().prism(),
+        version: String::new(),
+    })
+}
+
+#[tauri::command]
+async fn prepare_launch(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<PlanOut> {
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    let prep = g
+        .client
+        .prepare(&p, &backend(&g.client))
+        .await
+        .map_err(err)?;
+    let out = PlanOut {
+        download_count: prep.plan.download.len(),
+        download_bytes: prep.plan.download_bytes,
+        delete_count: prep.plan.delete.len(),
+        total_bytes: prep.plan.total_bytes,
+        free_bytes: free_space(g.client.data().root()),
+        first_launch: prep.state.revision == 0,
+    };
+    g.prepared.lock().await.insert(key, prep);
+    Ok(out)
+}
+
+#[derive(Clone, Serialize)]
+struct ProgressEvent {
+    key: String,
+    /// prism / download / assemble / launching
+    phase: &'static str,
+    done: u64,
+    total: u64,
+    file: Option<String>,
+}
+
+/// 確認した計画で同期し、起動する。計画が無ければ（接続できない場合など）前回の状態で起動する
+#[tauri::command]
+async fn launch(app: tauri::AppHandle, g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
+    let emit = |phase: &'static str, done: u64, total: u64, file: Option<String>| {
+        let _ = app.emit(
+            "sync-progress",
+            ProgressEvent {
+                key: key.clone(),
+                phase,
+                done,
+                total,
+                file,
+            },
+        );
+    };
+    let pin = PrismPin::current().map_err(err)?;
+    let install = match prism::installed(g.client.data(), &pin) {
+        Some(i) => i,
+        None => {
+            emit("prism", 0, 0, None);
+            prism::ensure_prism(g.client.data(), g.client.http(), &pin, &|d, t| {
+                emit("prism", d, t, None)
+            })
+            .await
+            .map_err(err)?
+        }
+    };
+    let b = PrismBackend::new(install);
+    let prep = g.prepared.lock().await.remove(&key);
+    if let Some(prep) = prep {
+        let k = key.clone();
+        let app2 = app.clone();
+        g.client
+            .apply(&prep, &move |pr| {
+                let ev = match pr {
+                    Progress::Download { file, done, total } => ProgressEvent {
+                        key: k.clone(),
+                        phase: "download",
+                        done,
+                        total,
+                        file: Some(file),
+                    },
+                    Progress::Assemble => ProgressEvent {
+                        key: k.clone(),
+                        phase: "assemble",
+                        done: 0,
+                        total: 0,
+                        file: None,
+                    },
+                };
+                let _ = app2.emit("sync-progress", ev);
+            })
+            .await
+            .map_err(err)?;
+    }
+    emit("launching", 0, 0, None);
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    g.client.start(&p, &b).await.map_err(err)
+}
+
+#[tauri::command]
+async fn user_mods(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<UserMod>> {
+    g.client.user_mods(&key).await.map_err(err)
+}
+
+#[tauri::command]
+async fn add_user_mod(g: tauri::State<'_, Arc<Gui>>, key: String, path: String) -> Res<String> {
+    g.client
+        .add_user_mod(&key, std::path::Path::new(&path))
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+async fn remove_user_mod(g: tauri::State<'_, Arc<Gui>>, key: String, file: String) -> Res<()> {
+    g.client.remove_user_mod(&key, &file).await.map_err(err)
+}
+
+#[tauri::command]
+async fn force_user_mod(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    file: String,
+    on: bool,
+) -> Res<()> {
+    g.client.force_user_mod(&key, &file, on).await.map_err(err)
+}
+
+/// インスタンスのフォルダ（user = true なら自分の MOD のフォルダ）を開く
+#[tauri::command]
+async fn open_folder(g: tauri::State<'_, Arc<Gui>>, key: String, user: bool) -> Res<()> {
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    let inst = g.client.data().instance(&p.instance_id);
+    let dir = if user {
+        es_client::state::user_dir(&inst)
+    } else {
+        es_client::state::game_dir(&inst)
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener)
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn run(data_dir: Option<std::path::PathBuf>) {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(move |app| {
+            let client = tauri::async_runtime::block_on(Client::open(DataDir::resolve(data_dir)))?;
+            app.manage(Arc::new(Gui {
+                client,
+                prepared: Mutex::new(HashMap::new()),
+            }));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            list_gateways,
+            gateway_status,
+            add_gateway,
+            remove_gateway,
+            change_list,
+            optional_items,
+            set_optional,
+            prepare_launch,
+            launch,
+            user_mods,
+            add_user_mod,
+            remove_user_mod,
+            force_user_mod,
+            open_folder
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to run the End Ship GUI");
+}
