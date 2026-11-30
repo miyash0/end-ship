@@ -1,6 +1,12 @@
 //! es-client: End Ship の処理の中身（開通、同期、Prism の取得と起動）。
 
+mod client;
 pub mod db;
+mod error;
 pub mod gateway;
 pub mod paths;
 pub mod secrets;
+pub mod version;
+
+pub use client::{AddResult, Client};
+pub use error::Error;
