@@ -1179,6 +1179,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "es-e2e"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "es-api",
+ "es-client",
+ "es-core",
+ "es-modrinth",
+ "es-server",
+ "tempfile",
+ "tokio",
+ "zip",
+]
+
+[[package]]
 name = "es-jar"
 version = "0.1.0"
 dependencies = [
