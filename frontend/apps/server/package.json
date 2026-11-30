@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@end-ship/i18n": "workspace:*",
+    "@end-ship/api-types": "workspace:*",
     "@end-ship/ui": "workspace:*",
     "react": "19.1.0",
     "react-dom": "19.1.0"

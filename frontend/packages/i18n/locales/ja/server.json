@@ -1,5 +1,112 @@
 {
   "servers": {
-    "title": "サーバ"
+    "title": "サーバ",
+    "register": "サーバを登録",
+    "empty": "登録はまだありません",
+    "name": "名前",
+    "gatewayId": "Gateway ID",
+    "version": "バージョン",
+    "mods": "MOD",
+    "state": "状態",
+    "published": "公開中",
+    "disabled": "無効",
+    "pending": "未公開あり",
+    "rev": "rev {{rev}}"
+  },
+  "register": {
+    "title": "サーバを登録",
+    "lead": "Gateway と同じ機械にある Minecraft サーバのディレクトリを指定します。",
+    "id": "Gateway ID（英小文字・数字・-）",
+    "dir": "サーバのディレクトリ（絶対パス）",
+    "name": "表示名",
+    "address": "サーバのアドレス（任意）",
+    "detect": "バージョンを検出",
+    "detected": "検出: Minecraft {{mc}} · {{loader}} {{lv}}",
+    "notDetected": "検出できませんでした",
+    "submit": "登録"
+  },
+  "detail": {
+    "back": "サーバ",
+    "summary": "Minecraft {{mc}} · {{loader}} {{lv}} · rev {{rev}} 公開中",
+    "pending": "rev {{rev}} はサーバに書き込み済みで、まだ公開していません。",
+    "pendingHint": "サーバを再起動してから公開してください。",
+    "publish": "公開",
+    "discard": "破棄",
+    "tabs": { "mods": "MOD", "connect": "接続", "settings": "設定" }
+  },
+  "mods": {
+    "addPlaceholder": "Modrinth の URL か名前で追加",
+    "add": "追加",
+    "optionalAdd": "任意 MOD として追加",
+    "mod": "MOD",
+    "kind": "種別",
+    "server": "サーバ",
+    "client": "クライアント",
+    "version": "バージョン",
+    "required": "必須",
+    "optional": "任意",
+    "dependency": "依存（{{req}}）",
+    "needed": "必要",
+    "notNeeded": "不要",
+    "remove": "削除",
+    "requiredToggle": "必須にする",
+    "empty": "MOD はまだありません"
+  },
+  "preview": {
+    "title": "変更の確認",
+    "range": "rev {{from}} → 新しいリビジョン",
+    "added": "追加",
+    "updated": "更新",
+    "removed": "削除",
+    "modified": "属性を変更",
+    "dependency": "依存",
+    "clientOnly": "クライアントのみ",
+    "targetChanged": "Minecraft / Loader のバージョンが変わります",
+    "serverNote": "サーバに書き込むのは {{count}} 個（クライアント専用の MOD は書き込みません）。サーバの再起動後に有効になります。",
+    "publishNow": "すぐに公開する",
+    "publishHint": "オフにすると書き込みだけを行います。サーバを再起動してから公開してください。",
+    "apply": "反映",
+    "cancel": "キャンセル",
+    "noChanges": "変更はありません"
+  },
+  "connect": {
+    "publicUrl": "公開 URL",
+    "publicUrlHint": "End Ship からアクセスできる URL。接続コードに入ります",
+    "code": "接続コード",
+    "issued": "発行済み",
+    "lastUsed": "最終使用 {{at}}",
+    "neverUsed": "未使用",
+    "rotate": "作り直す",
+    "rotateConfirm": "接続コードを作り直すと、いまのコードで開通した End Ship は接続できなくなります。作り直しますか？",
+    "address": "サーバのアドレス",
+    "optional": "任意",
+    "save": "保存"
+  },
+  "code": {
+    "title": "接続コード",
+    "lead": "End Ship の利用者に共有してください。",
+    "once": "この画面を閉じると二度と表示できません。",
+    "copy": "コピー"
+  },
+  "settings": {
+    "enabled": "有効",
+    "enabledHint": "オフにすると、End Ship から同期も起動もできなくなります",
+    "message": "無効時のメッセージ",
+    "messagePlaceholder": "例: MOD の入れ替え作業中です",
+    "dir": "サーバのディレクトリ",
+    "version": "バージョン",
+    "delete": "このサーバの登録を削除",
+    "deleteHint": "サーバ上のファイルは既定では残ります",
+    "deleteTitle": "登録の削除",
+    "deleteLead": "確認のため Gateway ID（{{id}}）を入力してください。",
+    "purge": "Gateway が置いたファイルも削除する",
+    "deleteSubmit": "削除"
+  },
+  "common": {
+    "close": "閉じる",
+    "back": "戻る",
+    "loading": "読み込み中…",
+    "error": "エラー: {{message}}",
+    "loginExpired": "ログインの期限が切れました。`end-ship-gateway gui` で新しい URL を表示してください。"
   }
 }

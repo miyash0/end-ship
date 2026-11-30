@@ -1,0 +1,125 @@
+/* 管理画面の配置（docs/mock/gateway.html から） */
+.wrap {
+  min-height: 100vh;
+  background: var(--bg);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 40px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.body {
+  padding: 32px 40px;
+  max-width: 1080px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.tw {
+  overflow-x: auto;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+.tabs {
+  display: flex;
+  gap: 28px;
+  margin: 20px 0 16px;
+}
+.tabs a {
+  color: var(--muted);
+}
+.tabs a:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+.tabs a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.toolbar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.toolbar input[type="text"] {
+  width: min(360px, 100%);
+}
+.notice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--bg2);
+  border-radius: 8px;
+}
+.notice-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.fields {
+  display: grid;
+  gap: 24px;
+  max-width: 760px;
+}
+.field {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.field .lab {
+  color: var(--muted);
+}
+.field-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.form {
+  display: grid;
+  gap: 8px;
+}
+td.act {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+td.act > * {
+  vertical-align: middle;
+}
+@media (max-width: 760px) {
+  .body {
+    padding: 24px 16px;
+  }
+  .top {
+    padding: 16px;
+  }
+  .field {
+    grid-template-columns: 1fr;
+  }
+}
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+button.link:hover {
+  text-decoration: underline;
+}

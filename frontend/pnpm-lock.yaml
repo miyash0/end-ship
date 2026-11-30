@@ -72,6 +72,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@end-ship/api-types':
+        specifier: workspace:*
+        version: link:../../packages/api-types
       '@end-ship/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
