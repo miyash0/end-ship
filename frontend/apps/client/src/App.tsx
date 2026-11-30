@@ -1,3 +1,6 @@
+import { useTranslation } from "@end-ship/i18n";
+
 export function App() {
-  return <h1>Gateway</h1>;
+  const { t } = useTranslation();
+  return <h1>{t("client:gateways.title")}</h1>;
 }

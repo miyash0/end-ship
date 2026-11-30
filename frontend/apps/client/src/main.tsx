@@ -1,6 +1,10 @@
+import "@end-ship/ui/tokens.css";
+import { initI18n } from "@end-ship/i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+
+initI18n();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root not found");

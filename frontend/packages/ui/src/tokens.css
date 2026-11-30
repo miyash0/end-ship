@@ -1,0 +1,63 @@
+/* 色と文字サイズのトークン（docs/mock/base.css から移したもの） */
+:root {
+  --fs-l: 20px;
+  --fs-m: 14px;
+  --fs-s: 12px;
+  --bg: #ffffff;
+  --bg2: #f6f6f5;
+  --text: #1c1c1e;
+  --muted: #6b6b70;
+  --faint: #a3a3a8;
+  --line: #e2e2e0;
+  --accent: #2f6bd8;
+  --accent-text: #ffffff;
+  --accent-soft: #eaf0fc;
+  --warn: #a15c00;
+  --danger: #c0392b;
+  --ok: #1f7a45;
+  --add: #e7f6ec;
+  --del: #fdecea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1b1d;
+    --bg2: #232326;
+    --text: #ececee;
+    --muted: #9a9aa2;
+    --faint: #66666d;
+    --line: #3a3a3e;
+    --accent: #7ea2ff;
+    --accent-text: #0f1530;
+    --accent-soft: #232c45;
+    --warn: #f0b35a;
+    --danger: #ff7b6b;
+    --ok: #6fd39b;
+    --add: #15301f;
+    --del: #3a1c19;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1b1d;
+  --bg2: #232326;
+  --text: #ececee;
+  --muted: #9a9aa2;
+  --faint: #66666d;
+  --line: #3a3a3e;
+  --accent: #7ea2ff;
+  --accent-text: #0f1530;
+  --accent-soft: #232c45;
+  --warn: #f0b35a;
+  --danger: #ff7b6b;
+  --ok: #6fd39b;
+  --add: #15301f;
+  --del: #3a1c19;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  font-size: var(--fs-m);
+  line-height: 1.6;
+}
