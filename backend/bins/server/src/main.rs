@@ -5,6 +5,7 @@ mod client;
 mod commands;
 mod output;
 mod serve;
+mod service;
 mod ui;
 
 use std::process::ExitCode;

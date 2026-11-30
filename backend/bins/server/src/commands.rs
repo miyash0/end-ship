@@ -32,6 +32,7 @@ pub async fn run(cli: Cli) -> CmdResult {
             Ok(())
         }
         Command::Config(c) => config(&g, &data, c).await,
+        Command::Service(s) => crate::service::handle(s, g.data_dir.clone()),
         other => {
             let c = AdminClient::new(&data)?;
             admin(&g, &c, other).await
@@ -891,7 +892,8 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
         Command::Serve { .. }
         | Command::Version
         | Command::Completions { .. }
-        | Command::Config(_) => unreachable!(),
+        | Command::Config(_)
+        | Command::Service(_) => unreachable!(),
     }
     Ok(())
 }

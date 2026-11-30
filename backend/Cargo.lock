@@ -1274,6 +1274,7 @@ dependencies = [
  "axum",
  "clap",
  "clap_complete",
+ "directories",
  "es-api",
  "es-core",
  "es-modrinth",

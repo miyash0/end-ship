@@ -68,6 +68,9 @@ pub enum Command {
         #[arg(long)]
         no_open: bool,
     },
+    /// OS のサービスとして登録する
+    #[command(subcommand)]
+    Service(ServiceCmd),
     /// 設定
     #[command(subcommand)]
     Config(ConfigCmd),
@@ -321,5 +324,39 @@ pub enum FileCmd {
         paths: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Platform {
+    Linux,
+    Macos,
+    Windows,
+}
+
+#[derive(Subcommand)]
+pub enum ServiceCmd {
+    /// 登録して起動する（Linux: systemd、Mac: launchd、Windows: タスク スケジューラ）
+    Install {
+        /// 書き込む内容を表示するだけ
+        #[arg(long)]
+        print: bool,
+        /// 対象の OS（--print で別の OS の定義を見るとき）
+        #[arg(long, value_enum)]
+        platform: Option<Platform>,
+        /// systemd のユーザのサービスにする
+        #[arg(long)]
+        user: bool,
+        /// システムのサービスを動かすユーザ（MC サーバと同じユーザ）
+        #[arg(long)]
+        run_as: Option<String>,
+    },
+    Uninstall {
+        #[arg(long)]
+        user: bool,
+    },
+    Status {
+        #[arg(long)]
+        user: bool,
     },
 }
