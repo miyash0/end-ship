@@ -59,6 +59,10 @@ impl FileAction {
 /// file-sync 4.3 の判定
 fn decide(i: &es_core::Item, st: &State, instance: &Path) -> FileAction {
     let abs = state::game_dir(instance).join(&i.path);
+    // フォルダなどファイルでないものがあれば触らない
+    if abs.exists() && !abs.is_file() {
+        return FileAction::Keep;
+    }
     let current = if abs.is_file() {
         sha512_of(&abs).ok()
     } else {
@@ -69,7 +73,11 @@ fn decide(i: &es_core::Item, st: &State, instance: &Path) -> FileAction {
         .file
         .as_ref()
         .is_some_and(|f| f.policy == es_core::SyncPolicy::Always);
-    let rec = st.files.get(&i.item_id);
+    // 登録し直されて item_id が変わっても、同じパスの記録を引き継ぐ
+    let rec = st
+        .files
+        .get(&i.item_id)
+        .or_else(|| st.files.values().find(|f| f.path == i.path));
     if always {
         return if current.as_ref() == Some(new) {
             if rec.is_some() {
@@ -141,6 +149,12 @@ pub fn plan(
 ) -> Result<SyncPlan> {
     for i in &m.items {
         validate_item_path(i.kind, &i.path).map_err(|e| Error::InvalidManifest(e.to_string()))?;
+        if i.hashes.sha512.len() != 128 || !i.hashes.sha512.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Error::InvalidManifest(format!(
+                "{} has an invalid sha512",
+                i.item_id
+            )));
+        }
     }
     let managed = state::managed_dir(instance);
     let mut p = SyncPlan {
@@ -347,6 +361,17 @@ fn apply_files(
             deleted_by_user: deleted,
         };
         st.conflicts.retain(|c| c.item_id != i.item_id);
+        // 同じパスの古い記録（別の item_id）を新しい item_id に付け替える
+        if !st.files.contains_key(&i.item_id)
+            && let Some(old) = st
+                .files
+                .iter()
+                .find(|(_, f)| f.path == i.path)
+                .map(|(k, _)| k.clone())
+        {
+            let rec = st.files.remove(&old).expect("found");
+            st.files.insert(i.item_id.clone(), rec);
+        }
         match action {
             FileAction::Place | FileAction::Overwrite => {
                 if *action == FileAction::Overwrite && abs.exists() {
@@ -380,14 +405,13 @@ fn apply_files(
             FileAction::Keep => {}
         }
     }
-    // 配布されなくなったファイルは、ファイルを残して記録だけ外す
+    // 配布されなくなったファイルはそのまま残し、記録も残す（また配られたときに判断を引き継ぐ）
     let still: BTreeSet<&ItemId> = m
         .items
         .iter()
         .filter(|i| i.kind == ItemKind::File && selected.contains(&i.item_id))
         .map(|i| &i.item_id)
         .collect();
-    st.files.retain(|id, _| still.contains(id));
     st.conflicts.retain(|c| still.contains(&c.item_id));
     st.save(instance)?;
     Ok(st)

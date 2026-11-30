@@ -53,6 +53,7 @@
   "client.diff.by_me": { "ja": "自分が変更" },
   "client.diff.by_both": { "ja": "両方が変更" },
   "client.diff.take": { "ja": "Gateway の方（+）を使いますか？ [y/N]" },
+  "client.diff.none": { "ja": "未解決の差分はありません。" },
   "client.diff.resolved": { "ja": "%{path} を保存しました。" },
   "client.doctor.prism_ok": { "ja": "Prism Launcher %{version}: 取得済み" },
   "client.doctor.prism_missing": { "ja": "Prism Launcher: 未取得（初回の launch で取得します）" },

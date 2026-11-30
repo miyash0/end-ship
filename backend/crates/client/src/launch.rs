@@ -425,7 +425,10 @@ impl Client {
         for c in &st.conflicts {
             let mine =
                 std::fs::read(crate::state::game_dir(&inst).join(&c.path)).unwrap_or_default();
-            let theirs = std::fs::read(crate::state::incoming_dir(&inst).join(&c.path))?;
+            // 新しい版が無くなっていれば、その衝突は飛ばす（次の同期で作り直される）
+            let Ok(theirs) = std::fs::read(crate::state::incoming_dir(&inst).join(&c.path)) else {
+                continue;
+            };
             let base = std::fs::read(crate::state::base_dir(&inst).join(&c.path)).ok();
             let text =
                 crate::diff::is_text(&c.path, &mine) && crate::diff::is_text(&c.path, &theirs);
@@ -469,7 +472,8 @@ impl Client {
             Resolution::All(crate::diff::Side::Mine) => None,
             Resolution::All(crate::diff::Side::Theirs) => Some(theirs.clone()),
             Resolution::Hunks(choices) => {
-                let mine = std::fs::read_to_string(&target).unwrap_or_default();
+                let mine = std::fs::read_to_string(&target)
+                    .map_err(|e| Error::Io(format!("{}: {e}", c.path)))?;
                 let t = String::from_utf8(theirs.clone())
                     .map_err(|_| Error::Io("not a text file".into()))?;
                 Some(crate::diff::merge(&mine, &t, &choices).into_bytes())

@@ -595,6 +595,9 @@ async fn conflicts(g: &Global, c: &Client, key: &str, mode: OnConflict) -> CmdRe
     use std::io::{BufRead, IsTerminal, Write};
     let list = c.conflicts(key).await.ex()?;
     if list.is_empty() {
+        if mode == OnConflict::Ask && !g.quiet && !g.json {
+            println!("{}", t!("client.diff.none"));
+        }
         return Ok(());
     }
     let ask = |q: &str| -> Result<bool, Exit> {

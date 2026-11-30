@@ -117,7 +117,18 @@ export function App() {
       {dialog?.kind === "diff" && (
         <DiffModal
           gwKey={dialog.key}
-          onLater={close}
+          onLater={() => {
+            // あとで: 自分の版のまま起動し、差分は次の機会に選ぶ
+            const key = dialog.key;
+            started(key);
+            api
+              .launch(key, false)
+              .then(() => finished(key))
+              .catch((e) => {
+                finished(key);
+                setError(errorMessage(t, e));
+              });
+          }}
           onDone={() => {
             const key = dialog.key;
             started(key);

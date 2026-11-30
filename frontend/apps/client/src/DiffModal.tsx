@@ -21,7 +21,10 @@ export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: (
   useEffect(() => {
     // 既定: 自分が変えた箇所は自分の方、それ以外は Gateway の方
     if (c)
-      setChoices(c.binary ? ["theirs"] : c.hunks.map((h) => (h.by === "me" ? "mine" : "theirs")));
+      // Gateway だけが変えた箇所は Gateway の方、それ以外（自分・両方・バイナリ）は自分の方
+      setChoices(
+        c.binary ? ["mine"] : c.hunks.map((h) => (h.by === "gateway" ? "theirs" : "mine")),
+      );
   }, [c]);
   if (!list && !error) return null;
   const next = async () => {
@@ -72,7 +75,7 @@ export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: (
             </span>
             <Seg
               name="whole"
-              value={choices[0] ?? "theirs"}
+              value={choices[0] ?? "mine"}
               onChange={(v) => setChoices([v])}
               options={[
                 { value: "mine", label: t("diff.mine") },

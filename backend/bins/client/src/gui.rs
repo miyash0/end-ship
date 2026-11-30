@@ -412,7 +412,7 @@ async fn launch(
             .map_err(err)?;
     }
     // 設定ファイルの差分が残っていれば、選んでもらってから起動する
-    if !g.client.conflicts(&key).await.map_err(err)?.is_empty() {
+    if sync && !g.client.conflicts(&key).await.map_err(err)?.is_empty() {
         return Err("conflicts".into());
     }
     emit("launching", 0, 0, None);

@@ -137,3 +137,58 @@ async fn unsafe_file_paths_are_rejected() {
         Err(es_client::Error::InvalidManifest(_))
     ));
 }
+
+#[tokio::test]
+async fn a_file_re_added_under_a_new_id_keeps_the_players_decisions() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let inst = t.path();
+    g.set_manifest(
+        1,
+        vec![
+            g.file_item("a", "config/a.txt", b"v1\n", SyncPolicy::Once),
+            g.file_item("b", "config/b.txt", b"v1\n", SyncPolicy::Once),
+        ],
+    );
+    run(&g, inst).await.unwrap();
+    std::fs::remove_file(inst.join("minecraft/config/a.txt")).unwrap();
+    run(&g, inst).await.unwrap();
+    // 管理者が削除して登録し直した（新しい item_id）
+    g.set_manifest(
+        2,
+        vec![
+            g.file_item("a2", "config/a.txt", b"v2\n", SyncPolicy::Once),
+            g.file_item("b2", "config/b.txt", b"v2\n", SyncPolicy::Once),
+        ],
+    );
+    let st = run(&g, inst).await.unwrap();
+    assert_eq!(
+        read(inst, "config/a.txt"),
+        None,
+        "deleted file must not come back"
+    );
+    assert_eq!(
+        read(inst, "config/b.txt").as_deref(),
+        Some("v2\n"),
+        "unchanged file is simply replaced"
+    );
+    assert!(st.conflicts.is_empty());
+}
+
+#[tokio::test]
+async fn a_directory_at_the_target_does_not_stop_the_sync() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let inst = t.path();
+    std::fs::create_dir_all(inst.join("minecraft/config/a.txt")).unwrap();
+    g.set_manifest(
+        1,
+        vec![
+            g.file_item("a", "config/a.txt", b"v1\n", SyncPolicy::Always),
+            g.file_item("b", "config/b.txt", b"v1\n", SyncPolicy::Once),
+        ],
+    );
+    let st = run(&g, inst).await.unwrap();
+    assert_eq!(st.revision, 1);
+    assert_eq!(read(inst, "config/b.txt").as_deref(), Some("v1\n"));
+}

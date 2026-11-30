@@ -197,6 +197,7 @@ test("conflicting config files are chosen hunk by hunk before starting", async (
       hunks: [
         { line: 12, mine: ["minimapSize:0"], theirs: ["minimapSize:2"], by: "gateway" },
         { line: 27, mine: ["zoomKey:c"], theirs: ["zoomKey:z"], by: "me" },
+        { line: 40, mine: ["a:1"], theirs: ["a:2"], by: "both" },
       ],
     },
   ];
@@ -216,7 +217,7 @@ test("conflicting config files are chosen hunk by hunk before starting", async (
   await waitFor(() => expect(calls.some((c) => c.cmd === "resolve_conflict")).toBe(true));
   expect(calls.find((c) => c.cmd === "resolve_conflict")?.args?.resolution).toEqual({
     kind: "hunks",
-    choices: ["theirs", "mine"],
+    choices: ["theirs", "mine", "mine"],
   });
   await waitFor(() =>
     expect(calls.filter((c) => c.cmd === "launch").map((c) => c.args?.sync)).toEqual([true, false]),

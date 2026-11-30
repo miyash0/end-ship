@@ -301,12 +301,33 @@ impl<S: ModSource + 'static> App<S> {
                     {
                         return Err(Error::not_found("file_not_found", "upload the file first"));
                     }
-                    if entries.iter().any(|e| {
+                    let policy_s = if policy == SyncPolicy::Always {
+                        "always"
+                    } else {
+                        "once"
+                    };
+                    // 同じパスはその登録の中身を差し替える（item_id を変えず、End Ship の記録を引き継ぐ）
+                    if let Some(e) = entries.iter_mut().find(|e| {
                         e.kind == "file" && e.folder_path.as_deref() == Some(path.as_str())
                     }) {
-                        return Err(Error::conflict(
-                            "already_added",
-                            format!("{path} is already distributed"),
+                        e.current_sha512 = Some(sha512);
+                        e.policy = Some(policy_s.into());
+                        e.requirement = requirement;
+                        continue;
+                    }
+                    // ファイルとフォルダが重なるパスは受け付けない
+                    let overlaps = entries
+                        .iter()
+                        .filter(|e| e.kind == "file")
+                        .filter_map(|e| e.folder_path.as_deref())
+                        .any(|other| {
+                            path.starts_with(&format!("{other}/"))
+                                || other.starts_with(&format!("{path}/"))
+                        });
+                    if overlaps {
+                        return Err(Error::bad_request(
+                            "invalid_path",
+                            format!("{path} overlaps another distributed file"),
                         ));
                     }
                     let mut e = EntryRow::modrinth(&new_entry_id(), "", requirement);

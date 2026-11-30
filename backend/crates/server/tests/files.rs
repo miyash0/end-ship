@@ -47,15 +47,6 @@ async fn files_are_distributed_but_not_written_to_the_server() {
 
     let e = env
         .app
-        .change(
-            "s",
-            req(vec![add_file(&up.sha512, "config/xaerominimap.txt")]),
-        )
-        .await
-        .unwrap_err();
-    assert_eq!(e.code, "already_added");
-    let e = env
-        .app
         .change("s", req(vec![add_file(&up.sha512, "config/../../x")]))
         .await
         .unwrap_err();
@@ -77,4 +68,44 @@ async fn files_are_distributed_but_not_written_to_the_server() {
         .await
         .unwrap();
     assert!(env.app.manifest("s").await.unwrap().items.is_empty());
+}
+
+#[tokio::test]
+async fn adding_a_file_at_an_existing_path_replaces_it_and_keeps_the_item() {
+    let env = setup().await;
+    register(&env, "s").await;
+    let a = env
+        .app
+        .upload_file("a.txt", b"v1\n".to_vec())
+        .await
+        .unwrap();
+    env.app
+        .change("s", req(vec![add_file(&a.sha512, "config/a.txt")]))
+        .await
+        .unwrap();
+    let id = env.app.manifest("s").await.unwrap().items[0]
+        .item_id
+        .clone();
+    let b = env
+        .app
+        .upload_file("a.txt", b"v2\n".to_vec())
+        .await
+        .unwrap();
+    let r = env
+        .app
+        .change("s", req(vec![add_file(&b.sha512, "config/a.txt")]))
+        .await
+        .unwrap();
+    assert_eq!(r.preview.updated.len(), 1);
+    let m = env.app.manifest("s").await.unwrap();
+    assert_eq!(m.items.len(), 1);
+    assert_eq!(m.items[0].item_id, id);
+    assert_eq!(m.items[0].hashes.sha512, b.sha512);
+    // フォルダとファイルが重なるパスは登録できない
+    let e = env
+        .app
+        .change("s", req(vec![add_file(&b.sha512, "config/a.txt/b")]))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_path");
 }
