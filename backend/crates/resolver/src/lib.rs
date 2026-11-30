@@ -24,6 +24,9 @@ pub enum Entry {
 pub struct ResolveRequest {
     pub target: Target,
     pub entries: Vec<Entry>,
+    /// 前のロックファイルで選ばれていた版（project ID → version ID）。
+    /// 互換性があればそのまま使い、勝手に更新しない（config-change 3.2）
+    pub locked: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
@@ -245,7 +248,14 @@ async fn resolve_once<S: ModSource>(
                 Err(SourceError::NotFound(_)) => return Err(no_version(&project.id)),
                 Err(e) => return Err(e.into()),
             },
-            (None, None) => {
+            (None, None) => 'pick: {
+                if let Some(lv) = req.locked.get(&project.id)
+                    && let Ok(v) = src.version(lv).await
+                    && v.project_id == project.id
+                    && compatible(&v, &loaders, mc)
+                {
+                    break 'pick v;
+                }
                 let vs = src.versions(&project.id, &loaders, mc).await?;
                 pick_version(
                     vs.into_iter()
