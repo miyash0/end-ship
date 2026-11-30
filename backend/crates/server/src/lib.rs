@@ -7,6 +7,7 @@ pub mod config;
 pub mod db;
 pub mod detect;
 pub mod error;
+pub mod http;
 pub mod install;
 pub mod paths;
 pub mod store;
