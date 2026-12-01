@@ -8,7 +8,8 @@ export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: (
   const { t } = useTranslation("client");
   const [list, setList] = useState<Conflict[] | null>(null);
   const [index, setIndex] = useState(0);
-  const [choices, setChoices] = useState<Side[]>([]);
+  // ファイル（item_id）ごとに、利用者が選び直した結果だけを持つ
+  const [picked, setPicked] = useState<Record<string, Side[]>>({});
   const [error, setError] = useState<string | null>(null);
   const { gwKey } = props;
   useEffect(() => {
@@ -18,14 +19,16 @@ export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: (
       .catch((e) => setError(errorMessage(t, e)));
   }, [gwKey, t]);
   const c = list?.[index];
-  useEffect(() => {
-    // 既定: 自分が変えた箇所は自分の方、それ以外は Gateway の方
-    if (c)
-      // Gateway だけが変えた箇所は Gateway の方、それ以外（自分・両方・バイナリ）は自分の方
-      setChoices(
-        c.binary ? ["mine"] : c.hunks.map((h) => (h.by === "gateway" ? "theirs" : "mine")),
-      );
-  }, [c]);
+  // 既定は描画の時点で決める（後から入れると、最初の描画で全部 Gateway の方が表示され、
+  // その間に選んだものも失われる）。
+  // Gateway だけが変えた箇所は Gateway の方、それ以外（自分・両方・バイナリ）は自分の方
+  const choices: Side[] = c
+    ? (picked[c.item_id] ??
+      (c.binary ? ["mine"] : c.hunks.map((h) => (h.by === "gateway" ? "theirs" : "mine"))))
+    : [];
+  const setChoices = (v: Side[]) => {
+    if (c) setPicked((m) => ({ ...m, [c.item_id]: v }));
+  };
   if (!list && !error) return null;
   const next = async () => {
     if (!c) return;

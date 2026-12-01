@@ -462,3 +462,36 @@ test("the list picks up a renamed server from the status check", async () => {
   expect(await screen.findByText("新しい名前")).toBeInTheDocument();
   expect(screen.queryByText("みんなのサバイバル")).toBeNull();
 });
+
+test("the next conflicting file starts from its own defaults", async () => {
+  handlers.optional_items = () => [];
+  let launches = 0;
+  handlers.launch = () => {
+    launches++;
+    if (launches === 1) throw "conflicts";
+    return null;
+  };
+  const file = (id: string, by: string) => ({
+    item_id: id,
+    path: `config/${id}.txt`,
+    binary: false,
+    mine_size: 1,
+    theirs_size: 1,
+    hunks: [{ line: 1, mine: ["a"], theirs: ["b"], by }],
+  });
+  handlers.conflicts = () => [file("custom:a", "me"), file("custom:b", "gateway")];
+  handlers.resolve_conflict = () => null;
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  fireEvent.click(firstPlay());
+  await screen.findByRole("dialog", { name: "この内容で起動します" });
+  fireEvent.click(lastPlay());
+  await screen.findByRole("dialog", { name: "設定ファイルが更新されました" });
+  expect(screen.getByRole("radio", { name: "自分" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "この内容で続ける" }));
+  await waitFor(() => expect(screen.getByRole("radio", { name: "Gateway" })).toBeChecked());
+  expect(calls.find((c) => c.cmd === "resolve_conflict")?.args?.resolution).toEqual({
+    kind: "hunks",
+    choices: ["mine"],
+  });
+});
