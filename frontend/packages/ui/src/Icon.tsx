@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** 意味が広く知られた操作のアイコン（docs/mock の symbol から） */
+/** 意味が広く知られた操作のアイコン */
 const paths: Record<string, ReactNode> = {
   check: <path d="M20 6 9 17l-5-5" />,
   plus: <path d="M5 12h14M12 5v14" />,

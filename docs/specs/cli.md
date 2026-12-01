@@ -1,0 +1,68 @@
+# コマンドライン
+
+## 共通
+
+| 選択肢 | 意味 |
+|---|---|
+| `--data-dir <path>` | データディレクトリ |
+| `--json` | 一覧・状態・プレビューを JSON で出す |
+| `-y` / `--yes` | 確認を省く |
+| `-v` / `-q` | 出力を増やす・減らす |
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 成功 |
+| 1 | 失敗 |
+| 2 | 引数の誤り |
+| 3 | プレイヤーやサーバ管理者の判断が必要で止まった（対話できない端末での確認、未解決の設定ファイルの差分） |
+
+- メッセージは日本語。ログとエラーコードは英語
+- `completions <shell>` でシェル補完を出す。`version` で版と新しい版の知らせを出す
+
+## End Ship（`end-ship`）
+
+引数なしで GUI を開く。`<gw>` は表示名・Gateway ID・プロファイルの key で指定し、プロファイルが 1 つなら省ける。
+
+| コマンド | 内容 |
+|---|---|
+| `gateway add <connection-code>` | 追加する。`--url --id --token-stdin` で個別に指定、`--name` で表示名 |
+| `gateway list` | 一覧（表示名、Gateway が付けた名前、Gateway ID、対象バージョン、同期済みのリビジョン、エンドポイント URL）。`--json` には MOD の数も入る |
+| `gateway set <gw> --url … --name …` | エンドポイント URL と表示名を変える。どちらかが必要。`--no-verify` で確認を省く |
+| `gateway token <gw>` | token を標準入力から読んで差し替える。`--no-verify` で確認を省く |
+| `gateway remove <gw>` | プロファイル、インスタンス、token を削除する |
+| `status <gw>` | 同期済みのリビジョン、Gateway のリビジョン、構成の変更の数 |
+| `sync <gw>` | 同期だけ行う |
+| `launch <gw>` | 同期してから起動する。`--offline`、`--no-sync`、`--on-conflict` |
+| `diff <gw>` | 未解決の設定ファイルの差分を解決する |
+| `optional list <gw>` | 任意 MOD と状態 |
+| `optional enable / disable / remove [<gw>] <item>...` | 有効・無効・入れていないにする |
+| `usermod list <gw>` | ユーザ MOD と判定 |
+| `usermod add / remove [<gw>] <jar>` | ユーザ MOD を追加・削除する |
+| `usermod enable / disable [<gw>] <file>` | 自分で無効にした印を外す・付ける |
+| `usermod force [<gw>] <file> [--off]` | 「それでも使う」を付ける・外す |
+| `mods <gw>` | 必須・任意・ユーザ MOD の一覧（版、状態、依存先、使っている MOD） |
+| `open <gw>` | インスタンスのフォルダを開く |
+| `doctor` | Prism、OS の資格情報ストア、各 Gateway への接続を確かめる |
+
+`<item>` は項目の ID、Modrinth の project ID、項目の名前で指定する。
+
+## Gateway（`end-ship-gateway`）
+
+| コマンド | 内容 |
+|---|---|
+| `serve` | 常駐する。`--listen`、`--admin-listen` |
+| `gui` | 管理画面のログイン URL を出してブラウザで開く。`--no-open` |
+| `service install / uninstall / status` | OS のサービスとして登録する（[gateway-process.md](gateway-process.md)） |
+| `config show / set <key> <value>` | 設定 |
+| `list` / `show <ID>` | 登録の一覧・詳細 |
+| `register` / `set` / `enable` / `disable` / `unregister` / `detect` / `retarget` | 登録の操作（[gateway-registration.md](gateway-registration.md)） |
+| `token rotate / show <ID>` | token |
+| `mod list / add / upload / remove / set / outdated / update` | MOD（[gateway-mod-config.md](gateway-mod-config.md)） |
+| `file list / add / remove` | 配布ファイル |
+| `publish <ID>` / `discard <ID>` | 書き込み済みのリビジョンを公開・破棄する |
+| `revision list / rollback` | リビジョン |
+| `untracked list / import / restore` | 管理外のファイル（[gateway-server-mods.md](gateway-server-mods.md)） |
+
+- `serve`・`service`・`config`・`version`・`completions` 以外のコマンド（`gui` を含む）は、動いている `serve` の管理 API を通して操作する。`serve` が動いていなければエラーにする
+- `config` は、`serve` が動いていれば管理 API を通し、動いていなければ設定ファイルを直接読み書きする。`listen` と `admin_listen` の変更は、`serve` を起動し直すと使われる
+- 構成を変えるコマンドは、プレビューを出して確認を求める。`--write-only` で公開せずに書き込みだけ行う
