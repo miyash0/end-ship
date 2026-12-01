@@ -7,5 +7,5 @@ fn version_runs_without_display() {
         .env_remove("WAYLAND_DISPLAY")
         .assert()
         .success()
-        .stdout("end-ship 0.1.0\n");
+        .stdout(format!("end-ship {}\n", env!("CARGO_PKG_VERSION")));
 }

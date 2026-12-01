@@ -5,7 +5,7 @@ fn version_prints_name_and_version() {
         .arg("version")
         .assert()
         .success()
-        .stdout("end-ship-gateway 0.1.0\n");
+        .stdout(format!("end-ship-gateway {}\n", env!("CARGO_PKG_VERSION")));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -30,7 +30,8 @@ async fn version_reports_a_newer_release_and_never_fails_offline() {
     assert!(out.status.success());
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(
-        s.starts_with("end-ship-gateway 0.1.0\n") && s.contains("9.9.9"),
+        s.starts_with(&format!("end-ship-gateway {}\n", env!("CARGO_PKG_VERSION")))
+            && s.contains("9.9.9"),
         "{s}"
     );
     let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("end-ship-gateway"))
