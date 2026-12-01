@@ -12,11 +12,48 @@ export type GatewayRow = {
   base_url: string;
   target: Target;
   local_revision: number;
-  optional_total: number;
-  optional_selected: number;
-  user_total: number;
-  user_enabled: number;
+  counts: ModCounts;
 };
+export type Count = { local: number; explicit: number; deps: number };
+export type ModCounts = {
+  /** null = 一度も同期していない */
+  required: Count | null;
+  optional: Count | null;
+  user_enabled: number;
+  user_total: number;
+  required_stale: boolean;
+  optional_stale: boolean;
+};
+export type ModState =
+  | { state: "present" | "pending" | "on" | "kept" | "off" }
+  | { state: "kept_because_used"; detail: string[] }
+  | { state: "enabled" | "forced" | "user_disabled" }
+  | { state: "auto_disabled"; detail: string }
+  | { state: "forced"; detail: string };
+export type ModView = {
+  /** item_id。ユーザ MOD はファイル名 */
+  id: string;
+  title: string;
+  version: string | null;
+  mod_id: string | null;
+  dependency: boolean;
+  state: ModState;
+  tags: string[];
+  comment: string | null;
+  extra: number;
+  depends_on: string[];
+  used_by: string[];
+};
+export type Inspector = {
+  /** false なら前回同期時の構成 */
+  live: boolean;
+  counts: ModCounts;
+  kept_bytes: number;
+  required: ModView[];
+  optional: ModView[];
+  user: ModView[];
+};
+export type OptionalState = "on" | "kept" | "off";
 export type RemoteDetails = {
   enabled: boolean;
   disabled_message: string | null;
@@ -44,6 +81,10 @@ export type Status = {
   message: string | null;
   /** 確認のときに Gateway から受け取り直した表示名 */
   server_name?: string;
+  /** Gateway の最新の構成で必須 MOD が変わっている */
+  required_stale?: boolean;
+  /** 最新の構成で任意 MOD が変わっている、またはインストールの予約が残っている */
+  optional_stale?: boolean;
 };
 export type ChangeEntry = {
   kind: "added" | "updated" | "removed";
@@ -67,11 +108,6 @@ export type Plan = {
   free_bytes: number | null;
   first_launch: boolean;
 };
-export type UserModState =
-  | { state: "enabled" }
-  | { state: "disabled"; reason: string }
-  | { state: "forced"; reason: string };
-export type UserMod = { file_name: string; mod_id: string | null; state: UserModState };
 export type Side = "mine" | "theirs";
 export type Hunk = {
   line: number;
@@ -116,7 +152,11 @@ export const api = {
   conflicts: (key: string) => invoke<Conflict[]>("conflicts", { key }),
   resolve: (key: string, itemId: string, resolution: Resolution) =>
     invoke<void>("resolve_conflict", { key, itemId, resolution }),
-  userMods: (key: string) => invoke<UserMod[]>("user_mods", { key }),
+  inspector: (key: string) => invoke<Inspector>("mod_inspector", { key }),
+  setOptionalState: (key: string, itemId: string, state: OptionalState) =>
+    invoke<"now" | "reserved" | "recorded">("set_optional_state", { key, itemId, state }),
+  setUserModDisabled: (key: string, file: string, disabled: boolean) =>
+    invoke<void>("set_user_mod_disabled", { key, file, disabled }),
   addUserMod: (key: string, path: string) => invoke<string>("add_user_mod", { key, path }),
   removeUserMod: (key: string, file: string) => invoke<void>("remove_user_mod", { key, file }),
   forceUserMod: (key: string, file: string, on: boolean) =>
@@ -148,6 +188,11 @@ export function loaderText(t: Target): string {
 }
 export function targetText(t: Target): string {
   return `${t.mc_version} · ${loaderText(t)}`;
+}
+
+/** 一覧の数（null は一度も同期していない） */
+export function countText(c: Count | null): string {
+  return c ? `${c.local} / ${c.explicit} (+${c.deps})` : "—";
 }
 
 /** 表示する名前（利用者が付けた名前を優先する） */

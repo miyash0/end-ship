@@ -24,10 +24,39 @@ const row = (key: string, name: string) => ({
   base_url: "https://gw.example.com/endship",
   target,
   local_revision: 3,
-  optional_total: 1,
-  optional_selected: 0,
-  user_total: 0,
-  user_enabled: 0,
+  counts: {
+    required: { local: 20, explicit: 12, deps: 8 } as Record<string, number> | null,
+    optional: { local: 3, explicit: 5, deps: 2 } as Record<string, number> | null,
+    user_enabled: 2,
+    user_total: 3,
+    required_stale: false,
+    optional_stale: false,
+  },
+});
+const view = (id: string, title: string, state: Record<string, unknown>, extra = {}) => ({
+  id,
+  title,
+  version: "1.0",
+  mod_id: title.toLowerCase(),
+  dependency: false,
+  state,
+  tags: [],
+  comment: null,
+  extra: 0,
+  depends_on: [] as string[],
+  used_by: [] as string[],
+  ...extra,
+});
+const inspector = () => ({
+  live: true,
+  counts: row("survival", "x").counts,
+  kept_bytes: 0,
+  required: [view("modrinth:A", "Sodium", { state: "present" })],
+  optional: [
+    view("modrinth:X", "Xaero's Minimap", { state: "on" }, { depends_on: ["Fabric API"] }),
+    view("modrinth:J", "JourneyMap", { state: "off" }),
+  ],
+  user: [view("mine.jar", "mine.jar", { state: "enabled" })],
 });
 const details = {
   gateway_id: "survival",
@@ -102,6 +131,10 @@ beforeEach(() => {
     gateway_details: () => details,
     update_gateway: () => ({ plain_http: false }),
     remove_gateway: () => null,
+    mod_inspector: () => inspector(),
+    set_optional_state: () => "now",
+    set_user_mod_disabled: () => null,
+    remove_user_mod: () => null,
   };
 });
 
@@ -494,4 +527,117 @@ test("the next conflicting file starts from its own defaults", async () => {
     kind: "hunks",
     choices: ["mine"],
   });
+});
+
+async function openMods(button: string): Promise<HTMLElement> {
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  const b = screen.getAllByRole("button", { name: button })[0];
+  if (!b) throw new Error(`no ${button}`);
+  fireEvent.click(b);
+  return screen.findByRole("dialog", { name: /MOD ─/ });
+}
+
+test("shows three mod columns with stale marks", async () => {
+  handlers.gateway_status = (a) => ({
+    kind: "ready",
+    count: 0,
+    message: null,
+    server_name: a?.key === "survival" ? "みんなのサバイバル" : "建築クリエイティブ",
+    required_stale: a?.key === "survival",
+    optional_stale: false,
+  });
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  expect(screen.getByRole("columnheader", { name: "必須" })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "ユーザ" })).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: "20 / 12 (+8)*" }).length).toBe(1),
+  );
+  expect(screen.getAllByRole("button", { name: "20 / 12 (+8)" }).length).toBe(1);
+  expect(screen.getAllByRole("button", { name: "3 / 5 (+2)" }).length).toBe(2);
+  expect(screen.getAllByRole("button", { name: "2 / 3" }).length).toBe(2);
+});
+
+test("never synced shows dashes", async () => {
+  const r = row("survival", "みんなのサバイバル");
+  handlers.list_gateways = () => [
+    { ...r, counts: { ...r.counts, required: null, optional: null } },
+  ];
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  expect(screen.getAllByRole("button", { name: "—" }).length).toBe(2);
+});
+
+test("opens the inspector on the clicked tab", async () => {
+  const d = await openMods("3 / 5 (+2)");
+  expect(within(d).getByRole("tab", { selected: true })).toHaveTextContent("任意");
+  expect(within(d).getByText("Xaero's Minimap")).toBeInTheDocument();
+});
+
+test("disables an optional mod in place", async () => {
+  const d = await openMods("3 / 5 (+2)");
+  const before = calls.filter((c) => c.cmd === "mod_inspector").length;
+  fireEvent.click(within(d).getAllByRole("button", { name: "無効化" })[0] as HTMLElement);
+  await waitFor(() =>
+    expect(calls.find((c) => c.cmd === "set_optional_state")?.args).toMatchObject({
+      key: "survival",
+      itemId: "modrinth:X",
+      state: "kept",
+    }),
+  );
+  await waitFor(() =>
+    expect(calls.filter((c) => c.cmd === "mod_inspector").length).toBeGreaterThan(before),
+  );
+});
+
+test("install shows it is reserved", async () => {
+  let reserved = false;
+  handlers.set_optional_state = () => {
+    reserved = true;
+    return "reserved";
+  };
+  handlers.mod_inspector = () => {
+    const v = inspector();
+    if (reserved) v.optional[1] = view("modrinth:J", "JourneyMap", { state: "pending" });
+    return v;
+  };
+  const d = await openMods("3 / 5 (+2)");
+  fireEvent.click(within(d).getByRole("button", { name: "インストール" }));
+  expect(await within(d).findByText("次の起動で入る")).toBeInTheDocument();
+});
+
+test("shows dependencies when a row is opened", async () => {
+  const d = await openMods("3 / 5 (+2)");
+  fireEvent.click(within(d).getByRole("button", { name: "Xaero's Minimap の詳細" }));
+  expect(within(d).getByText(/依存先/)).toBeInTheDocument();
+  expect(within(d).getByText(/Fabric API/)).toBeInTheDocument();
+});
+
+test("user mods can be disabled and removed", async () => {
+  const d = await openMods("2 / 3");
+  expect(within(d).getByRole("tab", { selected: true })).toHaveTextContent("ユーザ");
+  fireEvent.click(within(d).getByRole("button", { name: "無効化" }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.cmd === "set_user_mod_disabled")?.args).toMatchObject({
+      file: "mine.jar",
+      disabled: true,
+    }),
+  );
+  fireEvent.click(within(d).getByRole("button", { name: "削除" }));
+  fireEvent.click(await within(d).findByRole("button", { name: "削除する" }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.cmd === "remove_user_mod" && c.args?.file === "mine.jar")).toBe(
+      true,
+    ),
+  );
+});
+
+test("game running is reported in the inspector", async () => {
+  handlers.set_optional_state = () => {
+    throw "game_running";
+  };
+  const d = await openMods("3 / 5 (+2)");
+  fireEvent.click(within(d).getAllByRole("button", { name: "無効化" })[0] as HTMLElement);
+  expect(await within(d).findByText(/ゲームが起動中です/)).toBeInTheDocument();
 });

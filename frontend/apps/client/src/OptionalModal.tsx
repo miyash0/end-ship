@@ -1,6 +1,5 @@
 import { useTranslation } from "@end-ship/i18n";
-import { Modal } from "@end-ship/ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { type OptionalItem, api } from "./api";
 
 /** 任意 MOD の選択。チェックするとすぐに保存する */
@@ -63,25 +62,5 @@ export function OptionalList({
         ))}
       </tbody>
     </table>
-  );
-}
-
-export function OptionalModal({
-  gwKey,
-  onClose,
-  actions,
-}: { gwKey: string; onClose: () => void; actions?: ReactNode }) {
-  const { t } = useTranslation("client");
-  return (
-    <Modal
-      title={t("optional.title")}
-      onClose={onClose}
-      closeLabel={t("common.close")}
-      lead={t("optional.lead")}
-      wide
-      actions={actions}
-    >
-      <OptionalList gwKey={gwKey} />
-    </Modal>
   );
 }

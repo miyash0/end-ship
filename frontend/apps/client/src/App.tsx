@@ -7,16 +7,21 @@ import { DiffModal } from "./DiffModal";
 import { GatewaySettingsModal } from "./GatewaySettingsModal";
 import { GatewayTable } from "./GatewayTable";
 import { LaunchFlow } from "./LaunchFlow";
-import { OptionalModal } from "./OptionalModal";
+import { ModInspector, type ModTab } from "./ModInspector";
 import { ServerInspector } from "./ServerInspector";
-import { UserModsModal } from "./UserModsModal";
-import { type GatewayRow, type ProgressEvent, type Status, api, errorMessage } from "./api";
+import {
+  type GatewayRow,
+  type ProgressEvent,
+  type Status,
+  api,
+  displayName,
+  errorMessage,
+} from "./api";
 
 export type Dialog =
   | { kind: "add" }
   | { kind: "changes"; key: string }
-  | { kind: "optional"; key: string }
-  | { kind: "usermods"; key: string }
+  | { kind: "mods"; key: string; tab: ModTab }
   | { kind: "launch"; key: string }
   | { kind: "diff"; key: string }
   | { kind: "settings"; key: string }
@@ -124,8 +129,17 @@ export function App() {
       </div>
       {dialog?.kind === "add" && <AddModal onClose={close} />}
       {dialog?.kind === "changes" && <ChangesModal gwKey={dialog.key} onClose={close} />}
-      {dialog?.kind === "optional" && <OptionalModal gwKey={dialog.key} onClose={close} />}
-      {dialog?.kind === "usermods" && <UserModsModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "mods" && (
+        <ModInspector
+          gwKey={dialog.key}
+          tab={dialog.tab}
+          name={(() => {
+            const r = rows?.find((x) => x.key === dialog.key);
+            return r ? displayName(r) : "";
+          })()}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === "settings" && <GatewaySettingsModal gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "server" && <ServerInspector gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "diff" && (

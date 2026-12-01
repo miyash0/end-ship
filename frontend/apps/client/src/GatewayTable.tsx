@@ -1,7 +1,7 @@
 import { useTranslation } from "@end-ship/i18n";
 import { Icon, IconButton } from "@end-ship/ui";
 import type { Dialog } from "./App";
-import { type GatewayRow, type ProgressEvent, type Status, targetText } from "./api";
+import { type GatewayRow, type ProgressEvent, type Status, countText, targetText } from "./api";
 
 function StateCell({
   row,
@@ -78,6 +78,7 @@ export function GatewayTable(props: {
             <th>{t("gateways.version")}</th>
             <th>{t("gateways.address")}</th>
             <th>{t("gateways.state")}</th>
+            <th>{t("gateways.required")}</th>
             <th>{t("gateways.optional")}</th>
             <th>{t("gateways.user")}</th>
             <th />
@@ -103,29 +104,25 @@ export function GatewayTable(props: {
                 <td className="muted">{targetText(r.target)}</td>
                 <td className="muted mono">{r.base_url}</td>
                 <StateCell row={r} s={s} p={p} onOpen={props.onOpen} />
-                <td>
-                  {r.optional_total > 0 ? (
+                {(
+                  [
+                    ["required", countText(r.counts.required), s?.required_stale, "staleRequired"],
+                    ["optional", countText(r.counts.optional), s?.optional_stale, "staleOptional"],
+                    ["user", `${r.counts.user_enabled} / ${r.counts.user_total}`, false, ""],
+                  ] as const
+                ).map(([tab, text, stale, why]) => (
+                  <td key={tab}>
                     <button
                       type="button"
                       className="link"
-                      disabled={blocked}
-                      onClick={() => props.onOpen({ kind: "optional", key: r.key })}
+                      disabled={Boolean(p)}
+                      title={stale ? t(`gateways.${why}`) : undefined}
+                      onClick={() => props.onOpen({ kind: "mods", key: r.key, tab })}
                     >
-                      {r.optional_selected} / {r.optional_total}
+                      {stale ? `${text}*` : text}
                     </button>
-                  ) : (
-                    <span className="faint">—</span>
-                  )}
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => props.onOpen({ kind: "usermods", key: r.key })}
-                  >
-                    {r.user_total}
-                  </button>
-                </td>
+                  </td>
+                ))}
                 <td className="act">
                   <IconButton
                     icon="settings"
