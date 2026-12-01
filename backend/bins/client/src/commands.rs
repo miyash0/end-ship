@@ -28,6 +28,10 @@ fn explain(e: Error) -> Exit {
         Error::Gateway(GatewayError::TooOld { min }) => t!("client.too_old", min = min).into(),
         Error::GameRunning => t!("client.game_running").into(),
         Error::NeverSynced => t!("client.never_synced_error").into(),
+        Error::InvalidUrl(m) => t!("client.invalid_url", message = m).into(),
+        Error::GatewayIdMismatch { expected, got } => {
+            t!("client.gateway_id_mismatch", expected = expected, got = got).into()
+        }
         _ => t!("common.error", message = e.to_string()).into(),
     };
     Exit::Fail(m)
@@ -126,7 +130,8 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                     .iter()
                     .map(|p| {
                         vec![
-                            p.display_name.clone(),
+                            p.name.clone(),
+                            p.server_name.clone(),
                             p.gateway_id.clone(),
                             format!(
                                 "{} / {} {}",
@@ -152,39 +157,36 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 println!("{}", t!("client.removed", name = p.name()));
             }
         }
-        Command::Gateway(GatewayCmd::Set { gw, url, name }) => {
+        Command::Gateway(GatewayCmd::Set {
+            gw,
+            url,
+            name,
+            no_verify,
+        }) => {
             let p = c.find(gw.as_deref()).await.ex()?;
-            c.update_profile(
-                &p.key,
-                es_client::ProfileUpdate {
-                    base_url: url,
-                    name,
-                    token: None,
-                },
-                true,
-            )
-            .await
-            .ex()?;
+            let u = es_client::ProfileUpdate {
+                base_url: url,
+                name,
+                token: None,
+            };
+            let r = c.update_profile(&p.key, u, !no_verify).await.ex()?;
+            if r.plain_http_warning && c.setting("hide_plain_http_warning").await.ex()?.is_none() {
+                eprintln!("{}", t!("client.plain_http", url = r.profile.base_url));
+            }
             if !g.quiet {
                 println!("{}", t!("client.updated"));
             }
         }
-        Command::Gateway(GatewayCmd::Token { gw }) => {
+        Command::Gateway(GatewayCmd::Token { gw, no_verify }) => {
             let p = c.find(gw.as_deref()).await.ex()?;
             if !g.quiet {
                 eprintln!("{}", t!("client.token.prompt"));
             }
-            let token = read_stdin()?;
-            c.update_profile(
-                &p.key,
-                es_client::ProfileUpdate {
-                    token: Some(token),
-                    ..Default::default()
-                },
-                true,
-            )
-            .await
-            .ex()?;
+            let u = es_client::ProfileUpdate {
+                token: Some(read_stdin()?),
+                ..Default::default()
+            };
+            c.update_profile(&p.key, u, !no_verify).await.ex()?;
             if !g.quiet {
                 println!("{}", t!("client.token.replaced"));
             }
@@ -451,7 +453,10 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
 struct ProfileOut {
     key: String,
     gateway_id: String,
-    display_name: String,
+    /// 表示する名前（`custom_name` があればそれ）
+    name: String,
+    custom_name: Option<String>,
+    server_name: String,
     base_url: String,
     target: es_core::Target,
     server_address: Option<String>,
@@ -464,7 +469,9 @@ impl ProfileOut {
         ProfileOut {
             key: p.key.clone(),
             gateway_id: p.gateway_id.clone(),
-            display_name: p.name().to_string(),
+            name: p.name().to_string(),
+            custom_name: p.custom_name.clone(),
+            server_name: p.server_name.clone(),
             base_url: p.base_url.clone(),
             target: p.target.clone(),
             server_address: p.server_address.clone(),

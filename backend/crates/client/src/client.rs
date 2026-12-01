@@ -224,8 +224,8 @@ impl Client {
         Ok(Some(profile))
     }
 
-    /// 接続先・表示名・token を変える。`verify` なら保存の前に `verify_endpoint` で確かめ、
-    /// 失敗したら何も変えない
+    /// 接続先・表示名・token を変える。`verify` で接続先か token を変えるときは、保存の前に
+    /// `verify_endpoint` で確かめ、失敗したら何も変えない
     pub async fn update_profile(
         &self,
         key: &str,
@@ -245,7 +245,8 @@ impl Client {
             .token
             .map(|t| t.trim().to_string())
             .filter(|t| !t.is_empty());
-        if verify {
+        // 名前だけを変えるときは、Gateway に接続できなくてもよい
+        if verify && (u.base_url.is_some() || token.is_some()) {
             let t = match &token {
                 Some(t) => t.clone(),
                 None => self.tokens.get(&p.key)?.ok_or(Error::NoToken)?,

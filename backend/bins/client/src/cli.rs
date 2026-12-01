@@ -95,17 +95,24 @@ pub enum GatewayCmd {
     Remove {
         gw: Option<String>,
     },
-    /// URL と表示名を変える
+    /// エンドポイント URL と表示名を変える（URL は保存の前に接続を確かめる）
     Set {
         gw: Option<String>,
-        #[arg(long)]
+        #[arg(long, value_parser = http_url)]
         url: Option<String>,
+        /// 空にすると Gateway の表示名に戻る
         #[arg(long)]
         name: Option<String>,
+        /// 接続を確かめずに保存する
+        #[arg(long)]
+        no_verify: bool,
     },
-    /// token を差し替える（標準入力から読む）
+    /// token を差し替える（標準入力から読み、保存の前に接続を確かめる）
     Token {
         gw: Option<String>,
+        /// 接続を確かめずに保存する
+        #[arg(long)]
+        no_verify: bool,
     },
 }
 
@@ -161,4 +168,13 @@ pub enum OnConflict {
     Theirs,
     /// 差分を残したまま終了コード 3 で止まる
     Fail,
+}
+
+/// `--url` は http:// か https:// で始まる（誤りは引数の誤りとして終了コード 2）
+fn http_url(s: &str) -> Result<String, String> {
+    if s.starts_with("http://") || s.starts_with("https://") {
+        Ok(s.to_string())
+    } else {
+        Err("must start with http:// or https://".into())
+    }
 }

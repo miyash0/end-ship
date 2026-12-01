@@ -207,3 +207,100 @@ async fn add_sync_launch_remove() {
     assert_eq!(c, 0);
     assert!(std::fs::read_dir(&instances).unwrap().next().is_none());
 }
+
+/// 標準入力に `input` を渡して実行する
+fn run_in(data: &std::path::Path, args: &[&str], input: &str) -> (i32, String, String) {
+    use std::io::Write;
+    let mut child = Command::cargo_bin("end-ship")
+        .unwrap()
+        .arg("--data-dir")
+        .arg(data)
+        .args(args)
+        .env("END_SHIP_TOKEN_STORE", "file")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let o = child.wait_with_output().unwrap();
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).into(),
+        String::from_utf8_lossy(&o.stderr).into(),
+    )
+}
+
+/// 偽の Gateway に開通したデータディレクトリを作る
+async fn added() -> (tempfile::TempDir, std::path::PathBuf, String) {
+    let t = tempfile::tempdir().unwrap();
+    let holder = std::sync::Arc::new(std::sync::OnceLock::new());
+    let base = fake(holder, tar_gz("#!/bin/sh\n")).await;
+    let data = t.path().join("data");
+    let code = format!(
+        "endship://{}/survival?token={TOKEN}&tls=0",
+        base.trim_start_matches("http://")
+    );
+    let (c, so, se) = run(&data, &["gateway", "add", &code]);
+    assert_eq!(c, 0, "{so}{se}");
+    (t, data, base)
+}
+
+fn listed(data: &std::path::Path) -> serde_json::Value {
+    let (c, so, se) = run(data, &["gateway", "list", "--json"]);
+    assert_eq!(c, 0, "{so}{se}");
+    serde_json::from_str::<serde_json::Value>(&so).unwrap()[0].clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn set_url_and_token() {
+    let (_t, data, base) = added().await;
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let dead = format!("http://127.0.0.1:{port}");
+    let (c, so, se) = run(&data, &["gateway", "set", "--url", &dead]);
+    assert_eq!(c, 1, "{so}{se}");
+    assert_eq!(listed(&data)["base_url"], base.as_str());
+    let (c, so, se) = run(&data, &["gateway", "set", "--url", &dead, "--no-verify"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert_eq!(listed(&data)["base_url"], dead.as_str());
+    let (c, so, se) = run(&data, &["gateway", "set", "--url", &base]);
+    assert_eq!(c, 0, "{so}{se}");
+    let (c, so, se) = run_in(&data, &["gateway", "token"], "es_bad\n");
+    assert_eq!(c, 1, "{so}{se}");
+    let (c, so, se) = run_in(&data, &["gateway", "token"], &format!("{TOKEN}\n"));
+    assert_eq!(c, 0, "{so}{se}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn set_url_rejects_non_http() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["gateway", "set", "--url", "mc.example.com"]);
+    assert_eq!(c, 2, "{so}{se}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn set_name_and_clear() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["gateway", "set", "--name", "自分の名前"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let v = listed(&data);
+    assert_eq!(v["name"], "自分の名前");
+    assert_eq!(v["custom_name"], "自分の名前");
+    assert_eq!(v["server_name"], "みんなのサバイバル");
+    let (c, so, se) = run(&data, &["gateway", "set", "--name", ""]);
+    assert_eq!(c, 0, "{so}{se}");
+    let v = listed(&data);
+    assert_eq!(v["name"], "みんなのサバイバル");
+    assert_eq!(v["custom_name"], serde_json::Value::Null);
+}
