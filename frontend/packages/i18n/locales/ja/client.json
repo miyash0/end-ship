@@ -5,13 +5,15 @@
     "empty": "Gateway はまだありません。管理者から受け取った接続コードで追加してください。",
     "name": "名前",
     "version": "バージョン",
-    "address": "アドレス",
+    "address": "ゲートウェイ アドレス",
     "state": "状態",
     "optional": "任意 MOD",
     "user": "自分の MOD",
     "openFolder": "フォルダを開く",
     "play": "起動",
-    "remove": "削除"
+    "remove": "削除",
+    "settings": "Gateway の設定",
+    "server": "サーバの情報"
   },
   "status": {
     "checking": "確認中…",
@@ -32,7 +34,7 @@
     "lead": "Gateway の管理者から受け取った接続コードを貼り付けてください。",
     "code": "接続コード",
     "manual": "個別に入力する",
-    "url": "Gateway のアドレス（https://…）",
+    "url": "エンドポイント URL（https://…）",
     "id": "Gateway ID",
     "token": "token",
     "submit": "追加",
@@ -123,5 +125,56 @@
   },
   "update": {
     "available": "新しい版 {{version}} が出ています。配布ページから取得してください:"
+  },
+  "settings": {
+    "title": "Gateway の設定 ─ {{name}}",
+    "connection": "接続",
+    "name": "表示名",
+    "namePlaceholder": "空ならサーバの表示名「{{name}}」",
+    "url": "エンドポイント URL",
+    "badUrl": "エンドポイント URL を読み取れません",
+    "scheme": "接続方式",
+    "host": "ホスト",
+    "port": "ポート",
+    "portPlaceholder": "空なら既定（{{port}}）",
+    "path": "パス",
+    "token": "token",
+    "tokenPlaceholder": "変えるときだけ入力",
+    "state": "状態",
+    "gatewayId": "Gateway ID",
+    "distribution": "配布",
+    "enabled": "有効",
+    "disabled": "無効: {{message}}",
+    "revision": "リビジョン",
+    "revisionValue": "手元 {{local}} / Gateway {{remote}}",
+    "revisionLocal": "手元 {{local}}",
+    "gateway": "Gateway",
+    "gatewayValue": "v{{version}}（API v{{api}}、必要な End Ship {{min}} 以上）",
+    "unreachable": "接続できません: {{reason}}",
+    "loading": "確認しています…",
+    "save": "接続を確認して保存",
+    "saveAnyway": "確認せずに保存",
+    "remove": "この Gateway を削除",
+    "removeConfirm": "{{name}} を削除しますか？プロファイルとインスタンス（自分の MOD、ワールド、スクリーンショット、ゲームの設定を含む）が消えます。",
+    "removeYes": "削除する",
+    "removeNo": "やめる",
+    "plainHttp": "この接続先は暗号化されていない http です。token と通信内容が経路上で読める状態で流れます。",
+    "errors": {
+      "unreachable": "この接続先に接続できません。",
+      "unauthorized": "token が無効になったか、サーバが削除された可能性があります。",
+      "too_old": "この Gateway に接続するには End Ship {{detail}} 以降が必要です。",
+      "gateway_id_mismatch": "この接続先にあるのは別の Gateway です（{{detail}}）。",
+      "invalid_url": "エンドポイント URL が正しくありません。",
+      "disabled": "配布が止められています: {{detail}}",
+      "generic": "エラー: {{detail}}"
+    }
+  },
+  "server": {
+    "title": "サーバの情報 ─ {{name}}",
+    "minecraft": "Minecraft",
+    "loader": "Loader",
+    "address": "アドレス",
+    "copy": "アドレスをコピー",
+    "stale": "Gateway に接続できないため、前回同期時の値を表示しています。"
   }
 }

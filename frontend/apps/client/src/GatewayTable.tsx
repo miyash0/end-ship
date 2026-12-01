@@ -92,9 +92,16 @@ export function GatewayTable(props: {
               (s !== undefined && ["disabled", "unauthorized", "too_old"].includes(s.kind));
             return (
               <tr key={r.key}>
-                <td className="name">{r.display_name}</td>
+                {r.custom_name ? (
+                  <td className="name">
+                    <div>{r.custom_name}</div>
+                    <div className="s faint">{r.server_name}</div>
+                  </td>
+                ) : (
+                  <td className="name">{r.server_name}</td>
+                )}
                 <td className="muted">{targetText(r.target)}</td>
-                <td className="muted">{r.server_address ?? "—"}</td>
+                <td className="muted mono">{r.base_url}</td>
                 <StateCell row={r} s={s} p={p} onOpen={props.onOpen} />
                 <td>
                   {r.optional_total > 0 ? (
@@ -120,6 +127,16 @@ export function GatewayTable(props: {
                   </button>
                 </td>
                 <td className="act">
+                  <IconButton
+                    icon="settings"
+                    label={t("gateways.settings")}
+                    onClick={() => props.onOpen({ kind: "settings", key: r.key })}
+                  />
+                  <IconButton
+                    icon="info"
+                    label={t("gateways.server")}
+                    onClick={() => props.onOpen({ kind: "server", key: r.key })}
+                  />
                   <IconButton
                     icon="folder"
                     label={t("gateways.openFolder")}

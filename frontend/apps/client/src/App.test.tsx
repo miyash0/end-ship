@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App } from "./App";
 
 const calls: { cmd: string; args?: Record<string, unknown> }[] = [];
@@ -19,15 +19,35 @@ const target = { mc_version: "1.21.1", loader: "fabric", loader_version: "0.16.5
 const row = (key: string, name: string) => ({
   key,
   gateway_id: key,
-  display_name: name,
+  custom_name: null as string | null,
+  server_name: name,
+  base_url: "https://gw.example.com/endship",
   target,
-  server_address: "mc.example.com",
   local_revision: 3,
   optional_total: 1,
   optional_selected: 0,
   user_total: 0,
   user_enabled: 0,
 });
+const details = {
+  gateway_id: "survival",
+  base_url: "https://gw.example.com/endship",
+  custom_name: null as string | null,
+  server_name: "みんなのサバイバル",
+  target,
+  server_address: "mc.example.com:25565",
+  live: true,
+  local_revision: 3,
+  remote: {
+    enabled: true,
+    disabled_message: null as string | null,
+    revision: 4,
+    gateway_version: "0.1.0",
+    api_version: 1,
+    min_client_version: "0.1.0",
+  } as Record<string, unknown> | null,
+  remote_error: null as string | null,
+};
 const plan = {
   download_count: 6,
   download_bytes: 18_400_000,
@@ -79,6 +99,9 @@ beforeEach(() => {
     discard_plan: () => null,
     change_list: () => [{ kind: "updated", title: "Sodium", from: "0.5.11", to: "0.6.0" }],
     add_gateway: () => ({ key: "new", plain_http: false, token_fallback: false }),
+    gateway_details: () => details,
+    update_gateway: () => ({ plain_http: false }),
+    remove_gateway: () => null,
   };
 });
 
@@ -222,4 +245,139 @@ test("conflicting config files are chosen hunk by hunk before starting", async (
   await waitFor(() =>
     expect(calls.filter((c) => c.cmd === "launch").map((c) => c.args?.sync)).toEqual([true, false]),
   );
+});
+
+async function openSettings(): Promise<HTMLElement> {
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  const b = screen.getAllByRole("button", { name: "Gateway の設定" })[0];
+  if (!b) throw new Error("no settings button");
+  fireEvent.click(b);
+  return screen.findByRole("dialog", { name: /Gateway の設定/ });
+}
+
+test("shows the custom name above the server name", async () => {
+  handlers.list_gateways = () => [
+    { ...row("survival", "みんなのサバイバル"), custom_name: "自分の名前" },
+    row("creative", "建築クリエイティブ"),
+  ];
+  render(<App />);
+  expect(await screen.findByText("自分の名前")).toBeInTheDocument();
+  expect(screen.getByText("みんなのサバイバル")).toHaveClass("faint");
+  expect(screen.getByText("建築クリエイティブ")).not.toHaveClass("faint");
+});
+
+test("shows the gateway address, not the server address", async () => {
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  expect(screen.getByRole("columnheader", { name: "ゲートウェイ アドレス" })).toBeInTheDocument();
+  expect(screen.getAllByText("https://gw.example.com/endship").length).toBe(2);
+  expect(screen.queryByText(/mc\.example\.com/)).toBeNull();
+});
+
+test("edits the endpoint by URL or by parts", async () => {
+  const d = await openSettings();
+  const urlBox = within(d).getByRole("textbox", { name: "エンドポイント URL" });
+  await waitFor(() => expect(urlBox).toHaveValue("https://gw.example.com/endship"));
+  fireEvent.change(urlBox, { target: { value: "http://[::1]:8080/x" } });
+  const host = within(d).getByRole("textbox", { name: "ホスト" });
+  expect(host).toHaveValue("::1");
+  expect(within(d).getByRole("radio", { name: "http" })).toBeChecked();
+  fireEvent.change(within(d).getByRole("textbox", { name: "ポート" }), {
+    target: { value: "9000" },
+  });
+  expect(urlBox).toHaveValue("http://[::1]:9000/x");
+  fireEvent.change(urlBox, { target: { value: "nope" } });
+  expect(within(d).getByText("エンドポイント URL を読み取れません")).toBeInTheDocument();
+  expect(host).toHaveValue("::1");
+});
+
+test("saves after verification and offers to skip it on failure", async () => {
+  let n = 0;
+  handlers.update_gateway = () => {
+    n++;
+    if (n === 1) throw "unreachable";
+    return { plain_http: false };
+  };
+  const d = await openSettings();
+  await waitFor(() =>
+    expect(within(d).getByRole("textbox", { name: "エンドポイント URL" })).toHaveValue(
+      "https://gw.example.com/endship",
+    ),
+  );
+  fireEvent.click(within(d).getByRole("button", { name: "接続を確認して保存" }));
+  expect(await within(d).findByText(/この接続先に接続できません/)).toBeInTheDocument();
+  fireEvent.click(within(d).getByRole("button", { name: "確認せずに保存" }));
+  await waitFor(() => expect(n).toBe(2));
+  const saves = calls.filter((c) => c.cmd === "update_gateway");
+  expect(saves.map((c) => c.args?.verify)).toEqual([true, false]);
+  expect(saves[1]?.args).toMatchObject({
+    key: "survival",
+    url: "https://gw.example.com/endship",
+    name: "",
+    token: null,
+  });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("settings shows gateway status", async () => {
+  details.remote = {
+    ...(details.remote ?? {}),
+    enabled: false,
+    disabled_message: "作業中",
+    revision: null,
+  };
+  try {
+    const d = await openSettings();
+    expect(await within(d).findByText("配布")).toBeInTheDocument();
+    expect(within(d).getByText("無効: 作業中")).toBeInTheDocument();
+    expect(within(d).getByText("survival")).toBeInTheDocument();
+    expect(within(d).queryByText(/1\.21\.1/)).toBeNull();
+    expect(within(d).queryByText(/mc\.example\.com/)).toBeNull();
+  } finally {
+    details.remote = {
+      enabled: true,
+      disabled_message: null,
+      revision: 4,
+      gateway_version: "0.1.0",
+      api_version: 1,
+      min_client_version: "0.1.0",
+    };
+  }
+});
+
+test("settings says when the gateway cannot be reached", async () => {
+  handlers.gateway_details = () => ({ ...details, remote: null, remote_error: "unauthorized" });
+  const d = await openSettings();
+  expect(await within(d).findByText(/接続できません/)).toBeInTheDocument();
+  expect(within(d).getByText(/token が無効/)).toBeInTheDocument();
+});
+
+test("removes after confirmation", async () => {
+  const d = await openSettings();
+  fireEvent.click(within(d).getByRole("button", { name: "この Gateway を削除" }));
+  const before = calls.filter((c) => c.cmd === "list_gateways").length;
+  fireEvent.click(await screen.findByRole("button", { name: "削除する" }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.cmd === "remove_gateway" && c.args?.key === "survival")).toBe(true),
+  );
+  await waitFor(() =>
+    expect(calls.filter((c) => c.cmd === "list_gateways").length).toBeGreaterThan(before),
+  );
+});
+
+test("server inspector shows only minecraft details", async () => {
+  handlers.gateway_details = () => ({ ...details, live: false });
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  const b = screen.getAllByRole("button", { name: "サーバの情報" })[0];
+  if (!b) throw new Error("no inspector button");
+  fireEvent.click(b);
+  const d = await screen.findByRole("dialog", { name: /サーバの情報/ });
+  expect(await within(d).findByText("1.21.1")).toBeInTheDocument();
+  expect(within(d).getByText("Fabric 0.16.5")).toBeInTheDocument();
+  expect(within(d).getByText("mc.example.com:25565")).toBeInTheDocument();
+  expect(within(d).getByText(/前回同期時/)).toBeInTheDocument();
+  expect(within(d).queryByText("survival")).toBeNull();
+  expect(within(d).queryByText("配布")).toBeNull();
 });

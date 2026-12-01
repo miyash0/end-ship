@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { AddModal } from "./AddModal";
 import { ChangesModal } from "./ChangesModal";
 import { DiffModal } from "./DiffModal";
+import { GatewaySettingsModal } from "./GatewaySettingsModal";
 import { GatewayTable } from "./GatewayTable";
 import { LaunchFlow } from "./LaunchFlow";
 import { OptionalModal } from "./OptionalModal";
+import { ServerInspector } from "./ServerInspector";
 import { UserModsModal } from "./UserModsModal";
 import { type GatewayRow, type ProgressEvent, type Status, api, errorMessage } from "./api";
 
@@ -16,7 +18,9 @@ export type Dialog =
   | { kind: "optional"; key: string }
   | { kind: "usermods"; key: string }
   | { kind: "launch"; key: string }
-  | { kind: "diff"; key: string };
+  | { kind: "diff"; key: string }
+  | { kind: "settings"; key: string }
+  | { kind: "server"; key: string };
 
 export function App() {
   const { t } = useTranslation("client");
@@ -114,6 +118,8 @@ export function App() {
       {dialog?.kind === "changes" && <ChangesModal gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "optional" && <OptionalModal gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "usermods" && <UserModsModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "settings" && <GatewaySettingsModal gwKey={dialog.key} onClose={close} />}
+      {dialog?.kind === "server" && <ServerInspector gwKey={dialog.key} onClose={close} />}
       {dialog?.kind === "diff" && (
         <DiffModal
           gwKey={dialog.key}

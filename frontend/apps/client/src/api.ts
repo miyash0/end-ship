@@ -5,14 +5,38 @@ export type Target = { mc_version: string; loader: string; loader_version: strin
 export type GatewayRow = {
   key: string;
   gateway_id: string;
-  display_name: string;
+  /** 利用者が付けた名前（無ければ server_name を表示する） */
+  custom_name: string | null;
+  /** Gateway が付けた名前 */
+  server_name: string;
+  base_url: string;
   target: Target;
-  server_address: string | null;
   local_revision: number;
   optional_total: number;
   optional_selected: number;
   user_total: number;
   user_enabled: number;
+};
+export type RemoteDetails = {
+  enabled: boolean;
+  disabled_message: string | null;
+  revision: number | null;
+  gateway_version: string;
+  api_version: number;
+  min_client_version: string;
+};
+export type GatewayDetails = {
+  gateway_id: string;
+  base_url: string;
+  custom_name: string | null;
+  server_name: string;
+  target: Target;
+  server_address: string | null;
+  /** target / server_address が Gateway から取れた値か（false なら前回同期時の値） */
+  live: boolean;
+  local_revision: number;
+  remote: RemoteDetails | null;
+  remote_error: string | null;
 };
 export type Status = { kind: string; count: number; message: string | null };
 export type ChangeEntry = {
@@ -73,6 +97,9 @@ export const api = {
   add: (a: { code?: string; url?: string; id?: string; token?: string }) =>
     invoke<{ key: string; plain_http: boolean; token_fallback: boolean }>("add_gateway", a),
   remove: (key: string) => invoke<void>("remove_gateway", { key }),
+  details: (key: string) => invoke<GatewayDetails>("gateway_details", { key }),
+  update: (key: string, url: string, name: string, token: string | null, verify: boolean) =>
+    invoke<{ plain_http: boolean }>("update_gateway", { key, url, name, token, verify }),
   changes: (key: string) => invoke<ChangeEntry[]>("change_list", { key }),
   optional: (key: string) => invoke<OptionalItem[]>("optional_items", { key }),
   setOptional: (key: string, itemId: string, enabled: boolean) =>
@@ -110,8 +137,16 @@ const loaders: Record<string, string> = {
   forge: "Forge",
   neoforge: "NeoForge",
 };
+export function loaderText(t: Target): string {
+  return `${loaders[t.loader] ?? t.loader} ${t.loader_version}`;
+}
 export function targetText(t: Target): string {
-  return `${t.mc_version} · ${loaders[t.loader] ?? t.loader} ${t.loader_version}`;
+  return `${t.mc_version} · ${loaderText(t)}`;
+}
+
+/** 表示する名前（利用者が付けた名前を優先する） */
+export function displayName(r: { custom_name: string | null; server_name: string }): string {
+  return r.custom_name ?? r.server_name;
 }
 
 /** Rust 側のエラー文字列（"disabled:<msg>" など）を種類とメッセージに分ける */
