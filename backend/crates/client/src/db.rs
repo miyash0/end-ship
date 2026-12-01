@@ -211,6 +211,21 @@ pub mod profiles {
         Ok(())
     }
 
+    /// Gateway から受け取る値だけを書く（同期の間に利用者が変えた名前や接続先を上書きしない）
+    pub fn update_remote(
+        c: &Connection,
+        key: &str,
+        server_name: &str,
+        target: &Target,
+        server_address: Option<&str>,
+    ) -> DbResult<()> {
+        c.execute(
+            "UPDATE profiles SET server_name = ?2, target_json = ?3, server_address = ?4, updated_at = ?5 WHERE key = ?1",
+            params![key, server_name, serde_json::to_string(target)?, server_address, now_ms()],
+        )?;
+        Ok(())
+    }
+
     pub fn delete(c: &Connection, key: &str) -> DbResult<()> {
         c.execute("DELETE FROM profiles WHERE key = ?1", [key])?;
         Ok(())

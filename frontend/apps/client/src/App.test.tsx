@@ -381,3 +381,17 @@ test("server inspector shows only minecraft details", async () => {
   expect(within(d).queryByText("survival")).toBeNull();
   expect(within(d).queryByText("配布")).toBeNull();
 });
+
+test("settings cannot be opened while the gateway is syncing", async () => {
+  handlers.optional_items = () => [];
+  handlers.launch = () => new Promise(() => {});
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  fireEvent.click(firstPlay());
+  await screen.findByRole("dialog", { name: "この内容で起動します" });
+  fireEvent.click(lastPlay());
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: "Gateway の設定" })[0]).toBeDisabled(),
+  );
+  expect(screen.getAllByRole("button", { name: "Gateway の設定" })[1]).not.toBeDisabled();
+});

@@ -75,7 +75,17 @@ impl Client {
                 // Gateway で表示名が変わっていたら、既定の名前として覚え直す（利用者が付けた名前は変えない）
                 if p.display_name != profile.server_name {
                     profile.server_name = p.display_name.clone();
-                    self.save_profile(&profile).await?;
+                    let (k, name, target, addr) = (
+                        profile.key.clone(),
+                        profile.server_name.clone(),
+                        profile.target.clone(),
+                        profile.server_address.clone(),
+                    );
+                    self.db
+                        .call(move |c| {
+                            db::profiles::update_remote(c, &k, &name, &target, addr.as_deref())
+                        })
+                        .await?;
                 }
                 let sel = sync::selected(&m, &choices);
                 Ok((p, sync::changes_since(&m, &sel, &state, &inst)?))
@@ -166,11 +176,17 @@ impl Client {
             progress,
         )
         .await?;
-        let mut profile = p.profile.clone();
-        profile.target = p.manifest.target.clone();
-        profile.server_address = p.remote.server_address.clone();
-        profile.server_name = p.remote.display_name.clone();
-        self.save_profile(&profile).await?;
+        let (k, name, target, addr) = (
+            p.profile.key.clone(),
+            p.remote.display_name.clone(),
+            p.manifest.target.clone(),
+            p.remote.server_address.clone(),
+        );
+        self.db
+            .call(move |c| db::profiles::update_remote(c, &k, &name, &target, addr.as_deref()))
+            .await?;
+        // 同期の間に利用者が名前を変えていることがあるので、読み直してから書く
+        let profile = self.find(Some(&p.profile.key)).await?;
         prism::write_instance(&inst, profile.name(), &profile.target)?;
         Ok(st)
     }

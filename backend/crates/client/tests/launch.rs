@@ -224,3 +224,27 @@ async fn status_refreshes_server_name_only() {
     assert_eq!(p.custom_name.as_deref(), Some("自分の名前"));
     assert_eq!(p.name(), "自分の名前");
 }
+
+#[tokio::test]
+async fn edits_during_a_sync_are_kept() {
+    let (g, _t, c, key) = setup().await;
+    let p = c.find(Some(&key)).await.unwrap();
+    let r = Recorder::default();
+    let prepared = c.prepare(&p, &r).await.unwrap();
+    // 同期の途中で、利用者が設定画面から名前と接続先を変える
+    let edit = ProfileUpdate {
+        base_url: Some(format!("{}/", g.base)),
+        name: Some("自分の名前".into()),
+        ..Default::default()
+    };
+    c.update_profile(&key, edit, false).await.unwrap();
+    g.state.lock().unwrap().display_name = Some("新しい名前".into());
+    let prepared = es_client::launch::Prepared {
+        remote: c.gateway(&p).await.unwrap().profile().await.unwrap(),
+        ..prepared
+    };
+    c.apply(&prepared, &|_| {}).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.custom_name.as_deref(), Some("自分の名前"));
+    assert_eq!(p.server_name, "新しい名前");
+}

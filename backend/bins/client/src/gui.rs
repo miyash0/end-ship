@@ -317,6 +317,8 @@ async fn update_gateway(
     token: Option<String>,
     verify: bool,
 ) -> Res<SaveOut> {
+    // 同期の途中で接続先を変えたり削除したりしない
+    let _busy = g.lock(&key)?;
     let u = es_client::ProfileUpdate {
         base_url: Some(url),
         name: Some(name),
@@ -334,6 +336,7 @@ async fn update_gateway(
 
 #[tauri::command]
 async fn remove_gateway(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
+    let _busy = g.lock(&key)?;
     g.client.remove(&key).await.map_err(err)
 }
 

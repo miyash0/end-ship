@@ -130,6 +130,7 @@ export function GatewayTable(props: {
                   <IconButton
                     icon="settings"
                     label={t("gateways.settings")}
+                    disabled={Boolean(p)}
                     onClick={() => props.onOpen({ kind: "settings", key: r.key })}
                   />
                   <IconButton
