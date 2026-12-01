@@ -59,7 +59,7 @@ impl Client {
     }
 
     pub async fn status(&self, key: &str) -> Result<Status> {
-        let profile = self.find(Some(key)).await?;
+        let mut profile = self.find(Some(key)).await?;
         let inst = self.data().instance(&profile.instance_id);
         let state = State::load(&inst)?;
         let gw = self.gateway(&profile).await?;
@@ -72,6 +72,11 @@ impl Client {
         let choices = self.choices(&profile.key).await?;
         let remote = match remote {
             Ok((p, m)) => {
+                // Gateway で表示名が変わっていたら、既定の名前として覚え直す（利用者が付けた名前は変えない）
+                if p.display_name != profile.server_name {
+                    profile.server_name = p.display_name.clone();
+                    self.save_profile(&profile).await?;
+                }
                 let sel = sync::selected(&m, &choices);
                 Ok((p, sync::changes_since(&m, &sel, &state, &inst)?))
             }
@@ -164,8 +169,9 @@ impl Client {
         let mut profile = p.profile.clone();
         profile.target = p.manifest.target.clone();
         profile.server_address = p.remote.server_address.clone();
+        profile.server_name = p.remote.display_name.clone();
         self.save_profile(&profile).await?;
-        prism::write_instance(&inst, &profile.display_name, &profile.target)?;
+        prism::write_instance(&inst, profile.name(), &profile.target)?;
         Ok(st)
     }
 
@@ -179,7 +185,7 @@ impl Client {
         if State::load(&inst)?.revision == 0 {
             return Err(Error::NeverSynced);
         }
-        prism::write_instance(&inst, &profile.display_name, &profile.target)?;
+        prism::write_instance(&inst, profile.name(), &profile.target)?;
         backend.launch(&profile.instance_id, profile.server_address.as_deref())
     }
 

@@ -21,6 +21,10 @@ pub struct FakeState {
     pub blobs: BTreeMap<String, Vec<u8>>,
     pub cdn_auth_seen: bool,
     pub manifest_calls: u32,
+    /// プロファイルが返す表示名（None なら「みんなのサバイバル」）
+    pub display_name: Option<String>,
+    /// プロファイルが返す Gateway ID（None なら「survival」）
+    pub profile_gateway_id: Option<String>,
 }
 
 pub struct FakeGateway {
@@ -99,7 +103,9 @@ impl FakeGateway {
                         return r;
                     }
                     let rev = s.manifest.as_ref().map(|m| m.revision).unwrap_or(1);
-                    Json(serde_json::json!({"gateway_id":"survival","display_name":"みんなのサバイバル","target":target(),"server_address":"mc.example.com","revision":rev}))
+                    let name = s.display_name.clone().unwrap_or_else(|| "みんなのサバイバル".into());
+                    let gid = s.profile_gateway_id.clone().unwrap_or_else(|| "survival".into());
+                    Json(serde_json::json!({"gateway_id":gid,"display_name":name,"target":target(),"server_address":"mc.example.com","revision":rev}))
                         .into_response()
                 }),
             )

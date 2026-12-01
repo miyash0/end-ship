@@ -45,7 +45,13 @@ CREATE TABLE settings (
 );
 "#;
 
-const MIGRATIONS: &[&str] = &[V1];
+/// 表示名を 2 層にする（利用者が付けた名前と、Gateway が付けた名前）
+const V2: &str = r#"
+ALTER TABLE profiles RENAME COLUMN display_name TO server_name;
+ALTER TABLE profiles ADD COLUMN custom_name TEXT;
+"#;
+
+const MIGRATIONS: &[&str] = &[V1, V2];
 
 #[derive(Clone)]
 pub struct Db {
@@ -104,7 +110,10 @@ pub struct ProfileRow {
     pub key: String,
     pub base_url: String,
     pub gateway_id: String,
-    pub display_name: String,
+    /// 利用者が付けた名前（無ければ `server_name` を表示する）
+    pub custom_name: Option<String>,
+    /// Gateway が付けた名前。状態の確認と同期のたびに更新する
+    pub server_name: String,
     pub target: Target,
     pub server_address: Option<String>,
     pub instance_id: String,
@@ -112,10 +121,17 @@ pub struct ProfileRow {
     pub updated_at: i64,
 }
 
+impl ProfileRow {
+    /// 表示する名前（利用者が付けた名前を優先する）
+    pub fn name(&self) -> &str {
+        self.custom_name.as_deref().unwrap_or(&self.server_name)
+    }
+}
+
 pub mod profiles {
     use super::*;
 
-    const COLS: &str = "key, base_url, gateway_id, display_name, target_json, server_address, instance_id, created_at, updated_at";
+    const COLS: &str = "key, base_url, gateway_id, server_name, target_json, server_address, instance_id, created_at, updated_at, custom_name";
 
     fn read(r: &rusqlite::Row) -> rusqlite::Result<(ProfileRow, String)> {
         let target_json: String = r.get(4)?;
@@ -129,7 +145,8 @@ pub mod profiles {
                 key: r.get(0)?,
                 base_url: r.get(1)?,
                 gateway_id: r.get(2)?,
-                display_name: r.get(3)?,
+                custom_name: r.get(9)?,
+                server_name: r.get(3)?,
                 target: placeholder,
                 server_address: r.get(5)?,
                 instance_id: r.get(6)?,
@@ -148,17 +165,20 @@ pub mod profiles {
 
     pub fn insert(c: &Connection, p: &ProfileRow) -> DbResult<()> {
         c.execute(
-            &format!("INSERT INTO profiles ({COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+            &format!(
+                "INSERT INTO profiles ({COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+            ),
             params![
                 p.key,
                 p.base_url,
                 p.gateway_id,
-                p.display_name,
+                p.server_name,
                 serde_json::to_string(&p.target)?,
                 p.server_address,
                 p.instance_id,
                 p.created_at,
-                p.updated_at
+                p.updated_at,
+                p.custom_name
             ],
         )?;
         Ok(())
@@ -185,8 +205,8 @@ pub mod profiles {
 
     pub fn update(c: &Connection, p: &ProfileRow) -> DbResult<()> {
         c.execute(
-            "UPDATE profiles SET base_url = ?2, display_name = ?3, target_json = ?4, server_address = ?5, updated_at = ?6 WHERE key = ?1",
-            params![p.key, p.base_url, p.display_name, serde_json::to_string(&p.target)?, p.server_address, now_ms()],
+            "UPDATE profiles SET base_url = ?2, server_name = ?3, target_json = ?4, server_address = ?5, updated_at = ?6, custom_name = ?7 WHERE key = ?1",
+            params![p.key, p.base_url, p.server_name, serde_json::to_string(&p.target)?, p.server_address, now_ms(), p.custom_name],
         )?;
         Ok(())
     }

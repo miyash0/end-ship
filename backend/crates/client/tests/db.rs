@@ -7,7 +7,8 @@ fn profile(key: &str) -> ProfileRow {
         key: key.into(),
         base_url: "https://h".into(),
         gateway_id: "survival".into(),
-        display_name: "みんなのサバイバル".into(),
+        custom_name: None,
+        server_name: "みんなのサバイバル".into(),
         target: Target {
             mc_version: "1.21.1".into(),
             loader: Loader::Fabric,
@@ -40,10 +41,10 @@ async fn profiles_and_choices() {
     assert_eq!(ch.get(&ItemId::modrinth("A")), Some(&true));
     assert_eq!(ch.get(&ItemId::modrinth("B")), Some(&false));
     let mut p = profile("k1");
-    p.display_name = "改名".into();
+    p.custom_name = Some("改名".into());
     d.call(move |c| db::profiles::update(c, &p)).await.unwrap();
     assert_eq!(
-        d.call(|c| db::profiles::list(c)).await.unwrap()[0].display_name,
+        d.call(|c| db::profiles::list(c)).await.unwrap()[0].name(),
         "改名"
     );
     d.call(|c| db::profiles::delete(c, "k1")).await.unwrap();
@@ -78,4 +79,34 @@ fn data_dir_layout() {
     assert_eq!(d.db(), t.path().join("end-ship.db"));
     assert_eq!(d.instance("es-a"), t.path().join("prism/instances/es-a"));
     assert!(d.cache().is_dir() && d.logs().is_dir());
+}
+
+#[test]
+fn v1_database_is_migrated() {
+    let t = tempfile::tempdir().unwrap();
+    let path = t.path().join("end-ship.db");
+    {
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.execute_batch(
+            "CREATE TABLE profiles (key TEXT PRIMARY KEY, base_url TEXT NOT NULL, gateway_id TEXT NOT NULL, display_name TEXT NOT NULL, target_json TEXT NOT NULL, server_address TEXT, instance_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+             CREATE TABLE optional_choices (profile_key TEXT NOT NULL REFERENCES profiles(key) ON DELETE CASCADE, item_id TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY (profile_key, item_id));
+             CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO profiles VALUES ('k1', 'https://h', 'survival', '古い名前', '{\"mc_version\":\"1.21.1\",\"loader\":\"fabric\",\"loader_version\":\"0.16.5\"}', NULL, 'es-k1', 1, 1);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+    }
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let d = Db::open(&path).unwrap();
+    let p = rt
+        .block_on(d.call(|c| db::profiles::get(c, "k1")))
+        .unwrap()
+        .unwrap();
+    assert_eq!(p.server_name, "古い名前");
+    assert_eq!(p.custom_name, None);
+    assert_eq!(p.name(), "古い名前");
+    let v: i64 = rt
+        .block_on(d.call(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?)))
+        .unwrap();
+    assert_eq!(v, 2);
 }

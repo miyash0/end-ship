@@ -93,7 +93,7 @@ fn row(
     GatewayRow {
         key: p.key.clone(),
         gateway_id: p.gateway_id.clone(),
-        display_name: p.display_name.clone(),
+        display_name: p.name().to_string(),
         target: p.target.clone(),
         server_address: p.server_address.clone(),
         local_revision: st.revision,

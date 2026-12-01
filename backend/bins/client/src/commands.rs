@@ -108,7 +108,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             if g.json {
                 json(&ProfileOut::from(&r.profile, 0));
             } else if !g.quiet {
-                println!("{}", t!("client.added", name = r.profile.display_name));
+                println!("{}", t!("client.added", name = r.profile.name()));
             }
         }
         Command::Gateway(GatewayCmd::List) => {
@@ -146,10 +146,10 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
         }
         Command::Gateway(GatewayCmd::Remove { gw }) => {
             let p = c.find(gw.as_deref()).await.ex()?;
-            confirm(&g, &t!("client.remove.confirm", name = p.display_name))?;
+            confirm(&g, &t!("client.remove.confirm", name = p.name()))?;
             c.remove(&p.key).await.ex()?;
             if !g.quiet {
-                println!("{}", t!("client.removed", name = p.display_name));
+                println!("{}", t!("client.removed", name = p.name()));
             }
         }
         Command::Gateway(GatewayCmd::Set { gw, url, name }) => {
@@ -198,7 +198,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                     error: error.map(msg),
                 });
             } else {
-                println!("{}", s.profile.display_name);
+                println!("{}", s.profile.name());
                 let local = if s.local_revision == 0 {
                     t!("client.never_synced").to_string()
                 } else {
@@ -263,7 +263,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 }
             }
             if !g.quiet {
-                println!("{}", t!("client.launched", name = p.display_name));
+                println!("{}", t!("client.launched", name = p.name()));
             }
         }
         Command::Optional(OptionalCmd::List { gw }) => {
@@ -409,7 +409,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                         "{}",
                         t!(
                             "client.doctor.gateway_ok",
-                            name = p.display_name,
+                            name = p.name(),
                             rev = rp.revision
                         )
                     ),
@@ -417,7 +417,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                         let m = msg(explain(e));
                         println!(
                             "{}",
-                            t!("client.doctor.gateway_ng", name = p.display_name, error = m)
+                            t!("client.doctor.gateway_ng", name = p.name(), error = m)
                         )
                     }
                 }
@@ -445,7 +445,7 @@ impl ProfileOut {
         ProfileOut {
             key: p.key.clone(),
             gateway_id: p.gateway_id.clone(),
-            display_name: p.display_name.clone(),
+            display_name: p.name().to_string(),
             base_url: p.base_url.clone(),
             target: p.target.clone(),
             server_address: p.server_address.clone(),

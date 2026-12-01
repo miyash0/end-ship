@@ -194,3 +194,26 @@ async fn offline_launch_is_refused_after_the_gateway_said_disabled() {
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn status_refreshes_server_name_only() {
+    let g = FakeGateway::start().await;
+    g.set_manifest(1, vec![]);
+    let t = tempfile::tempdir().unwrap();
+    unsafe { std::env::set_var("END_SHIP_TOKEN_STORE", "file") };
+    let c = Client::open(DataDir::resolve(Some(t.path().into())))
+        .await
+        .unwrap();
+    let key = c
+        .add_gateway(g.code(), Some("自分の名前".into()))
+        .await
+        .unwrap()
+        .profile
+        .key;
+    g.state.lock().unwrap().display_name = Some("新しい名前".into());
+    c.status(&key).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.server_name, "新しい名前");
+    assert_eq!(p.custom_name.as_deref(), Some("自分の名前"));
+    assert_eq!(p.name(), "自分の名前");
+}

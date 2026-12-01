@@ -100,9 +100,10 @@ impl Client {
             key,
             base_url: base.clone(),
             gateway_id: code.gateway_id.clone(),
-            display_name: display_name
-                .filter(|n| !n.trim().is_empty())
-                .unwrap_or(profile.display_name),
+            custom_name: display_name
+                .map(|n| n.trim().to_string())
+                .filter(|n| !n.is_empty()),
+            server_name: profile.display_name,
             target: profile.target,
             server_address: profile.server_address,
             created_at: now,
@@ -122,7 +123,7 @@ impl Client {
         Ok(self.db.call(|c| db::profiles::list(c)).await?)
     }
 
-    /// 表示名 → Gateway ID → key の順に探す。省略時は 1 つだけならそれ。
+    /// 利用者が付けた名前 → Gateway の名前 → Gateway ID → key の順に探す。省略時は 1 つだけならそれ。
     pub async fn find(&self, query: Option<&str>) -> Result<ProfileRow> {
         let all = self.profiles().await?;
         let Some(q) = query else {
@@ -133,7 +134,8 @@ impl Client {
             };
         };
         for pick in [
-            |p: &ProfileRow, q: &str| p.display_name == q,
+            |p: &ProfileRow, q: &str| p.custom_name.as_deref() == Some(q),
+            |p: &ProfileRow, q: &str| p.server_name == q,
             |p: &ProfileRow, q: &str| p.gateway_id == q,
             |p: &ProfileRow, q: &str| p.key == q || p.instance_id == q,
         ] {
@@ -181,7 +183,7 @@ impl Client {
             p.base_url = u.trim_end_matches('/').to_string();
         }
         if let Some(n) = display_name.filter(|n| !n.trim().is_empty()) {
-            p.display_name = n;
+            p.custom_name = Some(n);
         }
         let r = p.clone();
         self.db.call(move |c| db::profiles::update(c, &r)).await?;
