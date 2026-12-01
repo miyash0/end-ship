@@ -52,6 +52,9 @@ pub async fn serve(
     let app = App::new(data, modrinth())?;
     let config = app.config();
     let public_addr = listen.unwrap_or(config.listen);
+    if let Some(addr) = listen {
+        app.set_listen_override(addr);
+    }
     let admin_addr = admin_listen.unwrap_or(config.admin_listen);
     if !admin_addr.ip().is_loopback() {
         tracing::warn!("{}", t!("server.serve.admin_exposed", addr = admin_addr));

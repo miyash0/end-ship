@@ -245,3 +245,31 @@ async fn detect_and_config() {
     let code = register(&env, "z").await;
     assert!(code.starts_with("endship://mc.example.com/es/z?"), "{code}");
 }
+
+#[tokio::test]
+async fn connection_code_follows_listen_override() {
+    let env = setup().await;
+    env.app
+        .set_listen_override("127.0.0.1:25600".parse().unwrap());
+    let code = register(&env, "a").await;
+    assert!(code.starts_with("endship://127.0.0.1:25600/a?"), "{code}");
+    // 設定ファイルの値は変えない
+    assert_eq!(env.app.config_response().listen, "127.0.0.1:25590");
+}
+
+#[tokio::test]
+async fn public_url_wins_over_listen_override() {
+    let env = setup().await;
+    env.app
+        .set_config("public_url", "https://mc.example.com/endship")
+        .await
+        .unwrap();
+    env.app
+        .set_listen_override("127.0.0.1:25600".parse().unwrap());
+    let code = register(&env, "a").await;
+    assert!(
+        code.starts_with("endship://mc.example.com/endship/a?"),
+        "{code}"
+    );
+    assert!(code.ends_with("&tls=1"), "{code}");
+}

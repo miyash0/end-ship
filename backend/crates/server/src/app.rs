@@ -25,6 +25,8 @@ pub struct App<S> {
     pub(crate) change_lock: tokio::sync::Mutex<()>,
     /// token の最終使用日時を書いた時刻（毎リクエストで書かないため）
     pub(crate) touched: Mutex<HashMap<i64, i64>>,
+    /// `serve --listen` で変えた待ち受けアドレス（この起動の間だけ。設定ファイルには書かない）
+    listen_override: RwLock<Option<std::net::SocketAddr>>,
 }
 
 pub(crate) fn state_str(s: &str) -> RevisionState {
@@ -56,6 +58,7 @@ impl<S: ModSource + 'static> App<S> {
             http,
             change_lock: tokio::sync::Mutex::new(()),
             touched: Mutex::new(HashMap::new()),
+            listen_override: RwLock::new(None),
         }))
     }
 
@@ -75,6 +78,21 @@ impl<S: ModSource + 'static> App<S> {
         self.config.read().unwrap().clone()
     }
 
+    /// `serve --listen` で待ち受けアドレスを変えたことを覚える。`public_url` が無ければ、
+    /// 接続コードとマニフェストの URL にこのアドレスを使う
+    pub fn set_listen_override(&self, addr: std::net::SocketAddr) {
+        *self.listen_override.write().unwrap() = Some(addr);
+    }
+
+    /// 接続コードとマニフェストの URL に使う（`public_url` → `--listen` → 設定の `listen` の順）
+    fn public_base_url(&self) -> String {
+        let c = self.config();
+        match (&c.public_url, *self.listen_override.read().unwrap()) {
+            (None, Some(addr)) => format!("http://{addr}"),
+            _ => c.public_base_url(),
+        }
+    }
+
     pub(crate) async fn server(&self, id: &str) -> Result<ServerRow> {
         let id2 = id.to_string();
         self.db
@@ -85,7 +103,7 @@ impl<S: ModSource + 'static> App<S> {
 
     fn connection_code(&self, gateway_id: &str, token: &str) -> String {
         ConnectionCode {
-            base_url: self.config().public_base_url(),
+            base_url: self.public_base_url(),
             gateway_id: gateway_id.into(),
             token: token.into(),
         }
@@ -267,7 +285,7 @@ impl<S: ModSource + 'static> App<S> {
     /// 公開済みの最新リビジョンのマニフェスト
     pub async fn manifest(&self, id: &str) -> Result<Manifest> {
         let rev = self.published(id).await?;
-        Ok(rev.lock.to_manifest(id, &self.config().public_base_url()))
+        Ok(rev.lock.to_manifest(id, &self.public_base_url()))
     }
 
     pub async fn update(&self, id: &str, req: UpdateGatewayRequest) -> Result<GatewaySummary> {
