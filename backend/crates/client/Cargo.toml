@@ -36,6 +36,7 @@ tempfile.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+es-modrinth = { workspace = true, features = ["fake"] }
 tempfile.workspace = true
 zip.workspace = true
 reqwest.workspace = true

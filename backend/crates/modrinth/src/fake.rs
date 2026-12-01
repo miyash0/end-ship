@@ -17,6 +17,8 @@ struct Data {
     versions: Vec<Version>,
     jars: HashMap<String, Vec<u8>>, // "<version_id>/<filename>"
     base: String,
+    /// `POST /v2/version_files` を受けた回数
+    version_files_calls: u32,
 }
 
 /// 偽サーバの中身。`start` で待ち受けを始める。
@@ -34,6 +36,10 @@ pub struct FakeHandle {
 impl FakeHandle {
     pub fn base_url(&self) -> String {
         self.base.clone()
+    }
+    /// ハッシュで版を引かれた回数（キャッシュのテスト用）
+    pub fn version_files_calls(&self) -> u32 {
+        self.data.read().unwrap().version_files_calls
     }
     /// 配る jar の中身だけを差し替える（ハッシュは変えない。改ざんのテスト用）。
     pub fn replace_jar(&self, version_id: &str, jar: Vec<u8>) {
@@ -228,6 +234,7 @@ async fn get_version(State(s): St, Path(id): Path<String>) -> Response {
 }
 
 async fn post_version_files(State(s): St, Json(body): Json<Value>) -> Response {
+    s.write().unwrap().version_files_calls += 1;
     let d = s.read().unwrap();
     let hashes: Vec<String> = body
         .get("hashes")

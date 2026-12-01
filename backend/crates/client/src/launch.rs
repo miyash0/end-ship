@@ -278,14 +278,48 @@ impl Client {
                     .map(|b| es_core::Hashes::of(&b).sha512)
             })
             .collect();
-        if hashes.is_empty() {
-            return Default::default();
+        // 前に照合した結果を使い、覚えていない jar だけを問い合わせる。
+        // 同じ jar（同じ sha512）の版の情報は変わらないので、見つからなかったことも覚える
+        let path = crate::state::lookup_cache(inst);
+        let mut cache: std::collections::BTreeMap<String, Option<es_core::Version>> =
+            std::fs::read(&path)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default();
+        let before = cache.len();
+        cache.retain(|h, _| hashes.contains(h));
+        let mut changed = cache.len() != before;
+        let missing: Vec<String> = hashes
+            .iter()
+            .filter(|h| !cache.contains_key(*h))
+            .cloned()
+            .collect();
+        if !missing.is_empty() {
+            let q = self.modrinth.versions_by_sha512(&missing);
+            // 失敗したら覚えている結果だけで判定する（途中までの結果は覚えない）
+            if let Ok(Ok(found)) = tokio::time::timeout(std::time::Duration::from_secs(10), q).await
+            {
+                let found: std::collections::HashMap<String, es_core::Version> =
+                    found.into_iter().collect();
+                for h in missing {
+                    let v = found.get(&h).cloned();
+                    cache.insert(h, v);
+                }
+                changed = true;
+            }
         }
-        let q = self.modrinth.versions_by_sha512(&hashes);
-        match tokio::time::timeout(std::time::Duration::from_secs(10), q).await {
-            Ok(Ok(m)) => m.into_iter().collect(),
-            _ => Default::default(),
+        if changed {
+            let tmp = path.with_extension("json.tmp");
+            let ok = std::fs::write(&tmp, serde_json::to_vec(&cache).expect("json")).is_ok()
+                && std::fs::rename(&tmp, &path).is_ok();
+            if !ok {
+                tracing::warn!("could not save {}", path.display());
+            }
         }
+        cache
+            .into_iter()
+            .filter_map(|(h, v)| v.map(|v| (h, v)))
+            .collect()
     }
 
     /// ユーザ MOD の確認と mods/ の組み立てだけをやり直す（最後に同期したマニフェストを使う）

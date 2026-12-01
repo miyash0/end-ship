@@ -79,6 +79,11 @@ impl Default for State {
     }
 }
 
+/// ユーザ MOD を Modrinth で照合した結果（sha512 → 版。見つからなければ null）
+pub fn lookup_cache(instance: &Path) -> PathBuf {
+    meta_dir(instance).join("modrinth-lookup.json")
+}
+
 pub fn meta_dir(instance: &Path) -> PathBuf {
     instance.join(".end-ship")
 }
