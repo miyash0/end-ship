@@ -19,10 +19,10 @@
 3. MC サーバの初回の起動が終わってから（`libraries/` ができてから）、サーバを登録する。MC サーバのデータは Gateway のコンテナの `/server` に見えています
 
    ```sh
-   docker compose exec gateway end-ship-gateway register survival --dir /server --name "みんなのサバイバル"
+   docker compose exec gateway end-ship-gateway register survival --dir /server --name "Survival"
    ```
 
-   表示された接続コードを参加者に共有します。バージョンを検出できないときは `--mc 1.21.1 --loader fabric --loader-version <版>` を付けます。
+   表示された接続コードを参加者に共有します。バージョンを検出できないときは `--mc 1.21.1 --loader fabric --loader-version <version>` を付けます。
 
 4. 管理画面を開く
 

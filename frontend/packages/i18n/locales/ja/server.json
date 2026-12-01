@@ -15,7 +15,7 @@
   },
   "register": {
     "title": "サーバを登録",
-    "lead": "Gateway と同じ機械にある Minecraft サーバのディレクトリを指定します。",
+    "lead": "Gateway と同じマシンにある Minecraft サーバのディレクトリを指定します。",
     "id": "Gateway ID（英小文字・数字・-）",
     "dir": "サーバのディレクトリ（絶対パス）",
     "name": "表示名",
