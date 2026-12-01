@@ -29,6 +29,8 @@ describe("parseEndpoint / formatEndpoint", () => {
       "https://:443",
       "https://h:abc",
       "https://h:70000",
+      "http://[host:8080]",
+      "http://[[::1]]",
     ]) {
       expect(parseEndpoint(s), s).toBeNull();
     }

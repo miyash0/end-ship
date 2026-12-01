@@ -61,9 +61,11 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
   };
   const editPart = (change: Partial<Endpoint>) => {
     const e = { ...ep, ...change };
+    const next = formatEndpoint(e);
     setEp(e);
-    setUrl(formatEndpoint(e));
-    setBadUrl(false);
+    setUrl(next);
+    // 欄の組み合わせが URL として読めるか（ポートの範囲、ホストの書き方など）
+    setBadUrl(parseEndpoint(next) === null);
   };
   const save = (verify: boolean) => {
     setBusy(true);
@@ -214,7 +216,8 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
                 aria-label={t("settings.path")}
                 value={ep.path}
                 onChange={(e) => {
-                  const v = e.target.value.trim().replace(/\/+$/, "");
+                  // 末尾の / は打っている途中で消さない（保存するときに除く）
+                  const v = e.target.value.trim();
                   editPart({ path: v && !v.startsWith("/") ? `/${v}` : v });
                 }}
               />,

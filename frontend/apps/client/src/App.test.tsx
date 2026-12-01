@@ -395,3 +395,40 @@ test("settings cannot be opened while the gateway is syncing", async () => {
   );
   expect(screen.getAllByRole("button", { name: "Gateway の設定" })[1]).not.toBeDisabled();
 });
+
+test("the path field takes several segments", async () => {
+  const d = await openSettings();
+  const urlBox = within(d).getByRole("textbox", { name: "エンドポイント URL" });
+  await waitFor(() => expect(urlBox).toHaveValue("https://gw.example.com/endship"));
+  const path = within(d).getByRole("textbox", { name: "パス" }) as HTMLInputElement;
+  fireEvent.change(path, { target: { value: "" } });
+  // 1 文字ずつ、そのときの欄の値に足して打つ
+  for (const ch of "/mc/endship") {
+    fireEvent.change(path, { target: { value: path.value + ch } });
+  }
+  expect(path).toHaveValue("/mc/endship");
+  expect(urlBox).toHaveValue("https://gw.example.com/mc/endship");
+});
+
+test("parts that make an invalid URL are reported and cannot be saved", async () => {
+  const d = await openSettings();
+  await waitFor(() =>
+    expect(within(d).getByRole("textbox", { name: "エンドポイント URL" })).toHaveValue(
+      "https://gw.example.com/endship",
+    ),
+  );
+  const save = within(d).getByRole("button", { name: "接続を確認して保存" });
+  fireEvent.change(within(d).getByRole("textbox", { name: "ポート" }), {
+    target: { value: "70000" },
+  });
+  expect(within(d).getByText("エンドポイント URL を読み取れません")).toBeInTheDocument();
+  expect(save).toBeDisabled();
+  fireEvent.change(within(d).getByRole("textbox", { name: "ポート" }), {
+    target: { value: "" },
+  });
+  expect(save).not.toBeDisabled();
+  fireEvent.change(within(d).getByRole("textbox", { name: "ホスト" }), {
+    target: { value: "host:8080" },
+  });
+  expect(save).toBeDisabled();
+});

@@ -9,8 +9,11 @@ export function parseEndpoint(url: string): Endpoint | null {
   const m = pattern.exec(url.trim());
   if (!m) return null;
   const [, scheme, rawHost = "", port = "", rawPath = ""] = m;
-  const host = rawHost.startsWith("[") ? rawHost.slice(1, -1) : rawHost;
+  const bracketed = rawHost.startsWith("[");
+  const host = bracketed ? rawHost.slice(1, -1) : rawHost;
   if (!host) return null;
+  // 角括弧の中は IPv6 アドレスだけ（「host:8080」をホスト欄に入れたときなどを弾く）
+  if (bracketed && !/^[0-9a-fA-F:.]+$/.test(host)) return null;
   if (port !== "" && !(/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535))
     return null;
   return {
