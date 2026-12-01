@@ -21,6 +21,15 @@ pub struct LaunchOptions {
 }
 
 /// 状態の確認で Gateway から取ったもの
+/// ユーザ MOD の照合結果の 1 件（`.end-ship/modrinth-lookup.json`）
+#[derive(serde::Serialize, serde::Deserialize)]
+struct LookupEntry {
+    /// 照合した時刻（UNIX 秒）
+    checked_at: u64,
+    /// Modrinth の版。見つからなければ None
+    version: Option<es_core::Version>,
+}
+
 pub struct RemoteStatus {
     pub profile: GatewayProfile,
     pub changes: Changes,
@@ -278,20 +287,28 @@ impl Client {
                     .map(|b| es_core::Hashes::of(&b).sha512)
             })
             .collect();
-        // 前に照合した結果を使い、覚えていない jar だけを問い合わせる。
-        // 同じ jar（同じ sha512）の版の情報は変わらないので、見つからなかったことも覚える
+        // 前に照合した結果を使い、覚えていない jar と古くなった結果だけを問い合わせる。
+        // 見つからなかったことも覚える（Modrinth に後から載ることもあるので、古くなったら問い合わせ直す）
+        const RECHECK_AFTER_SECS: u64 = 7 * 24 * 60 * 60;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
         let path = crate::state::lookup_cache(inst);
-        let mut cache: std::collections::BTreeMap<String, Option<es_core::Version>> =
-            std::fs::read(&path)
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default();
+        let mut cache: std::collections::BTreeMap<String, LookupEntry> = std::fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
         let before = cache.len();
         cache.retain(|h, _| hashes.contains(h));
         let mut changed = cache.len() != before;
         let missing: Vec<String> = hashes
             .iter()
-            .filter(|h| !cache.contains_key(*h))
+            .filter(|h| {
+                cache
+                    .get(*h)
+                    .is_none_or(|e| now.saturating_sub(e.checked_at) > RECHECK_AFTER_SECS)
+            })
             .cloned()
             .collect();
         // 直前に失敗していたら、しばらくは問い合わせずに覚えている結果だけで判定する
@@ -303,7 +320,8 @@ impl Client {
             .is_some_and(|t| t.elapsed() < RETRY_AFTER);
         if !missing.is_empty() && !backing_off {
             let q = self.modrinth.versions_by_sha512(&missing);
-            // 失敗したら覚えている結果だけで判定する（途中までの結果も、失敗したことも、ファイルには残さない）
+            // 失敗したら覚えている結果（古くなったものも）だけで判定する。
+            // 途中までの結果も、失敗したことも、ファイルには残さない
             let r = tokio::time::timeout(std::time::Duration::from_secs(10), q).await;
             *self.lookup_failed_at.lock().unwrap() = match &r {
                 Ok(Ok(_)) => None,
@@ -313,23 +331,37 @@ impl Client {
                 let found: std::collections::HashMap<String, es_core::Version> =
                     found.into_iter().collect();
                 for h in missing {
-                    let v = found.get(&h).cloned();
-                    cache.insert(h, v);
+                    let version = found.get(&h).cloned();
+                    cache.insert(
+                        h,
+                        LookupEntry {
+                            checked_at: now,
+                            version,
+                        },
+                    );
                 }
                 changed = true;
             }
         }
         if changed {
-            let tmp = path.with_extension("json.tmp");
-            let ok = std::fs::write(&tmp, serde_json::to_vec(&cache).expect("json")).is_ok()
-                && std::fs::rename(&tmp, &path).is_ok();
-            if !ok {
-                tracing::warn!("could not save {}", path.display());
+            // GUI と CLI が同時に書いても混ざらないよう、重ならない名前の一時ファイルから置き換える
+            let saved = path
+                .parent()
+                .ok_or_else(|| std::io::Error::other("no parent"))
+                .and_then(tempfile::NamedTempFile::new_in)
+                .and_then(|mut f| {
+                    use std::io::Write;
+                    f.write_all(&serde_json::to_vec(&cache).expect("json"))?;
+                    f.persist(&path).map_err(|e| e.error)?;
+                    Ok(())
+                });
+            if let Err(e) = saved {
+                tracing::warn!("could not save {}: {e}", path.display());
             }
         }
         cache
             .into_iter()
-            .filter_map(|(h, v)| v.map(|v| (h, v)))
+            .filter_map(|(h, e)| e.version.map(|v| (h, v)))
             .collect()
     }
 

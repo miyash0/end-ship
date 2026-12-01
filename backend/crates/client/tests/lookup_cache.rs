@@ -86,6 +86,41 @@ async fn user_mod_lookups_are_cached() {
         UserModState::Disabled("duplicate_mod_id".into())
     );
 
+    let p = c.find(Some(&key)).await.unwrap();
+    let cache = c
+        .data()
+        .instance(&p.instance_id)
+        .join(".end-ship/modrinth-lookup.json");
+    let read = || -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(&cache).unwrap()).unwrap()
+    };
+
+    // 7 日より前に照合した結果は、まとめて問い合わせ直す
+    let mut v = read();
+    for e in v.as_object_mut().unwrap().values_mut() {
+        e["checked_at"] = serde_json::json!(0);
+    }
+    std::fs::write(&cache, v.to_string()).unwrap();
+    c.recheck(&key).await.unwrap();
+    assert_eq!(
+        modrinth.version_files_calls(),
+        3,
+        "stale entries are looked up again"
+    );
+    for e in read().as_object().unwrap().values() {
+        assert!(e["checked_at"].as_u64().unwrap() > 0, "{e}");
+    }
+
+    // 壊れたキャッシュは空として扱い、照合し直して書き直す
+    std::fs::write(&cache, "{").unwrap();
+    c.recheck(&key).await.unwrap();
+    assert_eq!(modrinth.version_files_calls(), 4);
+    assert_eq!(read().as_object().unwrap().len(), 2);
+    assert_eq!(
+        state_of(&c.user_mods(&key).await.unwrap(), "dup.jar"),
+        UserModState::Disabled("duplicate_mod_id".into())
+    );
+
     // 応答しない Modrinth（接続は受けるが返事をしない）でも待たされず、判定も変わらない
     let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let c = open(&data, &format!("http://{}", silent.local_addr().unwrap())).await;
@@ -115,12 +150,7 @@ async fn user_mod_lookups_are_cached() {
 
     // user/ から消した jar はキャッシュからも消える
     c.remove_user_mod(&key, "unknown.jar").await.unwrap();
-    let p = c.find(Some(&key)).await.unwrap();
-    let cache = c
-        .data()
-        .instance(&p.instance_id)
-        .join(".end-ship/modrinth-lookup.json");
-    let text = std::fs::read_to_string(cache).unwrap();
+    let text = std::fs::read_to_string(&cache).unwrap();
     let v: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(v.as_object().unwrap().len(), 1, "{text}");
 }
