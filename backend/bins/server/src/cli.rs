@@ -1,13 +1,15 @@
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
+/// 今の言語で説明文を付けたコマンドの定義
+pub fn command() -> clap::Command {
+    es_cli::localize(Cli::command(), env!("CARGO_PKG_VERSION"))
+}
+
+// 説明文は実行時に今の言語で引く（backend/locales/help.json）
 #[derive(Parser)]
-#[command(
-    name = "end-ship-gateway",
-    about = "End Ship Gateway",
-    disable_version_flag = true
-)]
+#[command(name = "end-ship-gateway", about = tr!("help.server.about"))]
 pub struct Cli {
     #[command(flatten)]
     pub g: Global,
@@ -17,20 +19,15 @@ pub struct Cli {
 
 #[derive(Args, Clone)]
 pub struct Global {
-    /// データディレクトリ
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help = tr!("help.server.data_dir"))]
     pub data_dir: Option<PathBuf>,
-    /// 機械可読な JSON で出力する
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help = tr!("help.json"))]
     pub json: bool,
-    /// 確認を省く
-    #[arg(short = 'y', long = "yes", global = true)]
+    #[arg(short = 'y', long = "yes", global = true, help = tr!("help.yes"))]
     pub yes: bool,
-    /// 出力を増やす
-    #[arg(short, long, global = true, action = clap::ArgAction::Count)]
+    #[arg(short, long, global = true, action = clap::ArgAction::Count, help = tr!("help.server.verbose"))]
     pub verbose: u8,
-    /// 出力を減らす
-    #[arg(short, long, global = true)]
+    #[arg(short, long, global = true, help = tr!("help.quiet"))]
     pub quiet: bool,
 }
 
@@ -55,199 +52,236 @@ impl From<LoaderArg> for es_core::Loader {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// 公開 API と管理 API を常駐させる
-    Serve {
-        #[arg(long)]
-        listen: Option<std::net::SocketAddr>,
-        #[arg(long)]
-        admin_listen: Option<std::net::SocketAddr>,
-    },
-    /// 管理画面を開く（一時的なログイン用の URL を表示する）
-    Gui {
-        /// ブラウザを開かない
-        #[arg(long)]
-        no_open: bool,
-    },
-    /// OS のサービスとして登録する
-    #[command(subcommand)]
-    Service(ServiceCmd),
-    /// 設定
-    #[command(subcommand)]
-    Config(ConfigCmd),
-    /// バージョンを表示する
-    Version,
-    /// シェル補完を出力する
-    Completions { shell: clap_complete::Shell },
-    /// 登録の一覧
+    #[command(about = tr!("help.server.list"))]
     List,
-    /// サーバを登録する
-    Register {
+    #[command(about = tr!("help.server.show"))]
+    Show {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(long)]
+    },
+    #[command(about = tr!("help.server.register"))]
+    Register {
+        #[arg(help = tr!("help.server.register.id"))]
+        id: String,
+        #[arg(long, help = tr!("help.server.register.dir"))]
         dir: PathBuf,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.name"))]
         name: Option<String>,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.register.server_address"))]
         server_address: Option<String>,
-        #[arg(long, requires_all = ["loader", "loader_version"])]
+        #[arg(long, requires_all = ["loader", "loader_version"], help = tr!("help.server.register.mc"))]
         mc: Option<String>,
-        #[arg(long, value_enum, requires_all = ["mc", "loader_version"])]
+        #[arg(long, value_enum, requires_all = ["mc", "loader_version"], help = tr!("help.server.register.loader"))]
         loader: Option<LoaderArg>,
-        #[arg(long, requires_all = ["mc", "loader"])]
+        #[arg(long, requires_all = ["mc", "loader"], help = tr!("help.server.register.loader_version"))]
         loader_version: Option<String>,
     },
-    /// 詳細を表示する
-    Show { id: String },
-    /// 表示名とサーバのアドレスを変える
+    #[command(about = tr!("help.server.set"))]
+    #[command(group(clap::ArgGroup::new("change").required(true).multiple(true).args(["name", "server_address"])))]
     Set {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.name"))]
         name: Option<String>,
-        /// 空文字で消す
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.set.server_address"))]
         server_address: Option<String>,
     },
-    /// 有効にする
-    Enable { id: String },
-    /// 無効にする
-    Disable {
+    #[command(about = tr!("help.server.enable"))]
+    Enable {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(long)]
+    },
+    #[command(about = tr!("help.server.disable"))]
+    Disable {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+        #[arg(long, help = tr!("help.server.disable.message"))]
         message: String,
     },
-    /// 登録を削除する
+    #[command(about = tr!("help.server.unregister"))]
     Unregister {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        /// Gateway が置いたファイルも削除する
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.unregister.purge_files"))]
         purge_files: bool,
     },
-    /// バージョンを検出し直す
+    #[command(about = tr!("help.server.detect"))]
     Detect {
+        #[arg(required_unless_present = "dir", help = tr!("help.server.id"))]
         id: Option<String>,
-        /// 登録前のディレクトリを調べる
-        #[arg(long, conflicts_with = "id")]
+        #[arg(long, conflicts_with = "id", help = tr!("help.server.detect.dir"))]
         dir: Option<PathBuf>,
     },
-    /// MC / Loader のバージョンを変え、全 MOD を解決し直す
+    #[command(about = tr!("help.server.retarget"))]
     Retarget {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.retarget.mc"))]
         mc: String,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.retarget.loader_version"))]
         loader_version: String,
         #[command(flatten)]
         w: WriteOnly,
     },
-    /// token
-    #[command(subcommand)]
-    Token(TokenCmd),
-    /// MOD
-    #[command(subcommand, name = "mod")]
+    #[command(subcommand, name = "mod", about = tr!("help.server.mod"))]
     Mod(ModCmd),
-    /// 配布するファイル（config など）
-    #[command(subcommand)]
+    #[command(subcommand, about = tr!("help.server.file"))]
     File(FileCmd),
-    /// 書き込み済みで未公開のリビジョンを公開する
-    Publish { id: String },
-    /// 未公開のリビジョンを破棄する
-    Discard { id: String },
-    /// リビジョン
-    #[command(subcommand)]
-    Revision(RevisionCmd),
-    /// サーバの mods/ にある管理外のファイル
-    #[command(subcommand)]
+    #[command(subcommand, about = tr!("help.server.untracked"))]
     Untracked(UntrackedCmd),
+    #[command(about = tr!("help.server.publish"))]
+    Publish {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+    },
+    #[command(about = tr!("help.server.discard"))]
+    Discard {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+    },
+    #[command(subcommand, about = tr!("help.server.revision"))]
+    Revision(RevisionCmd),
+    #[command(subcommand, about = tr!("help.server.token"))]
+    Token(TokenCmd),
+    #[command(about = tr!("help.server.serve"))]
+    Serve {
+        #[arg(long, help = tr!("help.server.serve.listen"))]
+        listen: Option<std::net::SocketAddr>,
+        #[arg(long, help = tr!("help.server.serve.admin_listen"))]
+        admin_listen: Option<std::net::SocketAddr>,
+    },
+    #[command(about = tr!("help.server.gui"))]
+    Gui {
+        #[arg(long, help = tr!("help.server.gui.no_open"))]
+        no_open: bool,
+    },
+    #[command(subcommand, about = tr!("help.server.service"))]
+    Service(ServiceCmd),
+    #[command(subcommand, about = tr!("help.server.config"))]
+    Config(ConfigCmd),
+    #[command(about = tr!("help.locale"))]
+    Locale {
+        #[arg(help = tr!("help.locale.value"))]
+        value: Option<es_core::Locale>,
+    },
+    #[command(about = tr!("help.version"))]
+    Version,
+    #[command(about = tr!("help.completions"))]
+    Completions {
+        #[arg(help = tr!("help.completions.shell"))]
+        shell: clap_complete::Shell,
+    },
 }
 
 #[derive(Args, Clone, Copy)]
 pub struct WriteOnly {
-    /// サーバへの書き込みだけ行い、公開は `publish` で行う
-    #[arg(long)]
+    #[arg(long, help = tr!("help.server.write_only"))]
     pub write_only: bool,
 }
 
 #[derive(Subcommand)]
 pub enum ConfigCmd {
+    #[command(about = tr!("help.server.config.show"))]
     Show,
-    Set { key: String, value: String },
+    #[command(about = tr!("help.server.config.set"))]
+    Set {
+        #[arg(help = tr!("help.server.config.set.key"))]
+        key: String,
+        #[arg(help = tr!("help.server.config.set.value"))]
+        value: String,
+    },
 }
 
 #[derive(Subcommand)]
 pub enum TokenCmd {
-    /// token を作り直す
-    Rotate { id: String },
-    /// 発行日時と最終使用日時
-    Show { id: String },
+    #[command(about = tr!("help.server.token.show"))]
+    Show {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+    },
+    #[command(about = tr!("help.server.token.rotate"))]
+    Rotate {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+    },
 }
 
 #[derive(Subcommand)]
 pub enum ModCmd {
+    #[command(about = tr!("help.server.mod.list"))]
     List {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
     },
-    /// Modrinth の MOD を追加する（URL / slug / project ID）
+    #[command(about = tr!("help.server.mod.add"))]
     Add {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(required = true)]
+        #[arg(required = true, help = tr!("help.server.mod.add.projects"))]
         projects: Vec<String>,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.optional"))]
         optional: bool,
-        #[arg(long = "tag")]
+        #[arg(long = "tag", value_name = "TAG", help = tr!("help.server.mod.tag"))]
         tags: Vec<String>,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.comment"))]
         comment: Option<String>,
         #[command(flatten)]
         w: WriteOnly,
     },
-    /// 互換性のある新しい版を確認する
-    Outdated {
-        id: String,
-    },
-    /// 更新する（省略時はすべて）
-    Update {
-        id: String,
-        items: Vec<String>,
-        #[command(flatten)]
-        w: WriteOnly,
-    },
-    /// カスタム MOD（jar）を登録する
+    #[command(about = tr!("help.server.mod.upload"))]
     Upload {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(required = true)]
+        #[arg(required = true, help = tr!("help.server.mod.upload.jars"))]
         jars: Vec<std::path::PathBuf>,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.optional"))]
         optional: bool,
-        #[arg(long = "tag")]
+        #[arg(long = "tag", value_name = "TAG", help = tr!("help.server.mod.tag"))]
         tags: Vec<String>,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.comment"))]
         comment: Option<String>,
-        /// サーバにだけ置き、クライアントには配らない
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.upload.server_only"))]
         server_only: bool,
         #[command(flatten)]
         w: WriteOnly,
     },
-    /// MOD を削除する
+    #[command(about = tr!("help.server.mod.remove"))]
     Remove {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(required = true)]
+        #[arg(required = true, help = tr!("help.server.mod.items"))]
         items: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
     },
-    /// 属性を変える
+    #[command(about = tr!("help.server.mod.set"))]
     Set {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
+        #[arg(help = tr!("help.server.mod.item"))]
         item: String,
-        #[arg(long, conflicts_with = "optional")]
+        #[arg(long, conflicts_with = "optional", help = tr!("help.server.mod.set.required"))]
         required: bool,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.set.optional"))]
         optional: bool,
-        #[arg(long = "tag")]
+        #[arg(long = "tag", value_name = "TAG", help = tr!("help.server.mod.set.tag"))]
         tags: Option<Vec<String>>,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.mod.comment"))]
         comment: Option<String>,
+        #[command(flatten)]
+        w: WriteOnly,
+    },
+    #[command(about = tr!("help.server.mod.outdated"))]
+    Outdated {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+    },
+    #[command(about = tr!("help.server.mod.update"))]
+    Update {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+        #[arg(help = tr!("help.server.mod.update.items"))]
+        items: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
     },
@@ -255,12 +289,16 @@ pub enum ModCmd {
 
 #[derive(Subcommand)]
 pub enum RevisionCmd {
+    #[command(about = tr!("help.server.revision.list"))]
     List {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
     },
-    /// 過去のリビジョンに戻す（新しいリビジョンとして作る）
+    #[command(about = tr!("help.server.revision.rollback"))]
     Rollback {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
+        #[arg(help = tr!("help.server.revision.rollback.revision"))]
         revision: u64,
         #[command(flatten)]
         w: WriteOnly,
@@ -269,25 +307,28 @@ pub enum RevisionCmd {
 
 #[derive(Subcommand)]
 pub enum UntrackedCmd {
+    #[command(about = tr!("help.server.untracked.list"))]
     List {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
     },
-    /// Gateway が置いたのに手で変えられたファイルを、Gateway の版に戻す
-    Restore {
-        id: String,
-        file: String,
-    },
-    /// 取り込む。Modrinth で見つかったものは既定ですべて取り込む
+    #[command(about = tr!("help.server.untracked.import"))]
     Import {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        /// 取り込まないファイル（Modrinth で見つかったもの）
-        #[arg(long = "skip")]
+        #[arg(long = "skip", value_name = "FILE", help = tr!("help.server.untracked.import.skip"))]
         skip: Vec<String>,
-        /// 見つからなかったファイルの扱い: <file>=custom|server-only|skip
-        #[arg(long = "as")]
+        #[arg(long = "as", value_name = "FILE=KIND", help = tr!("help.server.untracked.import.as"))]
         r#as: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
+    },
+    #[command(about = tr!("help.server.untracked.restore"))]
+    Restore {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+        #[arg(help = tr!("help.server.untracked.restore.file"))]
+        file: String,
     },
 }
 
@@ -299,28 +340,31 @@ pub enum PolicyArg {
 
 #[derive(Subcommand)]
 pub enum FileCmd {
+    #[command(about = tr!("help.server.file.list"))]
     List {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
     },
-    /// ファイルまたはフォルダを登録する（フォルダは中のファイルごとに登録する）
+    #[command(about = tr!("help.server.file.add"))]
     Add {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        /// 手元のファイルまたはフォルダ
+        #[arg(help = tr!("help.server.file.add.source"))]
         source: std::path::PathBuf,
-        /// 配る先のパス（例: config/xaerominimap.txt、フォルダなら config/xaero）
-        #[arg(long = "as")]
+        #[arg(long = "as", value_name = "PATH", help = tr!("help.server.file.add.as"))]
         r#as: String,
-        #[arg(long, value_enum)]
+        #[arg(long, value_enum, hide_possible_values = true, help = tr!("help.server.file.add.policy"))]
         policy: PolicyArg,
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.file.add.optional"))]
         optional: bool,
         #[command(flatten)]
         w: WriteOnly,
     },
-    /// 登録を外す（配る先のパス）
+    #[command(about = tr!("help.server.file.remove"))]
     Remove {
+        #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(required = true)]
+        #[arg(required = true, value_name = "PATH", help = tr!("help.server.file.remove.paths"))]
         paths: Vec<String>,
         #[command(flatten)]
         w: WriteOnly,
@@ -336,27 +380,25 @@ pub enum Platform {
 
 #[derive(Subcommand)]
 pub enum ServiceCmd {
-    /// 登録して起動する（Linux: systemd、Mac: launchd、Windows: タスク スケジューラ）
+    #[command(about = tr!("help.server.service.install"))]
     Install {
-        /// 書き込む内容を表示するだけ
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.service.install.print"))]
         print: bool,
-        /// 対象の OS（--print で別の OS の定義を見るとき）
-        #[arg(long, value_enum)]
+        #[arg(long, value_enum, requires = "print", help = tr!("help.server.service.install.platform"))]
         platform: Option<Platform>,
-        /// systemd のユーザのサービスにする
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.service.install.user"))]
         user: bool,
-        /// システムのサービスを動かすユーザ（MC サーバと同じユーザ）
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.service.install.run_as"))]
         run_as: Option<String>,
     },
+    #[command(about = tr!("help.server.service.uninstall"))]
     Uninstall {
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.service.user"))]
         user: bool,
     },
+    #[command(about = tr!("help.server.service.status"))]
     Status {
-        #[arg(long)]
+        #[arg(long, help = tr!("help.server.service.user"))]
         user: bool,
     },
 }

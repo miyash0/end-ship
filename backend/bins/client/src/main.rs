@@ -9,6 +9,13 @@ compile_error!(
      `cargo build --release` would load the UI from the Vite dev server"
 );
 
+/// 今の言語で翻訳を引き、clap の説明文に使える String にする
+macro_rules! tr {
+    ($key:literal) => {
+        rust_i18n::t!($key).into_owned()
+    };
+}
+
 mod cli;
 mod commands;
 mod gui;
@@ -17,9 +24,9 @@ mod update;
 
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::FromArgMatches;
 
-rust_i18n::i18n!("../../locales", fallback = "ja");
+rust_i18n::i18n!("../../locales", fallback = "en");
 
 pub enum Exit {
     Fail(String),
@@ -36,8 +43,11 @@ impl<E: std::fmt::Display> From<E> for Exit {
 pub type CmdResult = Result<(), Exit>;
 
 fn main() -> ExitCode {
-    rust_i18n::set_locale("ja");
-    let cli = cli::Cli::parse();
+    // ヘルプも翻訳するため、引数を解釈する前に言語を決める
+    let data = es_client::paths::DataDir::resolve(es_cli::data_dir_arg(std::env::args_os()));
+    es_cli::apply(gui::saved_locale(&data));
+    let cli =
+        cli::Cli::from_arg_matches(&cli::command().get_matches()).unwrap_or_else(|e| e.exit());
     let Some(command) = cli.command else {
         // サブコマンドが無いときは GUI
         hide_own_console();

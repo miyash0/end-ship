@@ -378,6 +378,7 @@ impl<S: ModSource + 'static> App<S> {
             listen: c.listen.to_string(),
             admin_listen: c.admin_listen.to_string(),
             public_url: c.public_url,
+            locale: c.locale,
         }
     }
 }

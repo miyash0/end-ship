@@ -271,6 +271,7 @@ pub struct ConfigResponse {
     pub listen: String,
     pub admin_listen: String,
     pub public_url: Option<String>,
+    pub locale: es_core::Locale,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

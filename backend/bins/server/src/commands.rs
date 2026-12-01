@@ -1,4 +1,3 @@
-use clap::CommandFactory;
 use es_api::admin::*;
 use es_core::{InstallReason, Item, ItemId, Requirement, Target};
 use es_server::paths::DataDir;
@@ -28,13 +27,14 @@ pub async fn run(cli: Cli) -> CmdResult {
         Command::Completions { shell } => {
             clap_complete::generate(
                 shell,
-                &mut Cli::command(),
+                &mut crate::cli::command(),
                 "end-ship-gateway",
                 &mut std::io::stdout(),
             );
             Ok(())
         }
         Command::Config(c) => config(&g, &data, c).await,
+        Command::Locale { value } => locale(&g, &data, value).await,
         Command::Service(s) => crate::service::handle(s, g.data_dir.clone()),
         other => {
             let c = AdminClient::new(&data)?;
@@ -56,6 +56,7 @@ async fn config(g: &Global, data: &DataDir, cmd: ConfigCmd) -> CmdResult {
                         listen: c.listen.to_string(),
                         admin_listen: c.admin_listen.to_string(),
                         public_url: c.public_url,
+                        locale: c.locale,
                     }
                 }
             };
@@ -63,10 +64,11 @@ async fn config(g: &Global, data: &DataDir, cmd: ConfigCmd) -> CmdResult {
                 json(&r);
             } else {
                 println!(
-                    "listen = {}\nadmin_listen = {}\npublic_url = {}",
+                    "listen = {}\nadmin_listen = {}\npublic_url = {}\nlocale = {}",
                     r.listen,
                     r.admin_listen,
-                    r.public_url.unwrap_or_default()
+                    r.public_url.unwrap_or_default(),
+                    r.locale
                 );
             }
         }
@@ -77,17 +79,56 @@ async fn config(g: &Global, data: &DataDir, cmd: ConfigCmd) -> CmdResult {
             };
             match client.patch::<ConfigResponse, _>("/config", &req).await {
                 Ok(_) => {}
-                Err(Exit::Fail(m)) if m.contains("Gateway") => {
+                Err(Exit::Fail(m)) if m == client.not_running() => {
                     let mut c = es_server::config::Config::load(data)?;
                     c.set(&key, &value)?;
                     c.save(data)?;
                 }
                 Err(e) => return Err(e),
             }
+            if key == "locale" {
+                es_cli::apply(value.parse().unwrap_or_default());
+            }
             if !g.quiet {
                 println!("{}", t!("server.config.saved"));
             }
         }
+    }
+    Ok(())
+}
+
+/// `locale`: 表示の言語。値が無ければ今の設定を表示し、あれば `config set locale` と同じく保存する
+async fn locale(g: &Global, data: &DataDir, value: Option<es_core::Locale>) -> CmdResult {
+    let Some(v) = value else {
+        let setting = es_server::config::Config::read_locale(data);
+        let language = setting.resolve(es_cli::detect().as_deref());
+        if g.json {
+            json(&serde_json::json!({ "locale": setting, "language": language }));
+        } else {
+            println!(
+                "{}",
+                t!("common.locale.show", setting = setting, language = language)
+            );
+        }
+        return Ok(());
+    };
+    let client = AdminClient::new(data)?;
+    let req = ConfigSetRequest {
+        key: "locale".into(),
+        value: v.to_string(),
+    };
+    match client.patch::<ConfigResponse, _>("/config", &req).await {
+        Ok(_) => {}
+        Err(Exit::Fail(m)) if m == client.not_running() => {
+            let mut c = es_server::config::Config::load(data)?;
+            c.locale = v;
+            c.save(data)?;
+        }
+        Err(e) => return Err(e),
+    }
+    es_cli::apply(v);
+    if !g.quiet {
+        println!("{}", t!("common.locale.saved", setting = v));
     }
     Ok(())
 }
@@ -375,7 +416,8 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                     let d: GatewayDetail = c.get(&format!("/gateways/{id}")).await?;
                     (d.summary.dir.clone(), Some(d.summary.target))
                 }
-                (None, None) => return Err(Exit::Fail("specify <id> or --dir".into())),
+                // clap が <id> と --dir のどちらかを求める
+                (None, None) => unreachable!("<id> or --dir is required"),
             };
             let d: DetectResponse = c.post("/detect", &DetectRequest { dir }).await?;
             if g.json {
@@ -832,9 +874,9 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
             let mut decided: std::collections::BTreeMap<String, String> =
                 std::collections::BTreeMap::new();
             for a in &r#as {
-                let (f, k) = a.split_once('=').ok_or_else(|| {
-                    Exit::Fail(format!("--as {a}: expected <file>=custom|server-only|skip"))
-                })?;
+                let (f, k) = a
+                    .split_once('=')
+                    .ok_or_else(|| Exit::Fail(t!("server.untracked.bad_as", value = a).into()))?;
                 decided.insert(f.to_string(), k.to_string());
             }
             let mut ops = Vec::new();
@@ -856,10 +898,9 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                     (Some("custom"), _) => ImportAs::Custom,
                     (Some("server-only"), _) => ImportAs::ServerOnly,
                     (Some(other), _) => {
-                        return Err(Exit::Fail(format!(
-                            "--as {}={other}: expected custom|server-only|skip",
-                            f.file
-                        )));
+                        return Err(Exit::Fail(
+                            t!("server.untracked.bad_kind", file = f.file, kind = other).into(),
+                        ));
                     }
                     (None, Some(_)) if skip.contains(&f.file) => continue,
                     (None, Some(_)) => ImportAs::Modrinth,
@@ -896,6 +937,7 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
         | Command::Version
         | Command::Completions { .. }
         | Command::Config(_)
+        | Command::Locale { .. }
         | Command::Service(_) => unreachable!(),
     }
     Ok(())

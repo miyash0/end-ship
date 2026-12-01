@@ -10,7 +10,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "string"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 assert_cmd = "2"
@@ -31,6 +31,7 @@ es-resolver = { path = "crates/resolver" }
 es-api = { path = "crates/api" }
 es-server = { path = "crates/server" }
 es-client = { path = "crates/client" }
+es-cli = { path = "crates/cli" }
 directories = "6"
 rusqlite = { version = "0.37", features = ["bundled"] }
 rand = "0.9"

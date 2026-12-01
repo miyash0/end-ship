@@ -1,6 +1,5 @@
 use std::io::Read;
 
-use clap::CommandFactory;
 use es_client::db::Choice;
 use es_client::db::ProfileRow;
 use es_client::gateway::GatewayError;
@@ -66,7 +65,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
         Command::Completions { shell } => {
             clap_complete::generate(
                 shell,
-                &mut Cli::command(),
+                &mut crate::cli::command(),
                 "end-ship",
                 &mut std::io::stdout(),
             );
@@ -89,11 +88,9 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             let code = match code {
                 Some(s) => ConnectionCode::parse(&s)?,
                 None => {
-                    let token = if token_stdin {
-                        read_stdin()?
-                    } else {
-                        return Err(Exit::Fail("--token-stdin is required".into()));
-                    };
+                    // clap が --url に --id と --token-stdin を求める
+                    debug_assert!(token_stdin);
+                    let token = read_stdin()?;
                     ConnectionCode {
                         base_url: url.unwrap_or_default(),
                         gateway_id: id.unwrap_or_default(),
@@ -455,6 +452,29 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 println!("{}", dir.display());
             }
         }
+        Command::Locale { value } => match value {
+            Some(v) => {
+                c.set_setting(crate::gui::LOCALE_KEY, v.as_str())
+                    .await
+                    .ex()?;
+                es_cli::apply(v);
+                if !g.quiet {
+                    println!("{}", t!("common.locale.saved", setting = v));
+                }
+            }
+            None => {
+                let setting = crate::gui::saved_locale(c.data());
+                let language = setting.resolve(es_cli::detect().as_deref());
+                if g.json {
+                    json(&serde_json::json!({ "locale": setting, "language": language }));
+                } else {
+                    println!(
+                        "{}",
+                        t!("common.locale.show", setting = setting, language = language)
+                    );
+                }
+            }
+        },
         Command::Doctor => {
             let pin = PrismPin::current().ex()?;
             match prism::installed(c.data(), &pin) {
@@ -535,7 +555,7 @@ fn read_stdin() -> Result<String, Exit> {
     std::io::stdin().read_to_string(&mut s)?;
     let s = s.trim().to_string();
     if s.is_empty() {
-        return Err(Exit::Fail("empty token".into()));
+        return Err(Exit::Fail(t!("client.token.empty").into()));
     }
     Ok(s)
 }
@@ -565,15 +585,6 @@ async fn ensure_prism(g: &Global, c: &Client) -> Result<prism::PrismInstall, Exi
 
 async fn sync(g: &Global, c: &Client, p: &Prepared) -> CmdResult {
     let plan = &p.plan;
-    if !plan.skipped_files.is_empty() && !g.quiet {
-        eprintln!(
-            "{}",
-            t!(
-                "client.plan.files_skipped",
-                count = plan.skipped_files.len()
-            )
-        );
-    }
     let nothing = plan.download.is_empty()
         && plan.delete.is_empty()
         && p.state.revision == p.manifest.revision;

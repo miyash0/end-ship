@@ -26,8 +26,6 @@ pub struct SyncPlan {
     /// 同期後の Gateway 管理の MOD の合計サイズ
     pub total_bytes: u64,
     pub changes: Changes,
-    /// 使っていない（以前の版との互換のため残す）
-    pub skipped_files: Vec<ItemId>,
     /// 配布ファイルの扱い（file-sync 4.3）
     pub files: Vec<(es_core::Item, FileAction)>,
 }
@@ -191,7 +189,6 @@ pub fn plan(
         download_bytes: 0,
         total_bytes: 0,
         changes: Changes::default(),
-        skipped_files: vec![],
         files: vec![],
     };
     let mut wanted_files = BTreeSet::new();

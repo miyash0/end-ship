@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 es-core.workspace = true
 es-api.workspace = true
 es-client.workspace = true
+es-cli.workspace = true
 clap.workspace = true
 clap_complete = "4"
 rust-i18n = "3"

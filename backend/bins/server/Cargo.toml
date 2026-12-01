@@ -15,6 +15,7 @@ es-core.workspace = true
 es-api.workspace = true
 es-server.workspace = true
 es-modrinth.workspace = true
+es-cli.workspace = true
 clap.workspace = true
 clap_complete = "4"
 rust-i18n = "3"

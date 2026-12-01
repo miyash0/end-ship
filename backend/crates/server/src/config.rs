@@ -2,6 +2,8 @@ use std::net::SocketAddr;
 
 use serde::{Deserialize, Serialize};
 
+use es_core::Locale;
+
 use crate::paths::DataDir;
 
 pub const DEFAULT_LISTEN: &str = "127.0.0.1:25590";
@@ -17,6 +19,9 @@ pub struct Config {
     /// 外部から見た公開 URL（リバースプロキシのサブパスを含められる）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_url: Option<String>,
+    /// CLI と管理画面の言語
+    #[serde(default)]
+    pub locale: Locale,
 }
 
 impl Default for Config {
@@ -25,6 +30,7 @@ impl Default for Config {
             listen: DEFAULT_LISTEN.parse().unwrap(),
             admin_listen: DEFAULT_ADMIN_LISTEN.parse().unwrap(),
             public_url: None,
+            locale: Locale::Auto,
         }
     }
 }
@@ -35,7 +41,7 @@ pub enum ConfigError {
     Io(#[from] std::io::Error),
     #[error("invalid config.toml: {0}")]
     Parse(String),
-    #[error("unknown config key: {0} (listen, admin_listen, public_url)")]
+    #[error("unknown config key: {0} (listen, admin_listen, public_url, locale)")]
     UnknownKey(String),
     #[error("invalid value for {key}: {reason}")]
     InvalidValue { key: String, reason: String },
@@ -52,6 +58,21 @@ impl Config {
         }
         let s = std::fs::read_to_string(&path)?;
         toml::from_str(&s).map_err(|e| ConfigError::Parse(e.to_string()))
+    }
+
+    /// 設定ファイルを作らずに言語の設定だけを読む（CLI の引数を解釈する前に言語を決めるため）。
+    /// 読めないときは Auto
+    pub fn read_locale(data: &DataDir) -> Locale {
+        #[derive(Deserialize)]
+        struct Partial {
+            #[serde(default)]
+            locale: Locale,
+        }
+        std::fs::read_to_string(data.config())
+            .ok()
+            .and_then(|s| toml::from_str::<Partial>(&s).ok())
+            .map(|p| p.locale)
+            .unwrap_or_default()
     }
 
     pub fn save(&self, data: &DataDir) -> Result<(), ConfigError> {
@@ -100,6 +121,11 @@ impl Config {
                 } else {
                     return Err(invalid("must start with http:// or https://".into()));
                 }
+            }
+            "locale" => {
+                self.locale = value
+                    .parse()
+                    .map_err(|e: es_core::UnknownLocale| invalid(e.to_string()))?
             }
             _ => return Err(ConfigError::UnknownKey(key.into())),
         }

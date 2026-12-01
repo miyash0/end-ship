@@ -1,0 +1,287 @@
+{
+  "_version": 2,
+  "server.gui.url": {
+    "en": "Admin page URL (single use, valid for 5 minutes):",
+    "ja": "管理画面の URL（5 分以内に 1 度だけ使えます）:"
+  },
+  "server.untracked.none": {
+    "en": "No untracked files.",
+    "ja": "管理外のファイルはありません。"
+  },
+  "server.untracked.header": {
+    "en": "File\tState\tModrinth",
+    "ja": "ファイル\t状態\tModrinth"
+  },
+  "server.untracked.not_found": {
+    "en": "Not found",
+    "ja": "見つからない"
+  },
+  "server.untracked.reason.unmanaged": {
+    "en": "Not placed by the Gateway",
+    "ja": "Gateway が置いていない"
+  },
+  "server.untracked.reason.modified": {
+    "en": "Contents changed",
+    "ja": "中身が変わっている"
+  },
+  "server.untracked.reason.missing": {
+    "en": "Missing (put back on the next change)",
+    "ja": "無くなっている（次の変更で置き直す）"
+  },
+  "server.untracked.undecided": {
+    "en": "Files not found on Modrinth were not imported: %{files}. Choose how to import them with --as <file>=custom|server-only|skip.",
+    "ja": "Modrinth で見つからなかったファイルは取り込んでいません: %{files}。--as <file>=custom|server-only|skip で扱いを指定してください。"
+  },
+  "server.untracked.bad_as": {
+    "en": "--as %{value}: use the form <file>=custom|server-only|skip.",
+    "ja": "--as %{value}: <file>=custom|server-only|skip の形で指定してください。"
+  },
+  "server.untracked.bad_kind": {
+    "en": "--as %{file}=%{kind}: use custom, server-only, or skip.",
+    "ja": "--as %{file}=%{kind}: custom、server-only、skip のどれかを指定してください。"
+  },
+  "server.outdated.none": {
+    "en": "Everything is up to date.",
+    "ja": "すべて最新です。"
+  },
+  "server.file.empty": {
+    "en": "No distributed files.",
+    "ja": "配布ファイルはありません。"
+  },
+  "server.file.header": {
+    "en": "Path\tDelivery\tKind\tSize",
+    "ja": "パス\t配り方\t種別\tサイズ"
+  },
+  "server.file.always": {
+    "en": "Always keep in sync",
+    "ja": "常に揃える"
+  },
+  "server.file.once": {
+    "en": "Place once",
+    "ja": "初回だけ置く"
+  },
+  "server.service.installed": {
+    "en": "Installed as a service (%{path}). Data directory: %{data}",
+    "ja": "サービスとして登録しました（%{path}）。データディレクトリ: %{data}"
+  },
+  "server.service.need_run_as": {
+    "en": "A system service runs as the same user as the Minecraft server. Run with sudo, or pass --run-as <user> (it never runs as root).",
+    "ja": "システムのサービスは MC サーバと同じユーザで動かします。sudo で実行するか、--run-as <user> を指定してください（root では動かしません）。"
+  },
+  "server.service.user_as_root": {
+    "en": "Run --user as the user who will run the service, not as root.",
+    "ja": "--user は root ではなく、サービスを動かすユーザで実行してください。"
+  },
+  "server.service.linger": {
+    "en": "To keep it running after logout and start it at boot: loginctl enable-linger $USER",
+    "ja": "ログアウトしても動かし続け、起動時に始めるには: loginctl enable-linger $USER"
+  },
+  "server.service.cli_hint": {
+    "en": "Run the CLI as the same user with the same data directory: sudo -u %{user} end-ship-gateway --data-dir %{data} <command>",
+    "ja": "CLI も同じユーザと同じデータディレクトリで実行してください: sudo -u %{user} end-ship-gateway --data-dir %{data} <command>"
+  },
+  "server.service.agent_note": {
+    "en": "A LaunchAgent runs only while this user is logged in. To run it without a login, run this with sudo (it installs a LaunchDaemon).",
+    "ja": "LaunchAgent はこのユーザがログインしている間だけ動きます。ログインしていなくても動かすには、sudo で実行してください（LaunchDaemon として登録します）。"
+  },
+  "server.service.removed": {
+    "en": "Uninstalled the service.",
+    "ja": "サービスの登録を外しました。"
+  },
+  "server.service.write_failed": {
+    "en": "Cannot write %{path} (%{error}). For a system service, run with sudo, or pass --user.",
+    "ja": "%{path} に書けません（%{error}）。システムのサービスは sudo で実行するか、--user を付けてください。"
+  },
+  "server.service.command_failed": {
+    "en": "%{command} failed (%{status})",
+    "ja": "%{command} が失敗しました（%{status}）"
+  },
+  "server.not_running": {
+    "en": "The Gateway is not running (%{addr}). Run `end-ship-gateway serve` first.",
+    "ja": "Gateway が起動していません（%{addr}）。先に `end-ship-gateway serve` を実行してください。"
+  },
+  "server.list.empty": {
+    "en": "No servers registered yet. Register one with `end-ship-gateway register <id> --dir <path>`.",
+    "ja": "登録はまだありません。`end-ship-gateway register <id> --dir <path>` で登録します。"
+  },
+  "server.list.header": {
+    "en": "ID\tName\tVersion\tMods\tState\tRevision",
+    "ja": "ID\t名前\tバージョン\tMOD\t状態\tリビジョン"
+  },
+  "server.state.enabled": {
+    "en": "Enabled",
+    "ja": "有効"
+  },
+  "server.state.disabled": {
+    "en": "Disabled",
+    "ja": "無効"
+  },
+  "server.revision.pending": {
+    "en": "%{published} (unpublished %{written})",
+    "ja": "%{published}（未公開 %{written}）"
+  },
+  "server.detect.found": {
+    "en": "Detected: Minecraft %{mc} / %{loader} %{loader_version}",
+    "ja": "検出: Minecraft %{mc} / %{loader} %{loader_version}"
+  },
+  "server.detect.not_found": {
+    "en": "Could not detect the version. Specify it with --mc --loader --loader-version.",
+    "ja": "バージョンを検出できませんでした。--mc --loader --loader-version で指定してください。"
+  },
+  "server.detect.same": {
+    "en": "Matches the registration's target version.",
+    "ja": "登録の対象バージョンと一致しています。"
+  },
+  "server.detect.differs": {
+    "en": "Differs from the registration's target version (%{confirmed}). Change it with `end-ship-gateway retarget`.",
+    "ja": "登録の対象バージョン（%{confirmed}）と違います。`end-ship-gateway retarget` で変えられます。"
+  },
+  "server.register.confirm": {
+    "en": "Register %{id} with these settings?",
+    "ja": "この内容で %{id} を登録しますか？"
+  },
+  "server.register.done": {
+    "en": "Registered %{id}.",
+    "ja": "%{id} を登録しました。"
+  },
+  "server.connection_code": {
+    "en": "Connection code (shown only this once; share it with players):",
+    "ja": "接続コード（この 1 回しか表示しません。プレイヤーに共有してください）:"
+  },
+  "server.register.no_public_url": {
+    "en": "Note: The public URL is not set, so the connection code points to the listen address. Set it with `end-ship-gateway config set public_url <URL>`, then recreate the code with `end-ship-gateway token rotate`.",
+    "ja": "注意: 公開 URL が未設定のため、接続コードは待ち受けアドレスを指しています。`end-ship-gateway config set public_url <URL>` で設定し、`end-ship-gateway token rotate` で接続コードを作り直してください。"
+  },
+  "server.preview.title": {
+    "en": "Changes (from revision %{from}):",
+    "ja": "変更の内容（リビジョン %{from} から）:"
+  },
+  "server.preview.added": {
+    "en": "  + %{title} %{version}%{note}",
+    "ja": "  + %{title} %{version}%{note}"
+  },
+  "server.preview.updated": {
+    "en": "  ~ %{title} %{from} → %{to}",
+    "ja": "  ~ %{title} %{from} → %{to}"
+  },
+  "server.preview.removed": {
+    "en": "  - %{title} %{version}",
+    "ja": "  - %{title} %{version}"
+  },
+  "server.preview.modified": {
+    "en": "  * %{title} (required/optional, tags, or comment changed)",
+    "ja": "  * %{title}（必須・任意、タグ、コメントのどれかを変更）"
+  },
+  "server.preview.target": {
+    "en": "  The Minecraft / Loader version changes",
+    "ja": "  Minecraft / Loader のバージョンが変わります"
+  },
+  "server.preview.dependency": {
+    "en": " (dependency)",
+    "ja": "（依存）"
+  },
+  "server.preview.client_only": {
+    "en": " (client only)",
+    "ja": "（クライアントのみ）"
+  },
+  "server.change.confirm": {
+    "en": "Write to the server and publish?",
+    "ja": "サーバに書き込み、公開しますか？"
+  },
+  "server.change.confirm_write_only": {
+    "en": "Write to the server? (This does not publish.)",
+    "ja": "サーバに書き込みますか？（公開はしません）"
+  },
+  "server.change.published": {
+    "en": "Published revision %{revision}. Restart the server to apply the changes.",
+    "ja": "リビジョン %{revision} を公開しました。サーバを再起動すると変更が有効になります。"
+  },
+  "server.change.written": {
+    "en": "Wrote revision %{revision} (not published). Restart the server, then publish it with `end-ship-gateway publish %{id}`.",
+    "ja": "リビジョン %{revision} を書き込みました（未公開）。サーバを再起動してから `end-ship-gateway publish %{id}` で公開してください。"
+  },
+  "server.publish.done": {
+    "en": "Published revision %{revision}.",
+    "ja": "リビジョン %{revision} を公開しました。"
+  },
+  "server.discard.done": {
+    "en": "Discarded the unpublished revision and restored the setup of revision %{revision}.",
+    "ja": "未公開のリビジョンを破棄し、リビジョン %{revision} の構成に戻しました。"
+  },
+  "server.unregister.prompt": {
+    "en": "This removes the registration. To confirm, type the Gateway ID (%{id}): ",
+    "ja": "登録を削除します。確認のため Gateway ID（%{id}）を入力してください: "
+  },
+  "server.unregister.mismatch": {
+    "en": "The input did not match, so nothing was removed.",
+    "ja": "入力が一致しないため中止しました。"
+  },
+  "server.unregister.done": {
+    "en": "Removed the registration of %{id}.",
+    "ja": "%{id} の登録を削除しました。"
+  },
+  "server.token.rotated": {
+    "en": "Recreated the token. The old token no longer works.",
+    "ja": "token を作り直しました。古い token は使えなくなりました。"
+  },
+  "server.token.info": {
+    "en": "Issued: %{created}\nLast used: %{used}",
+    "ja": "発行: %{created}\n最終使用: %{used}"
+  },
+  "server.token.never": {
+    "en": "Never",
+    "ja": "未使用"
+  },
+  "server.updated": {
+    "en": "Updated.",
+    "ja": "更新しました。"
+  },
+  "server.mod.empty": {
+    "en": "No mods yet.",
+    "ja": "MOD はまだありません。"
+  },
+  "server.mod.header": {
+    "en": "Name\tVersion\tKind\tServer\tClient\tRequirement",
+    "ja": "名前\tバージョン\t種別\tサーバ\tクライアント\t必須・任意"
+  },
+  "server.mod.explicit": {
+    "en": "Added",
+    "ja": "追加"
+  },
+  "server.mod.dependency": {
+    "en": "Dependency",
+    "ja": "依存"
+  },
+  "server.mod.required": {
+    "en": "Required",
+    "ja": "必須"
+  },
+  "server.mod.optional": {
+    "en": "Optional",
+    "ja": "任意"
+  },
+  "server.mod.not_found": {
+    "en": "%{item} not found.",
+    "ja": "%{item} が見つかりません。"
+  },
+  "server.serve.listening": {
+    "en": "Public API: http://%{public}  Admin API: http://%{admin}",
+    "ja": "公開 API: http://%{public}  管理 API: http://%{admin}"
+  },
+  "server.serve.admin_exposed": {
+    "en": "Warning: The admin API is listening on an address other than 127.0.0.1 (%{addr}).",
+    "ja": "警告: 管理 API が 127.0.0.1 以外（%{addr}）で待ち受けています。"
+  },
+  "server.serve.public_url_missing": {
+    "en": "Note: The public URL (public_url) is not set, so connection codes point to http://%{addr}. Set an address End Ship can reach with `end-ship-gateway config set public_url <URL>`.",
+    "ja": "注意: 公開 URL（public_url）が未設定のため、接続コードは http://%{addr} を指します。End Ship から届くアドレスを `end-ship-gateway config set public_url <URL>` で設定してください。"
+  },
+  "server.serve.target_changed": {
+    "en": "Warning: The server version of %{id} (%{detected}) differs from the registration's target version (%{confirmed}).",
+    "ja": "警告: %{id} のサーバのバージョン（%{detected}）が、登録の対象バージョン（%{confirmed}）と違います。"
+  },
+  "server.config.saved": {
+    "en": "Saved. Listen address changes take effect after the Gateway restarts.",
+    "ja": "保存しました。待ち受けアドレスの変更は、Gateway を再起動すると有効になります。"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "_version": 2,
+  "common.yes_no": {
+    "en": "[y/N]",
+    "ja": "[y/N]"
+  },
+  "common.aborted": {
+    "en": "Aborted.",
+    "ja": "中止しました。"
+  },
+  "common.needs_confirmation": {
+    "en": "Confirmation required. Run this from a terminal, or pass -y.",
+    "ja": "確認が必要です。端末から実行するか、-y を付けてください。"
+  },
+  "common.error": {
+    "en": "Error: %{message}",
+    "ja": "エラー: %{message}"
+  },
+  "common.update_available": {
+    "en": "A new version %{version} is available: %{url}",
+    "ja": "新しい版 %{version} が出ています: %{url}"
+  },
+  "common.no_changes": {
+    "en": "No changes.",
+    "ja": "変更はありません。"
+  },
+  "common.locale.show": {
+    "en": "Language: %{setting} (using %{language})",
+    "ja": "言語: %{setting}（使用中: %{language}）"
+  },
+  "common.locale.saved": {
+    "en": "Set the language to %{setting}.",
+    "ja": "言語を %{setting} にしました。"
+  }
+}

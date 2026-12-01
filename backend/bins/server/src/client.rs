@@ -37,6 +37,11 @@ impl AdminClient {
         )
     }
 
+    /// Gateway が起動していないときのメッセージ（呼び出し側がこの場合だけ扱いを変えられるように）
+    pub fn not_running(&self) -> String {
+        t!("server.not_running", addr = self.addr).into()
+    }
+
     async fn send<T: DeserializeOwned>(&self, req: reqwest::RequestBuilder) -> Result<T, Exit> {
         // 管理 API は Host がループバックの名前でないと拒否するので、常に 127.0.0.1 を名乗る
         let host = format!(
@@ -50,7 +55,7 @@ impl AdminClient {
             .await
             .map_err(|e| {
                 if e.is_connect() {
-                    Exit::Fail(t!("server.not_running", addr = self.addr).into())
+                    Exit::Fail(self.not_running())
                 } else {
                     Exit::Fail(e.to_string())
                 }

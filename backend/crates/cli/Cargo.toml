@@ -1,0 +1,16 @@
+[package]
+name = "es-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+es-core.workspace = true
+clap.workspace = true
+rust-i18n = "3"
+sys-locale = "0.3"
+
+[dev-dependencies]
+serde_json.workspace = true

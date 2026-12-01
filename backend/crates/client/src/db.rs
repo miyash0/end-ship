@@ -294,6 +294,17 @@ pub mod settings {
         )
     }
 
+    /// DB を開かずに 1 つの設定を読む（CLI の引数を解釈する前に言語を決めるため）。
+    /// DB が無い・読めないときは None
+    pub fn read(path: &Path, key: &str) -> Option<String> {
+        if !path.exists() {
+            return None;
+        }
+        let c =
+            Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        get(&c, key).ok().flatten()
+    }
+
     pub fn set(c: &Connection, key: &str, value: &str) -> DbResult<()> {
         c.execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",

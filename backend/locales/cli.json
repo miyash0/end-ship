@@ -1,0 +1,47 @@
+{
+  "_version": 2,
+  "cli.usage": {
+    "en": "Usage:",
+    "ja": "使い方:"
+  },
+  "cli.commands": {
+    "en": "Commands",
+    "ja": "コマンド"
+  },
+  "cli.arguments": {
+    "en": "Arguments",
+    "ja": "引数"
+  },
+  "cli.options": {
+    "en": "Options",
+    "ja": "オプション"
+  },
+  "cli.global_options": {
+    "en": "Global options",
+    "ja": "共通のオプション"
+  },
+  "cli.help": {
+    "en": "Show help",
+    "ja": "ヘルプを表示する"
+  },
+  "cli.version": {
+    "en": "Show the version",
+    "ja": "バージョンを表示する"
+  },
+  "cli.help_command": {
+    "en": "Show help for a command",
+    "ja": "コマンドのヘルプを表示する"
+  },
+  "cli.help_command_arg": {
+    "en": "Command to show help for",
+    "ja": "ヘルプを表示するコマンド"
+  },
+  "cli.values": {
+    "en": "values",
+    "ja": "値"
+  },
+  "cli.default": {
+    "en": "default",
+    "ja": "既定"
+  }
+}

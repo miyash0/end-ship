@@ -46,6 +46,7 @@ fn cli(g: &Gateway) -> Command {
     c.arg("--data-dir")
         .arg(&g.data)
         .env("END_SHIP_MODRINTH_URL", &g.modrinth)
+        .env("LC_ALL", "ja_JP.UTF-8")
         .stdin(Stdio::null());
     c
 }
@@ -266,7 +267,11 @@ fn cli_reports_when_gateway_is_not_running() {
     )
     .unwrap();
     let mut c = Command::cargo_bin("end-ship-gateway").unwrap();
-    let (code, _, stderr) = out(c.arg("--data-dir").arg(tmp.path()).arg("list"));
+    let (code, _, stderr) = out(c
+        .arg("--data-dir")
+        .arg(tmp.path())
+        .arg("list")
+        .env("LC_ALL", "ja_JP.UTF-8"));
     assert_eq!(code, 1);
     assert!(stderr.contains("Gateway が起動していません"), "{stderr}");
 }

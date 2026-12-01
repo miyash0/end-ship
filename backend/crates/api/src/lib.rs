@@ -16,6 +16,7 @@ pub fn export_types(dir: &Path) -> Result<(), ts_rs::ExportError> {
     public::ApiError::export_all_to(dir)?;
     es_core::Manifest::export_all_to(dir)?;
     es_core::Conflict::export_all_to(dir)?;
+    es_core::Locale::export_all_to(dir)?;
     use admin::*;
     GatewaySummary::export_all_to(dir)?;
     RegisterRequest::export_all_to(dir)?;

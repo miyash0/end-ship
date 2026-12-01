@@ -28,6 +28,7 @@ export type { ItemId } from "./ItemId";
 export type { ItemKind } from "./ItemKind";
 export type { JarMetaView } from "./JarMetaView";
 export type { Loader } from "./Loader";
+export type { Locale } from "./Locale";
 export type { Manifest } from "./Manifest";
 export type { ModInfo } from "./ModInfo";
 export type { ModVersion } from "./ModVersion";

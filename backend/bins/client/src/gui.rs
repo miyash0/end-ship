@@ -11,7 +11,7 @@ use es_client::prism::{self, PrismBackend, PrismPin};
 use es_client::state::State;
 use es_client::sync::{self, Progress};
 use es_client::{Client, Error};
-use es_core::{ConnectionCode, Requirement, Target};
+use es_core::{ConnectionCode, Language, Locale, Requirement, Target};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
 use tokio::sync::Mutex;
@@ -97,6 +97,49 @@ fn row(
         local_revision: st.revision,
         counts: mods::counts(m.as_ref(), None, &st, choices),
     }
+}
+
+/// DB に保存した表示の言語の設定（CLI と GUI で共有する）
+pub const LOCALE_KEY: &str = "locale";
+
+/// 引数を解釈する前に読む。DB が無い・読めない・値が正しくないときは Auto
+pub fn saved_locale(data: &DataDir) -> Locale {
+    es_client::db::settings::read(&data.db(), LOCALE_KEY)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_default()
+}
+
+#[derive(Serialize)]
+pub struct LocaleOut {
+    /// 設定（auto / ja / en）
+    setting: Locale,
+    /// auto のときに使う、実行環境の言語
+    system: Language,
+}
+
+fn locale_out(setting: Locale) -> LocaleOut {
+    LocaleOut {
+        setting,
+        system: Locale::Auto.resolve(es_cli::detect().as_deref()),
+    }
+}
+
+#[tauri::command]
+async fn get_locale(g: tauri::State<'_, Arc<Gui>>) -> Res<LocaleOut> {
+    let v = g.client.setting(LOCALE_KEY).await.map_err(err)?;
+    Ok(locale_out(
+        v.and_then(|v| v.parse().ok()).unwrap_or_default(),
+    ))
+}
+
+#[tauri::command]
+async fn set_locale(g: tauri::State<'_, Arc<Gui>>, setting: Locale) -> Res<LocaleOut> {
+    g.client
+        .set_setting(LOCALE_KEY, setting.as_str())
+        .await
+        .map_err(err)?;
+    es_cli::apply(setting);
+    Ok(locale_out(setting))
 }
 
 #[derive(Serialize)]
@@ -709,6 +752,8 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_locale,
+            set_locale,
             update_available,
             list_gateways,
             gateway_status,

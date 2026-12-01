@@ -1,9 +1,0 @@
-{
-  "_version": 2,
-  "common.yes_no": { "ja": "[y/N]" },
-  "common.aborted": { "ja": "中止しました。" },
-  "common.needs_confirmation": { "ja": "確認が必要です。端末から実行するか、-y を付けてください。" },
-  "common.error": { "ja": "エラー: %{message}" },
-  "common.update_available": { "ja": "新しい版 %{version} が出ています: %{url}" },
-  "common.no_changes": { "ja": "変更はありません。" }
-}

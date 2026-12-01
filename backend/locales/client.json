@@ -1,0 +1,319 @@
+{
+  "_version": 2,
+  "client.added": {
+    "en": "Added %{name}.",
+    "ja": "%{name} を追加しました。"
+  },
+  "client.plain_http": {
+    "en": "Warning: %{url} uses unencrypted http. The token and all traffic can be read in transit.",
+    "ja": "警告: %{url} には暗号化されていない http で接続します。token と通信内容が経路上で読まれるおそれがあります。"
+  },
+  "client.token_fallback": {
+    "en": "Note: The OS credential store is unavailable, so the token was saved to %{path} (readable only by you).",
+    "ja": "注意: OS の資格情報ストアが使えないため、token を %{path} に保存しました（自分だけが読めます）。"
+  },
+  "client.list.empty": {
+    "en": "No Gateways yet. Add one with `end-ship gateway add <connection-code>`.",
+    "ja": "Gateway はまだありません。`end-ship gateway add <connection-code>` で追加します。"
+  },
+  "client.list.header": {
+    "en": "Display name\tName from Gateway\tGateway ID\tVersion\tSynced\tEndpoint URL",
+    "ja": "表示名\tGateway が付けた名前\tGateway ID\tバージョン\t同期済み\tエンドポイント URL"
+  },
+  "client.invalid_url": {
+    "en": "Invalid endpoint URL: %{message}",
+    "ja": "エンドポイント URL が正しくありません: %{message}"
+  },
+  "client.gateway_id_mismatch": {
+    "en": "This address serves a different Gateway (%{got} instead of %{expected}).",
+    "ja": "このアドレスにあるのは別の Gateway です（%{expected} ではなく %{got}）。"
+  },
+  "client.never_synced": {
+    "en": "Never synced",
+    "ja": "未同期"
+  },
+  "client.removed": {
+    "en": "Removed %{name}.",
+    "ja": "%{name} を削除しました。"
+  },
+  "client.remove.confirm": {
+    "en": "Remove the profile and instance of %{name}? Your own mods, worlds (saves), screenshots, and game settings will also be deleted.",
+    "ja": "%{name} のプロファイルとインスタンスを削除しますか？自分の MOD、ワールド（saves）、スクリーンショット、ゲームの設定も消えます。"
+  },
+  "client.updated": {
+    "en": "Updated.",
+    "ja": "更新しました。"
+  },
+  "client.token.prompt": {
+    "en": "Reading the new token from standard input.",
+    "ja": "新しい token を標準入力から読みます。"
+  },
+  "client.token.replaced": {
+    "en": "Replaced the token.",
+    "ja": "token を差し替えました。"
+  },
+  "client.token.empty": {
+    "en": "The token is empty.",
+    "ja": "token が空です。"
+  },
+  "client.status.synced": {
+    "en": "Synced revision: %{rev}",
+    "ja": "同期済みのリビジョン: %{rev}"
+  },
+  "client.status.remote": {
+    "en": "Gateway revision: %{rev}",
+    "ja": "Gateway のリビジョン: %{rev}"
+  },
+  "client.status.changes": {
+    "en": "The Gateway's setup has changed (added %{added}, updated %{updated}, removed %{removed}).",
+    "ja": "Gateway の構成が変わりました（追加 %{added}、更新 %{updated}、削除 %{removed}）。"
+  },
+  "client.status.up_to_date": {
+    "en": "Up to date.",
+    "ja": "最新の状態です。"
+  },
+  "client.disabled": {
+    "en": "This server is currently disabled: %{message}",
+    "ja": "このサーバは現在無効です: %{message}"
+  },
+  "client.unauthorized": {
+    "en": "Cannot connect (the token may have been revoked, or the server's registration removed). Replace the token with `end-ship gateway token`, or remove the Gateway with `end-ship gateway remove`.",
+    "ja": "接続できません（token が無効になったか、サーバの登録が削除された可能性があります）。`end-ship gateway token` で token を差し替えるか、`end-ship gateway remove` で Gateway を削除してください。"
+  },
+  "client.unreachable": {
+    "en": "Cannot connect to the Gateway: %{error}",
+    "ja": "Gateway に接続できません: %{error}"
+  },
+  "client.offline_fallback": {
+    "en": "Cannot connect to the Gateway, so launching with the last synced state.",
+    "ja": "Gateway に接続できないため、前回同期した状態で起動します。"
+  },
+  "client.too_old": {
+    "en": "This Gateway requires End Ship %{min} or later. Get the new version from the download page.",
+    "ja": "この Gateway に接続するには End Ship %{min} 以降が必要です。配布ページから新しい版を取得してください。"
+  },
+  "client.game_running": {
+    "en": "The game for this instance is running, so End Ship will not sync or launch. Quit the game and try again.",
+    "ja": "このインスタンスのゲームが起動中のため、同期も起動もしません。ゲームを終了してから実行してください。"
+  },
+  "client.never_synced_error": {
+    "en": "This Gateway has never been synced, so it cannot launch without a connection to the Gateway.",
+    "ja": "まだ一度も同期していないため、Gateway に接続できないと起動できません。"
+  },
+  "client.plan": {
+    "en": "Sync: add %{added}, update %{updated}, remove %{removed} (download %{download}, total mod size %{total})",
+    "ja": "同期の内容: 追加 %{added}、更新 %{updated}、削除 %{removed}（ダウンロード %{download}、MOD の合計 %{total}）"
+  },
+  "client.plan.confirm": {
+    "en": "Download and sync?",
+    "ja": "ダウンロードして同期しますか？"
+  },
+  "client.synced": {
+    "en": "Synced to revision %{rev}.",
+    "ja": "リビジョン %{rev} に同期しました。"
+  },
+  "client.nothing_to_sync": {
+    "en": "Already synced.",
+    "ja": "同期済みです。"
+  },
+  "client.downloading": {
+    "en": "Downloading: %{file}",
+    "ja": "ダウンロード中: %{file}"
+  },
+  "client.prism.fetching": {
+    "en": "Getting Prism Launcher %{version}…",
+    "ja": "Prism Launcher %{version} を取得しています…"
+  },
+  "client.prism.license": {
+    "en": "Prism Launcher is distributed under GPL-3.0. Source: https://github.com/PrismLauncher/PrismLauncher",
+    "ja": "Prism Launcher は GPL-3.0 で配布されています。ソース: https://github.com/PrismLauncher/PrismLauncher"
+  },
+  "client.launched": {
+    "en": "Launched %{name} with Prism Launcher. The first time, sign in to your Microsoft account in Prism Launcher.",
+    "ja": "Prism Launcher で %{name} を起動しました。初回は Prism Launcher の画面で Microsoft アカウントにログインしてください。"
+  },
+  "client.optional.empty": {
+    "en": "No optional mods.",
+    "ja": "任意 MOD はありません。"
+  },
+  "client.optional.header": {
+    "en": "Name\tState\tTags\tComment",
+    "ja": "名前\t状態\tタグ\tコメント"
+  },
+  "client.optional.not_found": {
+    "en": "Optional mod %{item} not found.",
+    "ja": "任意 MOD %{item} が見つかりません。"
+  },
+  "client.optional.applied": {
+    "en": "Applied %{item}.",
+    "ja": "%{item} を反映しました。"
+  },
+  "client.optional.reserved": {
+    "en": "%{item} will be installed on the next launch.",
+    "ja": "%{item} は次の起動で入ります。"
+  },
+  "client.optional.recorded": {
+    "en": "Saved the choice for %{item}. It takes effect on the next sync.",
+    "ja": "%{item} の選択を保存しました。次の同期で反映されます。"
+  },
+  "client.usermod.empty": {
+    "en": "No user mods. Add one with `end-ship usermod add <jar>`.",
+    "ja": "ユーザ MOD はありません。`end-ship usermod add <jar>` で追加します。"
+  },
+  "client.usermod.header": {
+    "en": "Mod\tFile\tState",
+    "ja": "MOD\tファイル\t状態"
+  },
+  "client.usermod.enabled": {
+    "en": "In use",
+    "ja": "使用中"
+  },
+  "client.usermod.forced": {
+    "en": "In use despite the warning",
+    "ja": "警告を承知で使用中"
+  },
+  "client.usermod.reason.duplicate_mod_id": {
+    "en": "Unused: duplicates a Gateway mod",
+    "ja": "Gateway の MOD と重複するため不使用"
+  },
+  "client.usermod.reason.incompatible": {
+    "en": "Unused: incompatible with a Gateway mod",
+    "ja": "Gateway の MOD と非互換のため不使用"
+  },
+  "client.usermod.reason.server_only": {
+    "en": "Unused: server-only",
+    "ja": "サーバ専用のため不使用"
+  },
+  "client.usermod.reason.missing_dependency": {
+    "en": "Unused: a required mod is missing",
+    "ja": "必要な MOD が無いため不使用"
+  },
+  "client.usermod.added": {
+    "en": "Added %{file}.",
+    "ja": "%{file} を追加しました。"
+  },
+  "client.usermod.remove_confirm": {
+    "en": "Delete %{file}?",
+    "ja": "%{file} を削除しますか？"
+  },
+  "client.diff.pending": {
+    "en": "%{path} was changed by both you and the Gateway. Choose with `end-ship diff`, or pass --on-conflict keep|theirs.",
+    "ja": "%{path} は自分と Gateway の両方が変更しています。`end-ship diff` で選ぶか、--on-conflict keep|theirs を付けてください。"
+  },
+  "client.diff.file": {
+    "en": "%{path} was updated. You changed it too, so choose which version to use.",
+    "ja": "%{path} が更新されました。あなたも変更しているため、使う方を選んでください。"
+  },
+  "client.diff.binary": {
+    "en": "Replace your version (%{mine}) with the Gateway's (%{theirs})? [y/N]",
+    "ja": "自分の版（%{mine}）を Gateway の版（%{theirs}）に置き換えますか？ [y/N]"
+  },
+  "client.diff.line": {
+    "en": "Line %{line}",
+    "ja": "%{line} 行目"
+  },
+  "client.diff.by_gateway": {
+    "en": "Changed by the Gateway",
+    "ja": "Gateway が変更"
+  },
+  "client.diff.by_me": {
+    "en": "Changed by you",
+    "ja": "自分が変更"
+  },
+  "client.diff.by_both": {
+    "en": "Changed by both",
+    "ja": "両方が変更"
+  },
+  "client.diff.take": {
+    "en": "Use the Gateway's version (+)? [y/N]",
+    "ja": "Gateway の方（+）を使いますか？ [y/N]"
+  },
+  "client.diff.none": {
+    "en": "No pending conflicts.",
+    "ja": "未解決の差分はありません。"
+  },
+  "client.diff.resolved": {
+    "en": "Saved %{path}.",
+    "ja": "%{path} を保存しました。"
+  },
+  "client.doctor.prism_ok": {
+    "en": "Prism Launcher %{version}: installed",
+    "ja": "Prism Launcher %{version}: 取得済み"
+  },
+  "client.doctor.prism_missing": {
+    "en": "Prism Launcher: not installed (it is fetched on the first launch)",
+    "ja": "Prism Launcher: 未取得（初回の起動で取得します）"
+  },
+  "client.doctor.keyring_ok": {
+    "en": "OS credential store: available",
+    "ja": "OS の資格情報ストア: 使用可"
+  },
+  "client.doctor.keyring_missing": {
+    "en": "OS credential store: unavailable (tokens are saved to a file)",
+    "ja": "OS の資格情報ストア: 使用不可（token はファイルに保存します）"
+  },
+  "client.doctor.gateway_ok": {
+    "en": "%{name}: reachable (revision %{rev})",
+    "ja": "%{name}: 接続可（リビジョン %{rev}）"
+  },
+  "client.doctor.gateway_ng": {
+    "en": "%{name}: %{error}",
+    "ja": "%{name}: %{error}"
+  },
+  "client.mods.header": {
+    "en": "Kind\tName\tVersion\tState\tDepends on\tUsed by",
+    "ja": "種類\t名前\tバージョン\t状態\t依存先\t使っている MOD"
+  },
+  "client.mods.required": {
+    "en": "Required",
+    "ja": "必須"
+  },
+  "client.mods.optional": {
+    "en": "Optional",
+    "ja": "任意"
+  },
+  "client.mods.user": {
+    "en": "User",
+    "ja": "ユーザ"
+  },
+  "client.mods.stale": {
+    "en": "Cannot connect to the Gateway, so showing the setup from the last sync.",
+    "ja": "Gateway に接続できないため、前回同期時の構成を表示しています。"
+  },
+  "client.mods.state.present": {
+    "en": "Downloaded",
+    "ja": "手元にある"
+  },
+  "client.mods.state.pending": {
+    "en": "Installed on next launch",
+    "ja": "次の起動で入る"
+  },
+  "client.mods.state.on": {
+    "en": "Enabled",
+    "ja": "有効"
+  },
+  "client.mods.state.kept": {
+    "en": "Disabled",
+    "ja": "無効"
+  },
+  "client.mods.state.off": {
+    "en": "Not installed",
+    "ja": "入れていない"
+  },
+  "client.mods.state.enabled": {
+    "en": "Enabled",
+    "ja": "有効"
+  },
+  "client.mods.state.forced": {
+    "en": "In use despite the warning",
+    "ja": "警告を承知で使用中"
+  },
+  "client.mods.state.user_disabled": {
+    "en": "Disabled by you",
+    "ja": "自分で無効にした"
+  },
+  "client.mods.state.kept_because_used": {
+    "en": "Enabled because %{by} uses it",
+    "ja": "%{by} が使っているため有効"
+  }
+}

@@ -166,10 +166,14 @@ fn run(cmd: &str, args: &[&str]) -> CmdResult {
     if status.success() {
         Ok(())
     } else {
-        Err(Exit::Fail(format!(
-            "{cmd} {} failed ({status})",
-            args.join(" ")
-        )))
+        Err(Exit::Fail(
+            t!(
+                "server.service.command_failed",
+                command = format!("{cmd} {}", args.join(" ")),
+                status = status
+            )
+            .into(),
+        ))
     }
 }
 
@@ -227,9 +231,7 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
             run_as,
         } => {
             let platform = platform.unwrap_or_else(current_platform);
-            if !print && platform != current_platform() {
-                return Err(Exit::Fail("--platform is only for --print".into()));
-            }
+            // --platform は --print と一緒にしか受け付けない（clap が確かめる）
             let run_as = run_as
                 .or_else(|| std::env::var("SUDO_USER").ok())
                 .filter(|u| !u.trim().is_empty());

@@ -1,0 +1,571 @@
+{
+  "_version": 2,
+  "help.json": {
+    "en": "Output machine-readable JSON",
+    "ja": "機械可読な JSON で出力する"
+  },
+  "help.yes": {
+    "en": "Skip confirmation prompts",
+    "ja": "確認を省く"
+  },
+  "help.quiet": {
+    "en": "Don't print completion messages",
+    "ja": "完了のメッセージを出さない"
+  },
+  "help.locale": {
+    "en": "Show or change the display language",
+    "ja": "表示の言語を表示・変更する"
+  },
+  "help.locale.value": {
+    "en": "auto (follow the system), ja, or en; omit to show the current setting",
+    "ja": "auto（システムの言語に従う）、ja、en のどれか。省くと今の設定を表示する"
+  },
+  "help.version": {
+    "en": "Show the version and check for a newer one",
+    "ja": "バージョンを表示し、新しい版があるか確かめる"
+  },
+  "help.completions": {
+    "en": "Print shell completions",
+    "ja": "シェル補完を出力する"
+  },
+  "help.completions.shell": {
+    "en": "Shell",
+    "ja": "シェル"
+  },
+  "help.client.about": {
+    "en": "Join modded Minecraft servers with a connection code. Run without a command to open the window.",
+    "ja": "接続コードで MOD 入りの Minecraft サーバに参加する。コマンドを省くと画面を開く"
+  },
+  "help.client.data_dir": {
+    "en": "Data directory (or set END_SHIP_DATA_DIR)",
+    "ja": "データディレクトリ（環境変数 END_SHIP_DATA_DIR でも指定できる）"
+  },
+  "help.client.gw": {
+    "en": "Gateway: display name, Gateway ID, or profile key (can be omitted when there is only one)",
+    "ja": "Gateway。表示名・Gateway ID・プロファイルの key で指定する（1 つしか無ければ省ける）"
+  },
+  "help.client.gateway": {
+    "en": "Add and manage Gateways",
+    "ja": "Gateway を追加・管理する"
+  },
+  "help.client.gateway.add": {
+    "en": "Add a Gateway with a connection code",
+    "ja": "接続コードで Gateway を追加する"
+  },
+  "help.client.gateway.add.code": {
+    "en": "Connection code (endship://…)",
+    "ja": "接続コード（endship://…）"
+  },
+  "help.client.gateway.add.url": {
+    "en": "Endpoint URL, to give the parts instead of a connection code (use with --id and --token-stdin)",
+    "ja": "エンドポイント URL。接続コードの代わりに個別に指定する（--id、--token-stdin と使う）"
+  },
+  "help.client.gateway.add.id": {
+    "en": "Gateway ID (use with --url)",
+    "ja": "Gateway ID（--url と使う）"
+  },
+  "help.client.gateway.add.token_stdin": {
+    "en": "Read the token from standard input (use with --url)",
+    "ja": "token を標準入力から読む（--url と使う）"
+  },
+  "help.client.gateway.add.name": {
+    "en": "Display name (defaults to the name the Gateway gives)",
+    "ja": "表示名（省くと Gateway が付けた名前）"
+  },
+  "help.client.gateway.list": {
+    "en": "List Gateways",
+    "ja": "Gateway を一覧表示する"
+  },
+  "help.client.gateway.set": {
+    "en": "Change the endpoint URL or display name (a new URL is checked before saving)",
+    "ja": "エンドポイント URL か表示名を変える（新しい URL は保存の前に接続を確かめる）"
+  },
+  "help.client.gateway.set.url": {
+    "en": "New endpoint URL",
+    "ja": "新しいエンドポイント URL"
+  },
+  "help.client.gateway.set.name": {
+    "en": "Display name (empty to use the name the Gateway gives)",
+    "ja": "表示名（空にすると Gateway が付けた名前に戻る）"
+  },
+  "help.client.no_verify": {
+    "en": "Save without checking the connection",
+    "ja": "接続を確かめずに保存する"
+  },
+  "help.client.gateway.token": {
+    "en": "Replace the token (reads it from standard input and checks the connection before saving)",
+    "ja": "token を差し替える（標準入力から読み、保存の前に接続を確かめる）"
+  },
+  "help.client.gateway.remove": {
+    "en": "Remove a Gateway with its profile and instance",
+    "ja": "Gateway をプロファイルとインスタンスごと削除する"
+  },
+  "help.client.launch": {
+    "en": "Sync, then launch Minecraft",
+    "ja": "同期してから Minecraft を起動する"
+  },
+  "help.client.launch.offline": {
+    "en": "Launch with the last synced state without connecting to the Gateway",
+    "ja": "Gateway に接続せず、前回同期した状態で起動する"
+  },
+  "help.client.launch.no_sync": {
+    "en": "Launch without syncing",
+    "ja": "同期せずに起動する"
+  },
+  "help.client.on_conflict": {
+    "en": "How to handle config files changed by both you and the Gateway: ask (choose; exit code 3 without a terminal), keep (yours), theirs (the Gateway's), fail (stop with exit code 3)",
+    "ja": "自分と Gateway の両方が変えた設定ファイルの扱い: ask（選ぶ。端末が無ければ終了コード 3）、keep（自分の方）、theirs（Gateway の方）、fail（終了コード 3 で止まる）"
+  },
+  "help.client.sync": {
+    "en": "Sync without launching",
+    "ja": "起動せずに同期する"
+  },
+  "help.client.status": {
+    "en": "Show the synced revision and changes on the Gateway",
+    "ja": "同期済みのリビジョンと、Gateway での変更を表示する"
+  },
+  "help.client.diff": {
+    "en": "Resolve pending config file conflicts",
+    "ja": "未解決の設定ファイルの差分を解決する"
+  },
+  "help.client.mods": {
+    "en": "List required, optional, and user mods (version, state, dependencies)",
+    "ja": "必須・任意・ユーザ MOD を一覧表示する（バージョン、状態、依存関係）"
+  },
+  "help.client.optional": {
+    "en": "Choose optional mods",
+    "ja": "任意 MOD を選ぶ"
+  },
+  "help.client.optional.list": {
+    "en": "List optional mods and their state",
+    "ja": "任意 MOD と状態を一覧表示する"
+  },
+  "help.client.optional.enable": {
+    "en": "Enable optional mods (missing files are installed on the next launch)",
+    "ja": "任意 MOD を有効にする（ファイルが無ければ次の起動で入る）"
+  },
+  "help.client.optional.disable": {
+    "en": "Disable optional mods (files are kept, so re-enabling needs no download)",
+    "ja": "任意 MOD を無効にする（ファイルは残すため、有効に戻すときにダウンロードしない）"
+  },
+  "help.client.optional.remove": {
+    "en": "Uninstall optional mods and delete their files",
+    "ja": "任意 MOD を入れていない状態にし、ファイルを消す"
+  },
+  "help.client.optional.items": {
+    "en": "Gateway (can be omitted when there is only one), then optional mods by item ID, Modrinth project ID, or name",
+    "ja": "Gateway（1 つしか無ければ省ける）と、任意 MOD（項目の ID、Modrinth の project ID、名前のどれか）"
+  },
+  "help.client.usermod": {
+    "en": "Manage user mods (mods you add yourself)",
+    "ja": "ユーザ MOD（自分で入れる MOD）を管理する"
+  },
+  "help.client.usermod.list": {
+    "en": "List user mods and whether they are used",
+    "ja": "ユーザ MOD と、使われているかどうかを一覧表示する"
+  },
+  "help.client.usermod.add": {
+    "en": "Add a user mod",
+    "ja": "ユーザ MOD を追加する"
+  },
+  "help.client.usermod.remove": {
+    "en": "Delete a user mod",
+    "ja": "ユーザ MOD を削除する"
+  },
+  "help.client.usermod.enable": {
+    "en": "Re-enable a user mod you disabled",
+    "ja": "自分で無効にしたユーザ MOD を有効に戻す"
+  },
+  "help.client.usermod.disable": {
+    "en": "Disable a user mod",
+    "ja": "ユーザ MOD を無効にする"
+  },
+  "help.client.usermod.force": {
+    "en": "Use a user mod anyway when End Ship does not use it (for example, when it duplicates a Gateway mod)",
+    "ja": "End Ship が使わないことにしたユーザ MOD を、それでも使う（Gateway の MOD と重複するときなど）"
+  },
+  "help.client.usermod.force.off": {
+    "en": "Undo “use anyway”",
+    "ja": "「それでも使う」を取り消す"
+  },
+  "help.client.usermod.jar": {
+    "en": "Gateway (can be omitted when there is only one), then the jar path",
+    "ja": "Gateway（1 つしか無ければ省ける）と、jar のパス"
+  },
+  "help.client.usermod.file": {
+    "en": "Gateway (can be omitted when there is only one), then the file name",
+    "ja": "Gateway（1 つしか無ければ省ける）と、ファイル名"
+  },
+  "help.client.open": {
+    "en": "Open the instance folder",
+    "ja": "インスタンスのフォルダを開く"
+  },
+  "help.client.doctor": {
+    "en": "Check Prism Launcher, the OS credential store, and the connection to each Gateway",
+    "ja": "Prism Launcher、OS の資格情報ストア、各 Gateway への接続を確かめる"
+  },
+  "help.server.about": {
+    "en": "Manage the mod setup of Minecraft servers and serve it to End Ship",
+    "ja": "MC サーバの MOD の構成を管理し、End Ship に配る"
+  },
+  "help.server.data_dir": {
+    "en": "Data directory (or set END_SHIP_GATEWAY_DATA_DIR)",
+    "ja": "データディレクトリ（環境変数 END_SHIP_GATEWAY_DATA_DIR でも指定できる）"
+  },
+  "help.server.verbose": {
+    "en": "Log more detail while serving (-vv for even more)",
+    "ja": "serve のログを詳しくする（-vv でさらに詳しく）"
+  },
+  "help.server.id": {
+    "en": "Gateway ID",
+    "ja": "Gateway ID"
+  },
+  "help.server.name": {
+    "en": "Display name",
+    "ja": "表示名"
+  },
+  "help.server.list": {
+    "en": "List registered servers",
+    "ja": "登録したサーバを一覧表示する"
+  },
+  "help.server.show": {
+    "en": "Show the details of a registration",
+    "ja": "登録の詳細を表示する"
+  },
+  "help.server.register": {
+    "en": "Register a Minecraft server",
+    "ja": "MC サーバを登録する"
+  },
+  "help.server.register.id": {
+    "en": "Gateway ID to give it (lowercase letters, digits, and -)",
+    "ja": "付ける Gateway ID（英小文字・数字・-）"
+  },
+  "help.server.register.dir": {
+    "en": "Minecraft server directory",
+    "ja": "MC サーバのディレクトリ"
+  },
+  "help.server.register.server_address": {
+    "en": "Minecraft server address that End Ship connects to on launch",
+    "ja": "End Ship が起動時に接続する MC サーバのアドレス"
+  },
+  "help.server.register.mc": {
+    "en": "Minecraft version (detected from the directory if omitted)",
+    "ja": "Minecraft のバージョン（省くとディレクトリから検出する）"
+  },
+  "help.server.register.loader": {
+    "en": "Loader",
+    "ja": "Loader"
+  },
+  "help.server.register.loader_version": {
+    "en": "Loader version",
+    "ja": "Loader のバージョン"
+  },
+  "help.server.set": {
+    "en": "Change the display name or server address",
+    "ja": "表示名かサーバのアドレスを変える"
+  },
+  "help.server.set.server_address": {
+    "en": "Minecraft server address (empty to remove it)",
+    "ja": "MC サーバのアドレス（空にすると消す）"
+  },
+  "help.server.enable": {
+    "en": "Resume distribution to End Ship",
+    "ja": "End Ship への配布を再開する"
+  },
+  "help.server.disable": {
+    "en": "Stop distribution to End Ship (you can still change the setup)",
+    "ja": "End Ship への配布を止める（構成の変更は続けられる）"
+  },
+  "help.server.disable.message": {
+    "en": "Message shown to players",
+    "ja": "プレイヤーに表示するメッセージ"
+  },
+  "help.server.unregister": {
+    "en": "Remove a registration",
+    "ja": "登録を削除する"
+  },
+  "help.server.unregister.purge_files": {
+    "en": "Also delete unchanged files the Gateway placed on the server",
+    "ja": "Gateway が MC サーバに置いた、変更されていないファイルも削除する"
+  },
+  "help.server.detect": {
+    "en": "Detect the Minecraft and Loader versions",
+    "ja": "Minecraft と Loader のバージョンを検出する"
+  },
+  "help.server.detect.dir": {
+    "en": "Check a directory that is not registered yet",
+    "ja": "まだ登録していないディレクトリを調べる"
+  },
+  "help.server.retarget": {
+    "en": "Change the Minecraft and Loader versions and re-resolve all mods",
+    "ja": "Minecraft と Loader のバージョンを変え、全 MOD を解決し直す"
+  },
+  "help.server.retarget.mc": {
+    "en": "New Minecraft version",
+    "ja": "新しい Minecraft のバージョン"
+  },
+  "help.server.retarget.loader_version": {
+    "en": "New Loader version",
+    "ja": "新しい Loader のバージョン"
+  },
+  "help.server.write_only": {
+    "en": "Only write to the server; publish later with `publish`",
+    "ja": "サーバへの書き込みだけを行い、公開はあとで `publish` で行う"
+  },
+  "help.server.mod": {
+    "en": "Manage mods",
+    "ja": "MOD を管理する"
+  },
+  "help.server.mod.list": {
+    "en": "List mods",
+    "ja": "MOD を一覧表示する"
+  },
+  "help.server.mod.add": {
+    "en": "Add mods from Modrinth",
+    "ja": "Modrinth の MOD を追加する"
+  },
+  "help.server.mod.add.projects": {
+    "en": "Modrinth URL, slug, or project ID",
+    "ja": "Modrinth の URL、slug、project ID のどれか"
+  },
+  "help.server.mod.optional": {
+    "en": "Add as optional mods",
+    "ja": "任意 MOD として追加する"
+  },
+  "help.server.mod.tag": {
+    "en": "Tag (repeatable)",
+    "ja": "タグ（複数回指定できる）"
+  },
+  "help.server.mod.comment": {
+    "en": "Comment shown to players",
+    "ja": "プレイヤーに表示するコメント"
+  },
+  "help.server.mod.upload": {
+    "en": "Add custom mods by uploading jars",
+    "ja": "jar をアップロードしてカスタム MOD を追加する"
+  },
+  "help.server.mod.upload.jars": {
+    "en": "Jar files",
+    "ja": "jar ファイル"
+  },
+  "help.server.mod.upload.server_only": {
+    "en": "Place on the server only; don't distribute to End Ship",
+    "ja": "MC サーバにだけ置き、End Ship には配らない"
+  },
+  "help.server.mod.remove": {
+    "en": "Remove mods (dependencies no longer needed are removed too)",
+    "ja": "MOD を削除する（使われなくなった依存も外れる）"
+  },
+  "help.server.mod.items": {
+    "en": "Mods by item ID, Modrinth project ID, name, or file name",
+    "ja": "MOD（項目の ID、Modrinth の project ID、名前、ファイル名のどれか）"
+  },
+  "help.server.mod.item": {
+    "en": "Mod by item ID, Modrinth project ID, name, or file name",
+    "ja": "MOD（項目の ID、Modrinth の project ID、名前、ファイル名のどれか）"
+  },
+  "help.server.mod.set": {
+    "en": "Change a mod's attributes",
+    "ja": "MOD の属性を変える"
+  },
+  "help.server.mod.set.required": {
+    "en": "Make it required",
+    "ja": "必須にする"
+  },
+  "help.server.mod.set.optional": {
+    "en": "Make it optional",
+    "ja": "任意にする"
+  },
+  "help.server.mod.set.tag": {
+    "en": "Tag (replaces the current tags; repeatable)",
+    "ja": "タグ（今のタグを置き換える。複数回指定できる）"
+  },
+  "help.server.mod.outdated": {
+    "en": "List newer compatible versions",
+    "ja": "互換性のある新しい版を一覧表示する"
+  },
+  "help.server.mod.update": {
+    "en": "Update mods",
+    "ja": "MOD を更新する"
+  },
+  "help.server.mod.update.items": {
+    "en": "Mods to update (all if omitted)",
+    "ja": "更新する MOD（省くとすべて）"
+  },
+  "help.server.file": {
+    "en": "Manage distributed files (config files and so on)",
+    "ja": "配布ファイル（設定ファイルなど）を管理する"
+  },
+  "help.server.file.list": {
+    "en": "List distributed files",
+    "ja": "配布ファイルを一覧表示する"
+  },
+  "help.server.file.add": {
+    "en": "Add a file or folder (a folder adds each file in it)",
+    "ja": "ファイルかフォルダを追加する（フォルダは中のファイルごとに追加する）"
+  },
+  "help.server.file.add.source": {
+    "en": "Local file or folder",
+    "ja": "手元のファイルかフォルダ"
+  },
+  "help.server.file.add.as": {
+    "en": "Destination path (for example config/xaerominimap.txt, or config/xaero for a folder)",
+    "ja": "配る先のパス（例: config/xaerominimap.txt。フォルダなら config/xaero）"
+  },
+  "help.server.file.add.policy": {
+    "en": "Delivery: always (always keep in sync) or once (place once)",
+    "ja": "配り方: always（常に揃える）か once（初回だけ置く）"
+  },
+  "help.server.file.add.optional": {
+    "en": "Make it optional",
+    "ja": "任意にする"
+  },
+  "help.server.file.remove": {
+    "en": "Remove distributed files",
+    "ja": "配布ファイルを外す"
+  },
+  "help.server.file.remove.paths": {
+    "en": "Destination paths",
+    "ja": "配る先のパス"
+  },
+  "help.server.untracked": {
+    "en": "Handle untracked files in the server's mods/",
+    "ja": "MC サーバの mods/ にある管理外のファイルを扱う"
+  },
+  "help.server.untracked.list": {
+    "en": "List untracked files",
+    "ja": "管理外のファイルを一覧表示する"
+  },
+  "help.server.untracked.import": {
+    "en": "Import untracked files (files found on Modrinth are all imported by default)",
+    "ja": "管理外のファイルを取り込む（Modrinth で見つかったものは既定ですべて取り込む）"
+  },
+  "help.server.untracked.import.skip": {
+    "en": "File found on Modrinth to leave out",
+    "ja": "取り込まない、Modrinth で見つかったファイル"
+  },
+  "help.server.untracked.import.as": {
+    "en": "How to import a file not found on Modrinth: <file>=custom|server-only|skip",
+    "ja": "Modrinth で見つからなかったファイルの扱い: <file>=custom|server-only|skip"
+  },
+  "help.server.untracked.restore": {
+    "en": "Restore a file the Gateway placed that was changed by hand",
+    "ja": "Gateway が置き、手で変えられたファイルを元に戻す"
+  },
+  "help.server.untracked.restore.file": {
+    "en": "File name",
+    "ja": "ファイル名"
+  },
+  "help.server.publish": {
+    "en": "Publish the written revision",
+    "ja": "書き込み済みのリビジョンを公開する"
+  },
+  "help.server.discard": {
+    "en": "Discard the unpublished revision",
+    "ja": "未公開のリビジョンを破棄する"
+  },
+  "help.server.revision": {
+    "en": "Manage revisions",
+    "ja": "リビジョンを管理する"
+  },
+  "help.server.revision.list": {
+    "en": "List revisions",
+    "ja": "リビジョンを一覧表示する"
+  },
+  "help.server.revision.rollback": {
+    "en": "Roll back to a past revision (as a new revision)",
+    "ja": "過去のリビジョンに戻す（新しいリビジョンとして作る）"
+  },
+  "help.server.revision.rollback.revision": {
+    "en": "Revision to roll back to",
+    "ja": "戻す先のリビジョン"
+  },
+  "help.server.token": {
+    "en": "Manage tokens",
+    "ja": "token を管理する"
+  },
+  "help.server.token.show": {
+    "en": "Show when the token was issued and last used",
+    "ja": "token の発行日時と最終使用日時を表示する"
+  },
+  "help.server.token.rotate": {
+    "en": "Recreate the token and connection code (the old token stops working)",
+    "ja": "token と接続コードを作り直す（古い token は使えなくなる）"
+  },
+  "help.server.serve": {
+    "en": "Run the public API and admin API",
+    "ja": "公開 API と管理 API を常駐させる"
+  },
+  "help.server.serve.listen": {
+    "en": "Public API listen address for this run only",
+    "ja": "この起動の間だけ使う、公開 API の待ち受けアドレス"
+  },
+  "help.server.serve.admin_listen": {
+    "en": "Admin API listen address for this run only",
+    "ja": "この起動の間だけ使う、管理 API の待ち受けアドレス"
+  },
+  "help.server.gui": {
+    "en": "Open the admin page (prints a one-time login URL)",
+    "ja": "管理画面を開く（一時的なログイン用の URL を表示する）"
+  },
+  "help.server.gui.no_open": {
+    "en": "Don't open the browser",
+    "ja": "ブラウザを開かない"
+  },
+  "help.server.service": {
+    "en": "Install as an OS service",
+    "ja": "OS のサービスとして登録する"
+  },
+  "help.server.service.install": {
+    "en": "Install and start the service (Linux: systemd, macOS: launchd, Windows: Task Scheduler)",
+    "ja": "登録して起動する（Linux: systemd、macOS: launchd、Windows: タスク スケジューラ）"
+  },
+  "help.server.service.install.print": {
+    "en": "Only print what would be written",
+    "ja": "書き込む内容を表示するだけにする"
+  },
+  "help.server.service.install.platform": {
+    "en": "Target OS (to view another OS's definition with --print)",
+    "ja": "対象の OS（--print で別の OS の定義を見るとき）"
+  },
+  "help.server.service.install.user": {
+    "en": "Install as a user systemd service (Linux)",
+    "ja": "ユーザの systemd サービスとして登録する（Linux）"
+  },
+  "help.server.service.install.run_as": {
+    "en": "User that runs the system service (the same user as the Minecraft server)",
+    "ja": "システムのサービスを動かすユーザ（MC サーバと同じユーザ）"
+  },
+  "help.server.service.uninstall": {
+    "en": "Uninstall the service",
+    "ja": "サービスの登録を外す"
+  },
+  "help.server.service.status": {
+    "en": "Show the service status",
+    "ja": "サービスの状態を表示する"
+  },
+  "help.server.service.user": {
+    "en": "Target the user systemd service (Linux)",
+    "ja": "ユーザの systemd サービスを対象にする（Linux）"
+  },
+  "help.server.config": {
+    "en": "Show or change settings",
+    "ja": "設定を表示・変更する"
+  },
+  "help.server.config.show": {
+    "en": "Show settings",
+    "ja": "設定を表示する"
+  },
+  "help.server.config.set": {
+    "en": "Change a setting",
+    "ja": "設定を変える"
+  },
+  "help.server.config.set.key": {
+    "en": "Setting: listen, admin_listen, public_url, or locale",
+    "ja": "設定の名前: listen、admin_listen、public_url、locale のどれか"
+  },
+  "help.server.config.set.value": {
+    "en": "Value (empty resets public_url to unset)",
+    "ja": "値（public_url は空にすると未設定に戻る）"
+  }
+}
