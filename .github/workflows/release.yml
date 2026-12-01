@@ -199,6 +199,6 @@ jobs:
           tag_name: ${{ env.TAG }}
           name: End Ship ${{ needs.version.outputs.version }}
           draft: false
-          # v0.1.0-beta.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
+          # v0.2.0-rc.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
           prerelease: ${{ contains(env.TAG, '-') }}
           files: dist/*
