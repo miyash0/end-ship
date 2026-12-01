@@ -684,7 +684,9 @@ test("dependency rows are folded until asked for", async () => {
   };
   const d = await openMods("3 / 5 (+2)");
   expect(within(d).queryByText("Fabric API")).toBeNull();
-  fireEvent.click(within(d).getByRole("button", { name: "依存 1 個を表示" }));
+  const fold = within(d).getByRole("button", { name: "依存 1 個を表示" });
+  expect(fold).toHaveTextContent(/^\+1$/);
+  fireEvent.click(fold);
   expect(within(d).getByText("Fabric API")).toBeInTheDocument();
-  expect(within(d).getByRole("button", { name: "依存を畳む" })).toBeInTheDocument();
+  expect(within(d).getByRole("button", { name: "依存を畳む" })).toHaveTextContent(/^−1$/);
 });

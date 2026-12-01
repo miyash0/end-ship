@@ -282,9 +282,15 @@ export function ModInspector(props: {
                         type="button"
                         className="link s"
                         aria-expanded={showDeps}
+                        aria-label={
+                          showDeps ? t("mods.hideDeps") : t("mods.showDeps", { count: deps.length })
+                        }
+                        title={
+                          showDeps ? t("mods.hideDeps") : t("mods.showDeps", { count: deps.length })
+                        }
                         onClick={() => setShowDeps(!showDeps)}
                       >
-                        {showDeps ? t("mods.hideDeps") : t("mods.showDeps", { count: deps.length })}
+                        {showDeps ? `−${deps.length}` : `+${deps.length}`}
                       </button>
                     </td>
                   </tr>
