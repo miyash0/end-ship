@@ -203,6 +203,8 @@
       "incompatible": "非互換のため不使用",
       "server_only": "サーバ専用のため不使用",
       "missing_dependency": "必要な MOD が無いため不使用"
-    }
+    },
+    "showDeps": "依存 {{count}} 個を表示",
+    "hideDeps": "依存を畳む"
   }
 }

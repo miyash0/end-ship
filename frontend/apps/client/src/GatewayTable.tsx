@@ -106,8 +106,19 @@ export function GatewayTable(props: {
                 <StateCell row={r} s={s} p={p} onOpen={props.onOpen} />
                 {(
                   [
-                    ["required", countText(r.counts.required), s?.required_stale, "staleRequired"],
-                    ["optional", countText(r.counts.optional), s?.optional_stale, "staleOptional"],
+                    [
+                      "required",
+                      countText(r.counts.required),
+                      s?.required_stale || r.counts.required_stale,
+                      "staleRequired",
+                    ],
+                    [
+                      "optional",
+                      countText(r.counts.optional),
+                      // 予約は手元だけでわかるので、状態の確認を待たずに出す
+                      s?.optional_stale || r.counts.optional_stale,
+                      "staleOptional",
+                    ],
                     ["user", `${r.counts.user_enabled} / ${r.counts.user_total}`, false, ""],
                   ] as const
                 ).map(([tab, text, stale, why]) => (

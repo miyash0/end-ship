@@ -27,7 +27,7 @@ export type ModCounts = {
 export type ModState =
   | { state: "present" | "pending" | "on" | "kept" | "off" }
   | { state: "kept_because_used"; detail: string[] }
-  | { state: "enabled" | "forced" | "user_disabled" }
+  | { state: "enabled" | "user_disabled" }
   | { state: "auto_disabled"; detail: string }
   | { state: "forced"; detail: string };
 export type ModView = {

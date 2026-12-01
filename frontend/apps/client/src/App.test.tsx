@@ -659,3 +659,32 @@ test("a mod waiting for the next launch can still be disabled or removed", async
   );
   expect(within(d).getAllByRole("button", { name: "無効化" }).length).toBe(2);
 });
+
+test("a reservation mark shows even when the status check fails", async () => {
+  const r = row("survival", "みんなのサバイバル");
+  handlers.list_gateways = () => [{ ...r, counts: { ...r.counts, optional_stale: true } }];
+  handlers.gateway_status = () => ({ kind: "unreachable", count: 0, message: "x" });
+  render(<App />);
+  await screen.findByText("みんなのサバイバル");
+  expect(await screen.findByRole("button", { name: "3 / 5 (+2)*" })).toBeInTheDocument();
+});
+
+test("dependency rows are folded until asked for", async () => {
+  handlers.mod_inspector = () => {
+    const v = inspector();
+    v.optional.push(
+      view(
+        "modrinth:Y",
+        "Fabric API",
+        { state: "on" },
+        { dependency: true, used_by: ["Xaero's Minimap"] },
+      ),
+    );
+    return v;
+  };
+  const d = await openMods("3 / 5 (+2)");
+  expect(within(d).queryByText("Fabric API")).toBeNull();
+  fireEvent.click(within(d).getByRole("button", { name: "依存 1 個を表示" }));
+  expect(within(d).getByText("Fabric API")).toBeInTheDocument();
+  expect(within(d).getByRole("button", { name: "依存を畳む" })).toBeInTheDocument();
+});

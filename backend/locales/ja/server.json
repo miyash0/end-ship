@@ -65,6 +65,7 @@
   "server.mod.not_found": { "ja": "%{item} は見つかりません。" },
   "server.serve.listening": { "ja": "公開 API: http://%{public}  管理 API: http://%{admin}" },
   "server.serve.admin_exposed": { "ja": "警告: 管理 API が 127.0.0.1 以外（%{addr}）で待ち受けています。" },
+  "server.serve.public_url_missing": { "ja": "注意: 公開 URL（public_url）が未設定のため、接続コードは http://%{addr} を指します。End Ship から見えるアドレスを `end-ship-gateway config set public_url <URL>` で設定してください。" },
   "server.serve.target_changed": { "ja": "警告: %{id} のサーバのバージョン（%{detected}）が確定値（%{confirmed}）と違います。" },
   "server.config.saved": { "ja": "保存しました。待ち受けの変更は Gateway の再起動後に有効です。" }
 }

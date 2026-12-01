@@ -232,8 +232,8 @@ async fn inspector_shows_versions_and_dependencies() {
     sync_now(&c, &key).await;
     let v = c.inspector(&key).await.unwrap();
     assert!(v.live);
-    assert_eq!(v.optional.len(), 1, "only explicitly chosen optional mods");
-    let xv = &v.optional[0];
+    let xv = v.optional.iter().find(|m| m.title == "X").unwrap();
+    assert!(!xv.dependency);
     assert_eq!(xv.title, "X");
     assert_eq!(xv.version.as_deref(), Some("1.0"));
     assert_eq!(xv.depends_on, vec!["Y".to_string()]);
@@ -243,7 +243,8 @@ async fn inspector_shows_versions_and_dependencies() {
     assert_eq!(b.used_by, vec!["A".to_string()]);
     c.set_optional(&key, &x(), Choice::Kept).await.unwrap();
     let v = c.inspector(&key).await.unwrap();
-    assert_eq!(v.optional[0].state, ModState::Kept);
+    let xv = v.optional.iter().find(|m| m.title == "X").unwrap();
+    assert_eq!(xv.state, ModState::Kept);
     assert_eq!(v.kept_bytes, 4, "x.jar and y.jar are 2 bytes each");
 }
 
@@ -302,4 +303,35 @@ async fn a_missing_required_file_is_not_silently_dropped() {
     let i = inst(&c, &key).await;
     std::fs::remove_file(i.join(".end-ship/managed/a.jar")).unwrap();
     assert!(c.recheck(&key).await.is_err());
+}
+
+#[tokio::test]
+async fn user_count_before_first_sync_respects_disabled_by_user() {
+    let (_g, t, c, key) = setup().await;
+    let src = t.path().join("ok.jar");
+    std::fs::write(&src, fabric_jar("ok", "*", &[])).unwrap();
+    c.add_user_mod(&key, &src).await.unwrap();
+    c.set_user_mod_disabled(&key, "ok.jar", true).await.unwrap();
+    let n = c.mod_counts(&key).await.unwrap();
+    assert_eq!((n.user_enabled, n.user_total), (0, 1));
+}
+
+#[tokio::test]
+async fn optional_tab_lists_dependencies_too() {
+    let (_g, _t, c, key) = setup().await;
+    c.set_optional(&key, &x(), Choice::On).await.unwrap();
+    sync_now(&c, &key).await;
+    let v = c.inspector(&key).await.unwrap();
+    let titles: Vec<_> = v.optional.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, vec!["X", "Y"]);
+    let y = &v.optional[1];
+    assert!(y.dependency);
+    assert_eq!(y.state, ModState::On);
+    assert_eq!(y.used_by, vec!["X".to_string()]);
+    c.set_optional(&key, &x(), Choice::Kept).await.unwrap();
+    let v = c.inspector(&key).await.unwrap();
+    assert_eq!(v.optional[1].state, ModState::Kept);
+    c.set_optional(&key, &x(), Choice::Off).await.unwrap();
+    let v = c.inspector(&key).await.unwrap();
+    assert_eq!(v.optional[1].state, ModState::Off);
 }

@@ -254,9 +254,24 @@ fn views(
             view(i, s, 0)
         })
         .collect();
+    let kept = sync::kept(m, choices);
     let optional = mods_of(m, Requirement::Optional)
-        .filter(|i| i.reason == InstallReason::Explicit)
         .map(|i| {
+            // 依存として入る MOD は、使う側の選択に従う
+            if i.reason == InstallReason::Dependency {
+                let state = if selected.contains(&i.item_id) {
+                    if present(st, i) {
+                        ModState::On
+                    } else {
+                        ModState::Pending
+                    }
+                } else if kept.contains(&i.item_id) {
+                    ModState::Kept
+                } else {
+                    ModState::Off
+                };
+                return view(i, state, 0);
+            }
             let choice = choices.get(&i.item_id).copied().unwrap_or(Choice::Off);
             let state = match choice {
                 Choice::On if present(st, i) => ModState::On,

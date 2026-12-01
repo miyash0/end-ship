@@ -299,6 +299,10 @@ impl Client {
             // まだ同期していない: 一覧に出せるよう記録だけ合わせる（確認は同期のときに行う）
             let mut st = State::load(&inst)?;
             sync::refresh_user(&mut st, &crate::state::user_dir(&inst))?;
+            // 自分で無効にした印だけは、一覧の数にすぐ反映する（自動の判定は同期のときに行う）
+            for u in st.user.values_mut() {
+                u.enabled = !u.disabled_by_user;
+            }
             st.save(&inst)?;
             return Ok(());
         };

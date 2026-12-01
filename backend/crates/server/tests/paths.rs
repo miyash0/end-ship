@@ -63,3 +63,22 @@ fn admin_token_is_stable_and_private() {
         assert_eq!(mode & 0o777, 0o600);
     }
 }
+
+#[test]
+fn public_url_is_suggested_for_unreachable_listen_addresses() {
+    let t = tempfile::tempdir().unwrap();
+    let d = DataDir::resolve(Some(t.path().into()));
+    d.ensure().unwrap();
+    let mut c = Config::load(&d).unwrap();
+    for (addr, warn) in [
+        ("127.0.0.1:25590", true),
+        ("0.0.0.0:25590", true),
+        ("[::]:25590", true),
+        ("192.168.1.10:25590", false),
+    ] {
+        assert_eq!(c.needs_public_url(addr.parse().unwrap()), warn, "{addr}");
+    }
+    c.set("public_url", "https://mc.example.com/endship")
+        .unwrap();
+    assert!(!c.needs_public_url("0.0.0.0:25590".parse().unwrap()));
+}

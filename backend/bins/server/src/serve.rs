@@ -59,6 +59,12 @@ pub async fn serve(
     if !admin_addr.ip().is_loopback() {
         tracing::warn!("{}", t!("server.serve.admin_exposed", addr = admin_addr));
     }
+    if config.needs_public_url(public_addr) {
+        tracing::warn!(
+            "{}",
+            t!("server.serve.public_url_missing", addr = public_addr)
+        );
+    }
     // 確定値と検出結果を比べる（version-detection 3.1）
     for s in app.list().await? {
         let dir = std::path::PathBuf::from(&s.dir);

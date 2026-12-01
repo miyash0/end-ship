@@ -30,6 +30,7 @@ export function ModInspector(props: {
   const [open_, setOpen] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showDeps, setShowDeps] = useState(false);
 
   const load = useCallback(() => {
     api
@@ -82,6 +83,8 @@ export function ModInspector(props: {
     })[s.state] ?? "";
 
   const actions = (m: ModView) => {
+    // 依存として入った MOD の状態は、使う側の MOD に従う
+    if (m.dependency) return [];
     const btn = (label: string, f: () => void) => (
       <button key={label} type="button" className="link" disabled={busy} onClick={f}>
         {label}
@@ -131,6 +134,56 @@ export function ModInspector(props: {
   };
 
   const list = v ? v[tab] : [];
+  // 依存として入った MOD は、既定では畳んでおく
+  const main = list.filter((m) => !m.dependency);
+  const deps = list.filter((m) => m.dependency);
+  const row = (m: ModView) => (
+    <Fragment key={m.id}>
+      <tr>
+        <td>
+          <button
+            type="button"
+            className="link"
+            aria-label={t("mods.details", { title: m.title })}
+            aria-expanded={open_ === m.id}
+            onClick={() => setOpen(open_ === m.id ? null : m.id)}
+          >
+            {open_ === m.id ? "▾" : "▸"}
+          </button>
+        </td>
+        <td>
+          {m.title}
+          {m.dependency && <span className="s faint"> {t("mods.dependency")}</span>}
+        </td>
+        <td className="muted">{m.version ?? "—"}</td>
+        <td className={stateClass(m.state)}>{stateText(m.state)}</td>
+        <td className="num" style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+          {actions(m)}
+        </td>
+      </tr>
+      {open_ === m.id && (
+        <tr>
+          <td />
+          <td colSpan={4} className="s muted">
+            <div>
+              {t("mods.dependsOn", {
+                list: m.depends_on.length ? m.depends_on.join(", ") : t("mods.none"),
+              })}
+            </div>
+            <div>
+              {t("mods.usedBy", {
+                list: m.used_by.length ? m.used_by.join(", ") : t("mods.none"),
+              })}
+            </div>
+            {m.extra > 0 && <div>{t("mods.extra", { count: m.extra })}</div>}
+            {(m.tags.length > 0 || m.comment) && (
+              <div>{[m.tags.join(", "), m.comment].filter(Boolean).join(" · ")}</div>
+            )}
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  );
   const tabs: { id: ModTab; label: string }[] = v
     ? [
         { id: "required", label: `${t("mods.required")} ${countText(v.counts.required)}` },
@@ -179,6 +232,7 @@ export function ModInspector(props: {
                   setTab(x.id);
                   setOpen(null);
                   setRemoving(null);
+                  setShowDeps(false);
                 }}
               >
                 {x.label}
@@ -219,56 +273,23 @@ export function ModInspector(props: {
                 </tr>
               </thead>
               <tbody>
-                {list.map((m) => (
-                  <Fragment key={m.id}>
-                    <tr>
-                      <td>
-                        <button
-                          type="button"
-                          className="link"
-                          aria-label={t("mods.details", { title: m.title })}
-                          aria-expanded={open_ === m.id}
-                          onClick={() => setOpen(open_ === m.id ? null : m.id)}
-                        >
-                          {open_ === m.id ? "▾" : "▸"}
-                        </button>
-                      </td>
-                      <td>
-                        {m.title}
-                        {m.dependency && <span className="s faint"> {t("mods.dependency")}</span>}
-                      </td>
-                      <td className="muted">{m.version ?? "—"}</td>
-                      <td className={stateClass(m.state)}>{stateText(m.state)}</td>
-                      <td
-                        className="num"
-                        style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}
+                {main.map(row)}
+                {deps.length > 0 && (
+                  <tr>
+                    <td />
+                    <td colSpan={4}>
+                      <button
+                        type="button"
+                        className="link s"
+                        aria-expanded={showDeps}
+                        onClick={() => setShowDeps(!showDeps)}
                       >
-                        {actions(m)}
-                      </td>
-                    </tr>
-                    {open_ === m.id && (
-                      <tr>
-                        <td />
-                        <td colSpan={4} className="s muted">
-                          <div>
-                            {t("mods.dependsOn", {
-                              list: m.depends_on.length ? m.depends_on.join(", ") : t("mods.none"),
-                            })}
-                          </div>
-                          <div>
-                            {t("mods.usedBy", {
-                              list: m.used_by.length ? m.used_by.join(", ") : t("mods.none"),
-                            })}
-                          </div>
-                          {m.extra > 0 && <div>{t("mods.extra", { count: m.extra })}</div>}
-                          {(m.tags.length > 0 || m.comment) && (
-                            <div>{[m.tags.join(", "), m.comment].filter(Boolean).join(" · ")}</div>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                ))}
+                        {showDeps ? t("mods.hideDeps") : t("mods.showDeps", { count: deps.length })}
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                {showDeps && deps.map(row)}
               </tbody>
             </table>
           )}

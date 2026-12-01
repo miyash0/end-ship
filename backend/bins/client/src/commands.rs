@@ -306,6 +306,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             let out: Vec<Out> = v
                 .optional
                 .into_iter()
+                .filter(|m| !m.dependency)
                 .map(|m| Out {
                     enabled: m.state == es_client::mods::ModState::On,
                     item_id: m.id,
@@ -637,7 +638,7 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, choice: Choice) -> Cm
     let v = c.inspector(&p.key).await.ex()?;
     for q in items {
         let ql = q.to_lowercase();
-        let hit = v.optional.iter().find(|m| {
+        let hit = v.optional.iter().filter(|m| !m.dependency).find(|m| {
             let id = es_core::ItemId(m.id.clone());
             m.id == *q || id.modrinth_project() == Some(q) || m.title.to_lowercase() == ql
         });

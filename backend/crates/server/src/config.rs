@@ -62,6 +62,12 @@ impl Config {
         Ok(())
     }
 
+    /// 公開 URL が未設定で、待ち受けアドレスが外から使えない（ループバック・全アドレス）ため、
+    /// 接続コードに使えないアドレスが入るか
+    pub fn needs_public_url(&self, listen: std::net::SocketAddr) -> bool {
+        self.public_url.is_none() && (listen.ip().is_loopback() || listen.ip().is_unspecified())
+    }
+
     /// 接続コードとマニフェストの URL に使う。末尾の `/` は付けない。
     pub fn public_base_url(&self) -> String {
         match &self.public_url {
