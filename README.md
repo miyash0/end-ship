@@ -1,5 +1,9 @@
 # End Ship
 
+[![CI](https://github.com/miyash0/end-ship/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/miyash0/end-ship/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/miyash0/end-ship?include_prereleases&label=release)](https://github.com/miyash0/end-ship/releases)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#ライセンス)
+
 MOD 入りの Minecraft サーバに、**接続コードを貼って起動ボタンを押すだけ**で参加できるようにするツールです。
 
 サーバ管理者が決めた MOD 構成（MOD・バージョン・設定ファイル）を、参加者の Minecraft へ自動で配って揃えます。参加者が MOD を探したり、バージョンを合わせたり、`mods/` フォルダを手で直したりする必要はありません。
