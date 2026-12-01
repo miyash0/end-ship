@@ -51,7 +51,24 @@ ALTER TABLE profiles RENAME COLUMN display_name TO server_name;
 ALTER TABLE profiles ADD COLUMN custom_name TEXT;
 "#;
 
-const MIGRATIONS: &[&str] = &[V1, V2];
+/// 任意 MOD の選択に「無効（ファイルを残す）」を足す
+const V3: &str = r#"
+ALTER TABLE optional_choices ADD COLUMN keep INTEGER NOT NULL DEFAULT 0;
+"#;
+
+const MIGRATIONS: &[&str] = &[V1, V2, V3];
+
+/// 任意 MOD の選択
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Choice {
+    /// 有効（`managed/` に置いて `mods/` にリンクする）
+    On,
+    /// 無効（ファイルは `managed/` に残し、リンクしない）
+    Kept,
+    /// 入れていない
+    Off,
+}
 
 #[derive(Clone)]
 pub struct Db {
@@ -235,18 +252,31 @@ pub mod profiles {
 pub mod choices {
     use super::*;
 
-    pub fn list(c: &Connection, key: &str) -> DbResult<BTreeMap<ItemId, bool>> {
-        let mut st =
-            c.prepare("SELECT item_id, enabled FROM optional_choices WHERE profile_key = ?1")?;
-        let rows = st.query_map([key], |r| Ok((ItemId(r.get(0)?), r.get::<_, bool>(1)?)))?;
+    pub fn list(c: &Connection, key: &str) -> DbResult<BTreeMap<ItemId, Choice>> {
+        let mut st = c.prepare(
+            "SELECT item_id, enabled, keep FROM optional_choices WHERE profile_key = ?1",
+        )?;
+        let rows = st.query_map([key], |r| {
+            let choice = match (r.get::<_, bool>(1)?, r.get::<_, bool>(2)?) {
+                (true, _) => Choice::On,
+                (false, true) => Choice::Kept,
+                (false, false) => Choice::Off,
+            };
+            Ok((ItemId(r.get(0)?), choice))
+        })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn set(c: &Connection, key: &str, item: &ItemId, enabled: bool) -> DbResult<()> {
+    pub fn set(c: &Connection, key: &str, item: &ItemId, choice: Choice) -> DbResult<()> {
+        let (enabled, keep) = match choice {
+            Choice::On => (true, false),
+            Choice::Kept => (false, true),
+            Choice::Off => (false, false),
+        };
         c.execute(
-            "INSERT INTO optional_choices (profile_key, item_id, enabled) VALUES (?1, ?2, ?3)
-             ON CONFLICT (profile_key, item_id) DO UPDATE SET enabled = excluded.enabled",
-            params![key, item.as_str(), enabled],
+            "INSERT INTO optional_choices (profile_key, item_id, enabled, keep) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (profile_key, item_id) DO UPDATE SET enabled = excluded.enabled, keep = excluded.keep",
+            params![key, item.as_str(), enabled, keep],
         )?;
         Ok(())
     }

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use es_core::{ItemId, ItemKind, Manifest, Requirement, Version, validate_item_path};
 
+use crate::db::Choice;
 use crate::error::{Error, Result};
 use crate::gateway::GatewayClient;
 use crate::state::{self, ManagedEntry, State, UserEntry};
@@ -116,19 +117,12 @@ pub enum Progress {
     Assemble,
 }
 
-/// 必須 ＋ 選んだ任意 ＋ それらの depends_on の閉包
-pub fn selected(m: &Manifest, choices: &BTreeMap<ItemId, bool>) -> BTreeSet<ItemId> {
+/// `roots` とその depends_on の閉包
+fn closure<'a>(m: &'a Manifest, roots: impl Iterator<Item = &'a ItemId>) -> BTreeSet<ItemId> {
     let by_id: BTreeMap<&ItemId, &es_core::Item> =
         m.items.iter().map(|i| (&i.item_id, i)).collect();
     let mut out = BTreeSet::new();
-    let mut stack: Vec<&ItemId> = m
-        .items
-        .iter()
-        .filter(|i| {
-            i.requirement == Requirement::Required || choices.get(&i.item_id) == Some(&true)
-        })
-        .map(|i| &i.item_id)
-        .collect();
+    let mut stack: Vec<&ItemId> = roots.filter(|id| by_id.contains_key(id)).collect();
     while let Some(id) = stack.pop() {
         if out.insert(id.clone())
             && let Some(item) = by_id.get(id)
@@ -140,10 +134,41 @@ pub fn selected(m: &Manifest, choices: &BTreeMap<ItemId, bool>) -> BTreeSet<Item
     out
 }
 
+/// 必須 ＋ 有効にした任意 ＋ それらの depends_on の閉包
+pub fn selected(m: &Manifest, choices: &BTreeMap<ItemId, Choice>) -> BTreeSet<ItemId> {
+    closure(
+        m,
+        m.items
+            .iter()
+            .filter(|i| {
+                i.requirement == Requirement::Required
+                    || choices.get(&i.item_id) == Some(&Choice::On)
+            })
+            .map(|i| &i.item_id),
+    )
+}
+
+/// 無効にした任意 MOD とその依存先のうち、`selected` に入らない MOD（ファイルを残すもの）
+pub fn kept(m: &Manifest, choices: &BTreeMap<ItemId, Choice>) -> BTreeSet<ItemId> {
+    let sel = selected(m, choices);
+    let kinds: BTreeMap<&ItemId, ItemKind> = m.items.iter().map(|i| (&i.item_id, i.kind)).collect();
+    closure(
+        m,
+        m.items
+            .iter()
+            .filter(|i| choices.get(&i.item_id) == Some(&Choice::Kept))
+            .map(|i| &i.item_id),
+    )
+    .into_iter()
+    .filter(|id| !sel.contains(id) && kinds.get(id) == Some(&ItemKind::Mod))
+    .collect()
+}
+
 /// 何を取って何を消すかを計算する（何も書かない）
 pub fn plan(
     m: &Manifest,
     selected: &BTreeSet<ItemId>,
+    kept: &BTreeSet<ItemId>,
     st: &State,
     instance: &Path,
 ) -> Result<SyncPlan> {
@@ -199,6 +224,17 @@ pub fn plan(
             p.download.push(i.clone());
         }
     }
+    // 無効にした MOD は、同じ版のファイルが残っていれば残す（取り直さない）
+    for i in m.items.iter().filter(|i| kept.contains(&i.item_id)) {
+        let have = st.managed.get(&i.item_id).or(st.kept.get(&i.item_id));
+        if have.is_some_and(|h| {
+            h.sha512 == i.hashes.sha512
+                && h.file_name == i.file_name()
+                && managed.join(&h.file_name).exists()
+        }) {
+            wanted_files.insert(i.file_name().to_string());
+        }
+    }
     for (id, h) in &st.managed {
         let still = m
             .items
@@ -208,6 +244,11 @@ pub fn plan(
             p.changes.removed += 1;
         }
         if !wanted_files.contains(&h.file_name) {
+            p.delete.push(h.file_name.clone());
+        }
+    }
+    for h in st.kept.values() {
+        if !wanted_files.contains(&h.file_name) && !p.delete.contains(&h.file_name) {
             p.delete.push(h.file_name.clone());
         }
     }
@@ -241,10 +282,12 @@ fn sha512_of(path: &Path) -> std::io::Result<String> {
 }
 
 /// 取得 → user/ への移動 → 不要分の削除 → mods/ の組み立て → state.json の保存
+#[allow(clippy::too_many_arguments)] // 同期に要る入力をそのまま受け取る（まとめる型を作るほどではない）
 pub async fn apply(
     plan: &SyncPlan,
     m: &Manifest,
     selected: &BTreeSet<ItemId>,
+    kept: &BTreeSet<ItemId>,
     gw: &GatewayClient,
     instance: &Path,
     lookup: &HashMap<String, Version>,
@@ -316,7 +359,7 @@ pub async fn apply(
     for name in &plan.delete {
         let _ = std::fs::remove_file(managed.join(name));
     }
-    assemble(instance, m, selected, lookup)?;
+    assemble(instance, m, selected, kept, lookup)?;
     let st = apply_files(instance, m, selected, plan, &file_staging);
     let _ = std::fs::remove_dir_all(&file_staging);
     st
@@ -422,6 +465,7 @@ pub fn assemble(
     instance: &Path,
     m: &Manifest,
     selected: &BTreeSet<ItemId>,
+    kept: &BTreeSet<ItemId>,
     lookup: &HashMap<String, Version>,
 ) -> Result<State> {
     let managed = state::managed_dir(instance);
@@ -454,6 +498,30 @@ pub fn assemble(
         let dest = unique_name(&user, &name);
         std::fs::rename(e.path(), &dest)?;
     }
+    // 無効にした MOD のうち、同じ版のファイルが managed/ に残っているものを記録する（リンクはしない）
+    let had: BTreeMap<&ItemId, &ManagedEntry> = st.managed.iter().chain(st.kept.iter()).collect();
+    let new_kept: BTreeMap<ItemId, ManagedEntry> = m
+        .items
+        .iter()
+        .filter(|i| i.kind == ItemKind::Mod && kept.contains(&i.item_id))
+        .filter(|i| {
+            had.get(&i.item_id).is_some_and(|h| {
+                h.sha512 == i.hashes.sha512
+                    && h.file_name == i.file_name()
+                    && managed.join(&h.file_name).exists()
+            })
+        })
+        .map(|i| {
+            (
+                i.item_id.clone(),
+                ManagedEntry {
+                    file_name: i.file_name().to_string(),
+                    sha512: i.hashes.sha512.clone(),
+                },
+            )
+        })
+        .collect();
+    st.kept = new_kept;
     st.managed = m
         .items
         .iter()
@@ -516,7 +584,7 @@ pub fn changes_since(
     st: &State,
     instance: &Path,
 ) -> Result<Changes> {
-    Ok(plan(m, selected, st, instance)?.changes)
+    Ok(plan(m, selected, &BTreeSet::new(), st, instance)?.changes)
 }
 
 /// 最後に同期したマニフェスト（ユーザ MOD の確認をやり直すときに使う）
@@ -558,6 +626,7 @@ pub fn refresh_user(st: &mut State, user: &Path) -> Result<()> {
             enabled: true,
             disabled_reason: None,
             override_: false,
+            disabled_by_user: false,
         });
         users.insert(name, entry);
     }

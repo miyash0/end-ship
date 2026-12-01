@@ -13,8 +13,18 @@ async fn run(g: &FakeGateway, inst: &Path) -> Result<State, es_client::Error> {
     let m = gw.manifest().await.unwrap();
     let sel = sync::selected(&m, &BTreeMap::new());
     let st = State::load(inst).unwrap();
-    let plan = sync::plan(&m, &sel, &st, inst)?;
-    sync::apply(&plan, &m, &sel, &gw, inst, &Default::default(), &|_| {}).await
+    let plan = sync::plan(&m, &sel, &Default::default(), &st, inst)?;
+    sync::apply(
+        &plan,
+        &m,
+        &sel,
+        &Default::default(),
+        &gw,
+        inst,
+        &Default::default(),
+        &|_| {},
+    )
+    .await
 }
 
 fn read(inst: &Path, p: &str) -> Option<String> {

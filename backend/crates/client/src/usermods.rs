@@ -122,7 +122,7 @@ pub fn check(
         }
     }
     for u in st.user.values_mut() {
-        u.enabled = u.disabled_reason.is_none() || u.override_;
+        u.enabled = !u.disabled_by_user && (u.disabled_reason.is_none() || u.override_);
     }
 }
 

@@ -1,4 +1,4 @@
-use es_client::db::{self, Db, ProfileRow};
+use es_client::db::{self, Choice, Db, ProfileRow};
 use es_client::paths::DataDir;
 use es_core::{ItemId, Loader, Target};
 
@@ -31,15 +31,20 @@ async fn profiles_and_choices() {
         d.call(|c| db::profiles::get(c, "k1")).await.unwrap(),
         Some(profile("k1"))
     );
-    d.call(|c| db::choices::set(c, "k1", &ItemId::modrinth("A"), true))
+    d.call(|c| db::choices::set(c, "k1", &ItemId::modrinth("A"), Choice::On))
         .await
         .unwrap();
-    d.call(|c| db::choices::set(c, "k1", &ItemId::modrinth("B"), false))
+    d.call(|c| db::choices::set(c, "k1", &ItemId::modrinth("B"), Choice::Off))
         .await
         .unwrap();
     let ch = d.call(|c| db::choices::list(c, "k1")).await.unwrap();
-    assert_eq!(ch.get(&ItemId::modrinth("A")), Some(&true));
-    assert_eq!(ch.get(&ItemId::modrinth("B")), Some(&false));
+    assert_eq!(ch.get(&ItemId::modrinth("A")), Some(&Choice::On));
+    assert_eq!(ch.get(&ItemId::modrinth("B")), Some(&Choice::Off));
+    d.call(|c| db::choices::set(c, "k1", &ItemId::modrinth("B"), Choice::Kept))
+        .await
+        .unwrap();
+    let ch = d.call(|c| db::choices::list(c, "k1")).await.unwrap();
+    assert_eq!(ch.get(&ItemId::modrinth("B")), Some(&Choice::Kept));
     let mut p = profile("k1");
     p.custom_name = Some("改名".into());
     d.call(move |c| db::profiles::update(c, &p)).await.unwrap();
@@ -108,5 +113,29 @@ fn v1_database_is_migrated() {
     let v: i64 = rt
         .block_on(d.call(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?)))
         .unwrap();
-    assert_eq!(v, 2);
+    assert_eq!(v, 3);
+}
+
+#[test]
+fn v2_choices_are_migrated() {
+    let t = tempfile::tempdir().unwrap();
+    let path = t.path().join("end-ship.db");
+    {
+        let d = Db::open(&path).unwrap();
+        drop(d);
+        let c = rusqlite::Connection::open(&path).unwrap();
+        // V3 の前の形に戻す
+        c.execute_batch(
+            "INSERT INTO profiles (key, base_url, gateway_id, server_name, target_json, instance_id, created_at, updated_at) VALUES ('k1', 'https://h', 'survival', 'S', '{\"mc_version\":\"1.21.1\",\"loader\":\"fabric\",\"loader_version\":\"0.16.5\"}', 'es-k1', 1, 1);
+             ALTER TABLE optional_choices DROP COLUMN keep;
+             INSERT INTO optional_choices (profile_key, item_id, enabled) VALUES ('k1', 'modrinth:A', 1), ('k1', 'modrinth:B', 0);
+             PRAGMA user_version = 2;",
+        )
+        .unwrap();
+    }
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let d = Db::open(&path).unwrap();
+    let ch = rt.block_on(d.call(|c| db::choices::list(c, "k1"))).unwrap();
+    assert_eq!(ch.get(&ItemId::modrinth("A")), Some(&Choice::On));
+    assert_eq!(ch.get(&ItemId::modrinth("B")), Some(&Choice::Off));
 }

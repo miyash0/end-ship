@@ -22,6 +22,9 @@ pub struct UserEntry {
     /// 警告を承知で使う
     #[serde(rename = "override")]
     pub override_: bool,
+    /// 利用者が自分で無効にした（「それでも使う」より優先する）
+    #[serde(default)]
+    pub disabled_by_user: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +42,9 @@ pub struct State {
     /// 最後に同期したリビジョン（0 は未同期）
     pub revision: u64,
     pub managed: BTreeMap<ItemId, ManagedEntry>,
+    /// 無効にした任意 MOD とその依存先。`managed/` に残すが `mods/` にはリンクしない
+    #[serde(default)]
+    pub kept: BTreeMap<ItemId, ManagedEntry>,
     pub user: BTreeMap<String, UserEntry>,
     #[serde(default)]
     pub files: BTreeMap<ItemId, FileEntry>,
@@ -64,6 +70,7 @@ impl Default for State {
             format_version: FORMAT_VERSION,
             revision: 0,
             managed: BTreeMap::new(),
+            kept: BTreeMap::new(),
             user: BTreeMap::new(),
             files: BTreeMap::new(),
             mods_dir: Vec::new(),

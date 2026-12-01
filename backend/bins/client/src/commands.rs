@@ -312,7 +312,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 .map(|i| Out {
                     item_id: i.item_id.to_string(),
                     title: i.title.clone(),
-                    enabled: choices.get(&i.item_id) == Some(&true),
+                    enabled: choices.get(&i.item_id) == Some(&es_client::db::Choice::On),
                     tags: i.tags.clone(),
                     comment: i.comment.clone(),
                 })
@@ -606,7 +606,12 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, enabled: bool) -> Cmd
         let Some(item) = hit else {
             return Err(Exit::Fail(t!("client.optional.not_found", item = q).into()));
         };
-        c.set_choice(&p.key, &item.item_id, enabled).await.ex()?;
+        let choice = if enabled {
+            es_client::db::Choice::On
+        } else {
+            es_client::db::Choice::Off
+        };
+        c.set_choice(&p.key, &item.item_id, choice).await.ex()?;
     }
     if !g.quiet {
         println!("{}", t!("client.optional.saved"));

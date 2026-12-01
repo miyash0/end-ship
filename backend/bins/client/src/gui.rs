@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use es_client::db::ProfileRow;
+use es_client::db::{Choice, ProfileRow};
 use es_client::gateway::GatewayError;
 use es_client::launch::{ChangeEntry, ConflictView, Prepared, Resolution};
 use es_client::paths::DataDir;
@@ -83,7 +83,7 @@ pub struct GatewayRow {
 fn row(
     c: &Client,
     p: &ProfileRow,
-    choices: &std::collections::BTreeMap<es_core::ItemId, bool>,
+    choices: &std::collections::BTreeMap<es_core::ItemId, Choice>,
 ) -> GatewayRow {
     let inst = c.data().instance(&p.instance_id);
     let st = State::load(&inst).unwrap_or_default();
@@ -104,7 +104,7 @@ fn row(
         optional_total: optional.len(),
         optional_selected: optional
             .iter()
-            .filter(|i| choices.get(&i.item_id) == Some(&true))
+            .filter(|i| choices.get(&i.item_id) == Some(&Choice::On))
             .count(),
         user_total: st.user.len(),
         user_enabled: st.user.values().filter(|u| u.enabled).count(),
@@ -393,7 +393,7 @@ async fn optional_items(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<O
         })
         .map(|i| {
             let mut with = choices.clone();
-            with.insert(i.item_id.clone(), true);
+            with.insert(i.item_id.clone(), Choice::On);
             let extra = sync::selected(&m, &with)
                 .difference(&base)
                 .filter(|x| **x != i.item_id)
@@ -403,7 +403,7 @@ async fn optional_items(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<O
                 title: i.title.clone(),
                 tags: i.tags.clone(),
                 comment: i.comment.clone(),
-                enabled: choices.get(&i.item_id) == Some(&true),
+                enabled: choices.get(&i.item_id) == Some(&Choice::On),
                 extra: if base.contains(&i.item_id) { 0 } else { extra },
             }
         })
@@ -418,7 +418,11 @@ async fn set_optional(
     enabled: bool,
 ) -> Res<()> {
     g.client
-        .set_choice(&key, &es_core::ItemId(item_id), enabled)
+        .set_choice(
+            &key,
+            &es_core::ItemId(item_id),
+            if enabled { Choice::On } else { Choice::Off },
+        )
         .await
         .map_err(err)
 }

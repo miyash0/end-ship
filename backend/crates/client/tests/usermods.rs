@@ -145,3 +145,24 @@ async fn user_mods_added_before_the_first_sync_are_listed_and_duplicates_flagged
     // 記録に無い名前は消せない
     assert!(c.remove_user_mod(&key, "../../x").await.is_err());
 }
+
+#[tokio::test]
+async fn disabled_by_user_wins_over_override() {
+    let (_g, t, c, key) = setup().await;
+    let src = t.path().join("dup.jar");
+    std::fs::write(&src, fabric_jar("a", "*", &[])).unwrap();
+    c.add_user_mod(&key, &src).await.unwrap();
+    let p = c.find(None).await.unwrap();
+    let prep = c.prepare(&p, &NotRunning).await.unwrap();
+    c.apply(&prep, &|_| {}).await.unwrap();
+    c.force_user_mod(&key, "dup.jar", true).await.unwrap();
+    let inst = c.data().instance(&p.instance_id);
+    assert!(inst.join("minecraft/mods/dup.jar").exists());
+    let mut st = es_client::state::State::load(&inst).unwrap();
+    st.user.get_mut("dup.jar").unwrap().disabled_by_user = true;
+    st.save(&inst).unwrap();
+    c.recheck(&key).await.unwrap();
+    let st = es_client::state::State::load(&inst).unwrap();
+    assert!(!st.user["dup.jar"].enabled);
+    assert!(!inst.join("minecraft/mods/dup.jar").exists());
+}

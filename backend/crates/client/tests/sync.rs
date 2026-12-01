@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use common::*;
+use es_client::db::Choice;
 use es_client::gateway::GatewayClient;
 use es_client::state::State;
 use es_client::sync::{self, Progress};
@@ -23,17 +24,19 @@ fn files(dir: &Path) -> Vec<String> {
 async fn run(
     g: &FakeGateway,
     inst: &Path,
-    choices: &BTreeMap<ItemId, bool>,
+    choices: &BTreeMap<ItemId, Choice>,
 ) -> Result<State, es_client::Error> {
     let gw = GatewayClient::new(&g.base, "survival", TOKEN);
     let m = gw.manifest().await.unwrap();
     let sel = sync::selected(&m, choices);
+    let kept = sync::kept(&m, choices);
     let state = State::load(inst).unwrap();
-    let plan = sync::plan(&m, &sel, &state, inst)?;
+    let plan = sync::plan(&m, &sel, &kept, &state, inst)?;
     sync::apply(
         &plan,
         &m,
         &sel,
+        &kept,
         &gw,
         inst,
         &Default::default(),
@@ -74,13 +77,13 @@ async fn optional_with_dependencies_and_removal() {
     manifest(&g, 2);
     let t = tempfile::tempdir().unwrap();
     let mut ch = BTreeMap::new();
-    ch.insert(ItemId::modrinth("X"), true);
+    ch.insert(ItemId::modrinth("X"), Choice::On);
     run(&g, t.path(), &ch).await.unwrap();
     assert_eq!(
         files(&t.path().join("minecraft/mods")),
         vec!["a.jar", "b.jar", "x.jar", "y.jar"]
     );
-    ch.insert(ItemId::modrinth("X"), false);
+    ch.insert(ItemId::modrinth("X"), Choice::Off);
     run(&g, t.path(), &ch).await.unwrap();
     assert_eq!(
         files(&t.path().join("minecraft/mods")),
@@ -173,7 +176,7 @@ async fn second_sync_downloads_only_changes() {
     let m = gw.manifest().await.unwrap();
     let sel = sync::selected(&m, &BTreeMap::new());
     let st = State::load(t.path()).unwrap();
-    let plan = sync::plan(&m, &sel, &st, t.path()).unwrap();
+    let plan = sync::plan(&m, &sel, &Default::default(), &st, t.path()).unwrap();
     let dl: Vec<_> = plan
         .download
         .iter()
@@ -189,9 +192,18 @@ async fn second_sync_downloads_only_changes() {
         (1, 1, 0)
     );
     assert_eq!(plan.download_bytes, 4);
-    sync::apply(&plan, &m, &sel, &gw, t.path(), &Default::default(), &|_| {})
-        .await
-        .unwrap();
+    sync::apply(
+        &plan,
+        &m,
+        &sel,
+        &Default::default(),
+        &gw,
+        t.path(),
+        &Default::default(),
+        &|_| {},
+    )
+    .await
+    .unwrap();
     assert_eq!(
         files(&t.path().join("minecraft/mods")),
         vec!["a2.jar", "b.jar", "c.jar"]
@@ -213,4 +225,110 @@ async fn managed_files_left_in_mods_are_not_taken_as_user_mods() {
         files(&t.path().join("minecraft/mods")),
         vec!["a.jar", "b.jar"]
     );
+}
+
+fn choose(pairs: &[(&str, Choice)]) -> BTreeMap<ItemId, Choice> {
+    pairs
+        .iter()
+        .map(|(id, c)| (ItemId::modrinth(id), *c))
+        .collect()
+}
+
+#[tokio::test]
+async fn kept_files_stay_but_are_not_linked() {
+    let g = FakeGateway::start().await;
+    manifest(&g, 2);
+    let t = tempfile::tempdir().unwrap();
+    run(&g, t.path(), &choose(&[("X", Choice::On)]))
+        .await
+        .unwrap();
+    let st = run(&g, t.path(), &choose(&[("X", Choice::Kept)]))
+        .await
+        .unwrap();
+    assert_eq!(
+        files(&t.path().join("minecraft/mods")),
+        vec!["a.jar", "b.jar"]
+    );
+    assert_eq!(
+        files(&t.path().join(".end-ship/managed")),
+        vec!["a.jar", "b.jar", "x.jar", "y.jar"]
+    );
+    let kept: Vec<_> = st.kept.keys().cloned().collect();
+    assert_eq!(kept, vec![ItemId::modrinth("X"), ItemId::modrinth("Y")]);
+    // 残したものはダウンロードしない
+    let gw = GatewayClient::new(&g.base, "survival", TOKEN);
+    let m = gw.manifest().await.unwrap();
+    let ch = choose(&[("X", Choice::Kept)]);
+    let plan = sync::plan(
+        &m,
+        &sync::selected(&m, &ch),
+        &sync::kept(&m, &ch),
+        &st,
+        t.path(),
+    )
+    .unwrap();
+    assert!(plan.download.is_empty() && plan.delete.is_empty());
+}
+
+#[tokio::test]
+async fn kept_file_is_removed_when_updated_or_dropped() {
+    let g = FakeGateway::start().await;
+    manifest(&g, 2);
+    let t = tempfile::tempdir().unwrap();
+    run(&g, t.path(), &choose(&[("X", Choice::On)]))
+        .await
+        .unwrap();
+    let kept = choose(&[("X", Choice::Kept)]);
+    run(&g, t.path(), &kept).await.unwrap();
+    // X を新しい版にする: 古い版のファイルは消え、新しい版は取らない
+    let a = g.mod_item("A", "a.jar", b"A1", Requirement::Required, &["B"]);
+    let b = g.mod_item("B", "b.jar", b"B1", Requirement::Required, &[]);
+    let x2 = g.mod_item("X", "x2.jar", b"X2", Requirement::Optional, &["Y"]);
+    let y = g.mod_item("Y", "y.jar", b"Y1", Requirement::Optional, &[]);
+    g.set_manifest(3, vec![a.clone(), b.clone(), x2, y]);
+    let st = run(&g, t.path(), &kept).await.unwrap();
+    assert_eq!(
+        files(&t.path().join(".end-ship/managed")),
+        vec!["a.jar", "b.jar", "y.jar"]
+    );
+    assert!(!st.kept.contains_key(&ItemId::modrinth("X")));
+    // X を構成から外す: 依存先 Y も使われなくなるので消える
+    g.set_manifest(4, vec![a, b]);
+    let st = run(&g, t.path(), &kept).await.unwrap();
+    assert_eq!(
+        files(&t.path().join(".end-ship/managed")),
+        vec!["a.jar", "b.jar"]
+    );
+    assert!(st.kept.is_empty());
+}
+
+#[tokio::test]
+async fn shared_dependency_stays_linked() {
+    let g = FakeGateway::start().await;
+    let a = g.mod_item("A", "a.jar", b"A1", Requirement::Optional, &["D"]);
+    let b = g.mod_item("B", "b.jar", b"B1", Requirement::Optional, &["D"]);
+    let d = g.mod_item("D", "d.jar", b"D1", Requirement::Optional, &[]);
+    g.set_manifest(1, vec![a, b, d]);
+    let t = tempfile::tempdir().unwrap();
+    run(
+        &g,
+        t.path(),
+        &choose(&[("A", Choice::On), ("B", Choice::On)]),
+    )
+    .await
+    .unwrap();
+    let st = run(
+        &g,
+        t.path(),
+        &choose(&[("A", Choice::Kept), ("B", Choice::On)]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        files(&t.path().join("minecraft/mods")),
+        vec!["b.jar", "d.jar"]
+    );
+    assert!(st.managed.contains_key(&ItemId::modrinth("D")));
+    assert!(st.kept.contains_key(&ItemId::modrinth("A")));
+    assert!(!st.kept.contains_key(&ItemId::modrinth("D")));
 }

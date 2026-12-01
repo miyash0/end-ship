@@ -5,7 +5,7 @@ use es_api::public::GatewayProfile;
 use es_core::{ItemId, Manifest};
 
 use crate::client::Client;
-use crate::db::{self, ProfileRow};
+use crate::db::{self, Choice, ProfileRow};
 use crate::error::{Error, Result};
 use crate::gateway::{GatewayClient, GatewayError};
 use crate::prism::{self, LaunchBackend};
@@ -33,6 +33,8 @@ pub struct Prepared {
     pub remote: GatewayProfile,
     pub manifest: Manifest,
     pub selected: BTreeSet<ItemId>,
+    /// 無効にした任意 MOD とその依存先（ファイルを残す）
+    pub kept: BTreeSet<ItemId>,
     pub plan: SyncPlan,
     pub state: State,
 }
@@ -45,16 +47,16 @@ pub struct LaunchOutcome {
 }
 
 impl Client {
-    pub async fn choices(&self, key: &str) -> Result<BTreeMap<ItemId, bool>> {
+    pub async fn choices(&self, key: &str) -> Result<BTreeMap<ItemId, Choice>> {
         let k = key.to_string();
         Ok(self.db.call(move |c| db::choices::list(c, &k)).await?)
     }
 
-    pub async fn set_choice(&self, key: &str, item: &ItemId, enabled: bool) -> Result<()> {
+    pub async fn set_choice(&self, key: &str, item: &ItemId, choice: Choice) -> Result<()> {
         let (k, i) = (key.to_string(), item.clone());
         Ok(self
             .db
-            .call(move |c| db::choices::set(c, &k, &i, enabled))
+            .call(move |c| db::choices::set(c, &k, &i, choice))
             .await?)
     }
 
@@ -146,14 +148,16 @@ impl Client {
         let (remote, manifest) = fetched?;
         let choices = self.choices(&profile.key).await?;
         let selected = sync::selected(&manifest, &choices);
+        let kept = sync::kept(&manifest, &choices);
         let state = State::load(&inst)?;
-        let plan = sync::plan(&manifest, &selected, &state, &inst)?;
+        let plan = sync::plan(&manifest, &selected, &kept, &state, &inst)?;
         Ok(Prepared {
             profile: profile.clone(),
             gateway,
             remote,
             manifest,
             selected,
+            kept,
             plan,
             state,
         })
@@ -170,6 +174,7 @@ impl Client {
             &p.plan,
             &p.manifest,
             &p.selected,
+            &p.kept,
             &p.gateway,
             &inst,
             &lookup,
@@ -284,9 +289,11 @@ impl Client {
             st.save(&inst)?;
             return Ok(());
         };
-        let selected = sync::selected(&m, &self.choices(&p.key).await?);
+        let choices = self.choices(&p.key).await?;
+        let selected = sync::selected(&m, &choices);
+        let kept = sync::kept(&m, &choices);
         let lookup = self.lookup_user_mods(&inst).await;
-        sync::assemble(&inst, &m, &selected, &lookup)?;
+        sync::assemble(&inst, &m, &selected, &kept, &lookup)?;
         Ok(())
     }
 
