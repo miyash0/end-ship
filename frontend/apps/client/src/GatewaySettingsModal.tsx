@@ -54,6 +54,8 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
   }, [gwKey, t]);
 
   const editUrl = (v: string) => {
+    // 試していない接続先を「確認せずに保存」させない
+    setFailed(false);
     setUrl(v);
     const e = parseEndpoint(v);
     setBadUrl(e === null);
@@ -62,6 +64,7 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
   const editPart = (change: Partial<Endpoint>) => {
     const e = { ...ep, ...change };
     const next = formatEndpoint(e);
+    setFailed(false);
     setEp(e);
     setUrl(next);
     // 欄の組み合わせが URL として読めるか（ポートの範囲、ホストの書き方など）
@@ -230,7 +233,10 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
               aria-label={t("settings.token")}
               placeholder={t("settings.tokenPlaceholder")}
               value={token}
-              onChange={(e) => setToken(e.target.value)}
+              onChange={(e) => {
+                setFailed(false);
+                setToken(e.target.value);
+              }}
             />,
           )}
           {warning && <p className="warn s">{t("settings.plainHttp")}</p>}
@@ -282,7 +288,7 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
               ) : (
                 <tr>
                   <td colSpan={2} className="warn">
-                    {t("settings.unreachable", { reason: reason(t, d.remote_error ?? "") })}
+                    {reason(t, d.remote_error ?? "")}
                   </td>
                 </tr>
               )}

@@ -432,3 +432,33 @@ test("parts that make an invalid URL are reported and cannot be saved", async ()
   });
   expect(save).toBeDisabled();
 });
+
+test("an unreachable gateway is described once in the status area", async () => {
+  handlers.gateway_details = () => ({ ...details, remote: null, remote_error: "unreachable" });
+  const d = await openSettings();
+  expect(await within(d).findByText("この接続先に接続できません。")).toBeInTheDocument();
+  expect(within(d).queryByText(/接続できません: /)).toBeNull();
+});
+
+test("save anyway disappears once the endpoint is edited again", async () => {
+  handlers.update_gateway = () => {
+    throw "unreachable";
+  };
+  const d = await openSettings();
+  const urlBox = within(d).getByRole("textbox", { name: "エンドポイント URL" });
+  await waitFor(() => expect(urlBox).toHaveValue("https://gw.example.com/endship"));
+  fireEvent.click(within(d).getByRole("button", { name: "接続を確認して保存" }));
+  expect(await within(d).findByRole("button", { name: "確認せずに保存" })).toBeInTheDocument();
+  fireEvent.change(urlBox, { target: { value: "https://other.example.com" } });
+  expect(within(d).queryByRole("button", { name: "確認せずに保存" })).toBeNull();
+});
+
+test("the list picks up a renamed server from the status check", async () => {
+  handlers.gateway_status = (a) =>
+    a?.key === "survival"
+      ? { kind: "ready", count: 0, message: null, server_name: "新しい名前" }
+      : { kind: "ready", count: 0, message: null, server_name: "建築クリエイティブ" };
+  render(<App />);
+  expect(await screen.findByText("新しい名前")).toBeInTheDocument();
+  expect(screen.queryByText("みんなのサバイバル")).toBeNull();
+});

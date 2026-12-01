@@ -141,46 +141,56 @@ pub struct StatusOut {
     kind: String,
     count: usize,
     message: Option<String>,
+    /// 確認のときに Gateway から受け取り直した表示名
+    server_name: String,
 }
 
 #[tauri::command]
 async fn gateway_status(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<StatusOut> {
     let s = g.client.status(&key).await.map_err(err)?;
+    let name = s.profile.server_name.clone();
     let out = match s.remote {
         Ok((_, ch)) if s.local_revision == 0 => StatusOut {
             kind: "never_synced".into(),
             count: ch.added,
             message: None,
+            server_name: name.clone(),
         },
         Ok((_, ch)) if ch.added + ch.updated + ch.removed > 0 => StatusOut {
             kind: "changes".into(),
             count: ch.added + ch.updated + ch.removed,
             message: None,
+            server_name: name.clone(),
         },
         Ok(_) => StatusOut {
             kind: "ready".into(),
             count: 0,
             message: None,
+            server_name: name.clone(),
         },
         Err(GatewayError::Disabled(m)) => StatusOut {
             kind: "disabled".into(),
             count: 0,
             message: Some(m),
+            server_name: name.clone(),
         },
         Err(GatewayError::Unauthorized) => StatusOut {
             kind: "unauthorized".into(),
             count: 0,
             message: None,
+            server_name: name.clone(),
         },
         Err(GatewayError::TooOld { min }) => StatusOut {
             kind: "too_old".into(),
             count: 0,
             message: Some(min),
+            server_name: name.clone(),
         },
         Err(e) => StatusOut {
             kind: "unreachable".into(),
             count: 0,
             message: Some(e.to_string()),
+            server_name: name.clone(),
         },
     };
     Ok(out)
@@ -329,8 +339,15 @@ async fn update_gateway(
         .update_profile(&key, u, verify)
         .await
         .map_err(err)?;
+    // 「平文 http の警告を表示しない」を選んでいれば出さない（CLI と同じ）
+    let hidden = g
+        .client
+        .setting("hide_plain_http_warning")
+        .await
+        .map_err(err)?
+        .is_some();
     Ok(SaveOut {
-        plain_http: r.plain_http_warning,
+        plain_http: r.plain_http_warning && !hidden,
     })
 }
 

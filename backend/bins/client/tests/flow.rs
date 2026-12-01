@@ -304,3 +304,13 @@ async fn set_name_and_clear() {
     assert_eq!(v["name"], "みんなのサバイバル");
     assert_eq!(v["custom_name"], serde_json::Value::Null);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn empty_token_and_empty_set_are_refused() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run_in(&data, &["gateway", "token"], "\n");
+    assert_eq!(c, 1, "{so}{se}");
+    assert!(!so.contains("差し替えました"), "{so}");
+    let (c, so, se) = run(&data, &["gateway", "set"]);
+    assert_eq!(c, 2, "{so}{se}");
+}

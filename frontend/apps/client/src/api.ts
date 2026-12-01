@@ -38,7 +38,13 @@ export type GatewayDetails = {
   remote: RemoteDetails | null;
   remote_error: string | null;
 };
-export type Status = { kind: string; count: number; message: string | null };
+export type Status = {
+  kind: string;
+  count: number;
+  message: string | null;
+  /** 確認のときに Gateway から受け取り直した表示名 */
+  server_name?: string;
+};
 export type ChangeEntry = {
   kind: "added" | "updated" | "removed";
   title: string;

@@ -43,7 +43,15 @@ export function App() {
     for (const r of list) {
       api
         .status(r.key)
-        .then((s) => setStatus((m) => ({ ...m, [r.key]: s })))
+        .then((s) => {
+          setStatus((m) => ({ ...m, [r.key]: s }));
+          // Gateway で表示名が変わっていたら、一覧にもすぐ反映する
+          const name = s.server_name;
+          if (name && name !== r.server_name)
+            setRows((rs) =>
+              rs ? rs.map((x) => (x.key === r.key ? { ...x, server_name: name } : x)) : rs,
+            );
+        })
         .catch(() =>
           setStatus((m) => ({ ...m, [r.key]: { kind: "unreachable", count: 0, message: null } })),
         );

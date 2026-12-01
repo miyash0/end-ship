@@ -150,7 +150,6 @@
     "revisionLocal": "手元 {{local}}",
     "gateway": "Gateway",
     "gatewayValue": "v{{version}}（API v{{api}}、必要な End Ship {{min}} 以上）",
-    "unreachable": "接続できません: {{reason}}",
     "loading": "確認しています…",
     "save": "接続を確認して保存",
     "saveAnyway": "確認せずに保存",
@@ -161,7 +160,7 @@
     "plainHttp": "この接続先は暗号化されていない http です。token と通信内容が経路上で読める状態で流れます。",
     "errors": {
       "unreachable": "この接続先に接続できません。",
-      "unauthorized": "token が無効になったか、サーバが削除された可能性があります。",
+      "unauthorized": "接続できません。token が無効になったか、サーバが削除された可能性があります。",
       "too_old": "この Gateway に接続するには End Ship {{detail}} 以降が必要です。",
       "gateway_id_mismatch": "この接続先にあるのは別の Gateway です（{{detail}}）。",
       "invalid_url": "エンドポイント URL が正しくありません。",

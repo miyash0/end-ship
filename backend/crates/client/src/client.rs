@@ -51,9 +51,20 @@ fn normalize_base_url(url: &str) -> Result<String> {
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
         .ok_or_else(|| Error::InvalidUrl("must start with http:// or https://".into()))?;
+    if rest.contains(['?', '#']) {
+        return Err(Error::InvalidUrl(
+            "query strings and fragments are not allowed".into(),
+        ));
+    }
     let host = rest.split('/').next().unwrap_or("");
     if host.is_empty() || host.starts_with(':') {
         return Err(Error::InvalidUrl("missing host".into()));
+    }
+    // IPv6 アドレスは角括弧で囲む（`http://[::1]:8080`）。囲まないとポートと区別できない
+    if !host.starts_with('[') && host.matches(':').count() > 1 {
+        return Err(Error::InvalidUrl(
+            "put IPv6 addresses in brackets, like [::1]".into(),
+        ));
     }
     Ok(url.to_string())
 }
@@ -244,6 +255,16 @@ impl Client {
             url_changed = url != p.base_url;
             p.base_url = url;
         }
+        if url_changed {
+            let (base, id, me) = (p.base_url.clone(), p.gateway_id.clone(), p.key.clone());
+            let all = self.profiles().await?;
+            if all
+                .iter()
+                .any(|o| o.key != me && o.base_url == base && o.gateway_id == id)
+            {
+                return Err(Error::AlreadyAdded);
+            }
+        }
         let token = u
             .token
             .map(|t| t.trim().to_string())
@@ -267,7 +288,8 @@ impl Client {
         }
         self.save_profile(&p).await?;
         Ok(UpdateResult {
-            plain_http_warning: is_plain_remote(&p.base_url),
+            // 警告は接続先を変えたときだけ（名前だけの変更で毎回出さない）
+            plain_http_warning: url_changed && is_plain_remote(&p.base_url),
             profile: p,
         })
     }

@@ -96,6 +96,7 @@ pub enum GatewayCmd {
         gw: Option<String>,
     },
     /// エンドポイント URL と表示名を変える（URL は保存の前に接続を確かめる）
+    #[command(group(clap::ArgGroup::new("change").required(true).multiple(true).args(["url", "name"])))]
     Set {
         gw: Option<String>,
         #[arg(long, value_parser = http_url)]

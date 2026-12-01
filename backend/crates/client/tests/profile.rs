@@ -302,7 +302,14 @@ async fn update_rejects_non_http_url() {
     let g = FakeGateway::start().await;
     let t = tempfile::tempdir().unwrap();
     let (c, key) = added(&g, &t).await;
-    for u in ["ftp://x", "mc.example.com", "https://"] {
+    for u in [
+        "ftp://x",
+        "mc.example.com",
+        "https://",
+        "https://h/x?y=1",
+        "https://h#a",
+        "http://fe80::1",
+    ] {
         assert!(
             matches!(
                 c.update_profile(&key, url(u), false).await,
@@ -388,4 +395,38 @@ async fn unchanged_url_with_a_new_name_does_not_need_the_gateway() {
     };
     let r = c.update_profile(&key, u, true).await.unwrap();
     assert_eq!(r.profile.name(), "自分の名前");
+}
+
+#[tokio::test]
+async fn url_change_onto_another_profile_is_rejected() {
+    let g = FakeGateway::start().await;
+    let g2 = FakeGateway::start().await;
+    g2.set_manifest(1, vec![]);
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    c.add_gateway(g2.code(), None).await.unwrap();
+    assert!(matches!(
+        c.update_profile(&key, url(&g2.base), false).await,
+        Err(Error::AlreadyAdded)
+    ));
+    assert_eq!(c.find(Some(&key)).await.unwrap().base_url, g.base);
+}
+
+#[tokio::test]
+async fn plain_http_warning_only_when_the_url_changes() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    let r = c
+        .update_profile(&key, url("http://example.com"), false)
+        .await
+        .unwrap();
+    assert!(r.plain_http_warning);
+    let u = ProfileUpdate {
+        base_url: Some("http://example.com".into()),
+        name: Some("自分の名前".into()),
+        ..Default::default()
+    };
+    let r = c.update_profile(&key, u, false).await.unwrap();
+    assert!(!r.plain_http_warning);
 }
