@@ -641,3 +641,21 @@ test("game running is reported in the inspector", async () => {
   fireEvent.click(within(d).getAllByRole("button", { name: "無効化" })[0] as HTMLElement);
   expect(await within(d).findByText(/ゲームが起動中です/)).toBeInTheDocument();
 });
+
+test("a mod waiting for the next launch can still be disabled or removed", async () => {
+  handlers.mod_inspector = () => {
+    const v = inspector();
+    v.optional[1] = view("modrinth:J", "JourneyMap", { state: "pending" });
+    return v;
+  };
+  const d = await openMods("3 / 5 (+2)");
+  const removes = within(d).getAllByRole("button", { name: "削除" });
+  fireEvent.click(removes[removes.length - 1] as HTMLElement);
+  await waitFor(() =>
+    expect(calls.find((c) => c.cmd === "set_optional_state")?.args).toMatchObject({
+      itemId: "modrinth:J",
+      state: "off",
+    }),
+  );
+  expect(within(d).getAllByRole("button", { name: "無効化" }).length).toBe(2);
+});

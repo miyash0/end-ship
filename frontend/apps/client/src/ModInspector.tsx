@@ -103,6 +103,13 @@ export function ModInspector(props: {
           return [btn(t("mods.install"), () => setOptional(m.id, "on"))];
         case "kept_because_used":
           return [btn(t("mods.enable"), () => setOptional(m.id, "on"))];
+        // 次の起動で入る（インストールの予約、または Gateway で更新された）: 予約を取り消せる。
+        // ファイルが無ければ無効化も「入れていない」になる
+        case "pending":
+          return [
+            btn(t("mods.disable"), () => setOptional(m.id, "kept")),
+            btn(t("mods.remove"), () => setOptional(m.id, "off")),
+          ];
         default:
           return [];
       }
