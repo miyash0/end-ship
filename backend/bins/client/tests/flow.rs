@@ -314,3 +314,77 @@ async fn empty_token_and_empty_set_are_refused() {
     let (c, so, se) = run(&data, &["gateway", "set"]);
     assert_eq!(c, 2, "{so}{se}");
 }
+
+fn instance_dir(data: &std::path::Path) -> std::path::PathBuf {
+    std::fs::read_dir(data.join("prism/instances"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn optional_disable_keeps_and_remove_deletes() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["optional", "enable", "X"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let (c, so, se) = run(&data, &["sync", "-y"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let inst = instance_dir(&data);
+    assert!(inst.join("minecraft/mods/x.jar").exists());
+    let (c, so, se) = run(&data, &["optional", "disable", "X"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(!inst.join("minecraft/mods/x.jar").exists());
+    assert!(inst.join(".end-ship/managed/x.jar").exists());
+    let (c, so, se) = run(&data, &["optional", "enable", "X"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(inst.join("minecraft/mods/x.jar").exists());
+    let (c, so, se) = run(&data, &["optional", "remove", "X"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(!inst.join("minecraft/mods/x.jar").exists());
+    assert!(!inst.join(".end-ship/managed/x.jar").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn usermod_disable_and_enable() {
+    let (t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["sync", "-y"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let jar = t.path().join("mine.jar");
+    std::fs::write(&jar, b"not really a jar").unwrap();
+    let (c, so, se) = run(&data, &["usermod", "add", jar.to_str().unwrap()]);
+    assert_eq!(c, 0, "{so}{se}");
+    let inst = instance_dir(&data);
+    assert!(inst.join("minecraft/mods/mine.jar").exists());
+    let (c, so, se) = run(&data, &["usermod", "disable", "mine.jar"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(!inst.join("minecraft/mods/mine.jar").exists());
+    let (c, so, se) = run(&data, &["usermod", "enable", "mine.jar"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(inst.join("minecraft/mods/mine.jar").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mods_json_lists_all_kinds() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["sync", "-y"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let (c, so, se) = run(&data, &["mods", "--json"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let v: serde_json::Value = serde_json::from_str(&so).unwrap();
+    assert!(v["required"].is_array() && v["user"].is_array());
+    assert_eq!(v["optional"][0]["title"], "X");
+    assert_eq!(v["optional"][0]["state"]["state"], "off");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gateway_list_has_counts() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["sync", "-y"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let v = listed(&data);
+    assert_eq!(v["counts"]["required"]["explicit"], 1);
+    assert_eq!(v["counts"]["optional"]["explicit"], 1);
+    assert_eq!(v["counts"]["optional"]["local"], 0);
+}

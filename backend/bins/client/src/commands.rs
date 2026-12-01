@@ -1,9 +1,11 @@
 use std::io::Read;
 
 use clap::CommandFactory;
+use es_client::db::Choice;
 use es_client::db::ProfileRow;
 use es_client::gateway::GatewayError;
 use es_client::launch::Prepared;
+use es_client::mods::{Applied, ModState};
 use es_client::paths::DataDir;
 use es_client::prism::{self, PrismBackend, PrismPin};
 use es_client::state::State;
@@ -119,7 +121,9 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             let mut out = Vec::new();
             for p in c.profiles().await.ex()? {
                 let rev = State::load(&c.data().instance(&p.instance_id))?.revision;
-                out.push(ProfileOut::from(&p, rev));
+                let mut o = ProfileOut::from(&p, rev);
+                o.counts = Some(c.mod_counts(&p.key).await.ex()?);
+                out.push(o);
             }
             if g.json {
                 json(&out);
@@ -289,32 +293,26 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
         }
         Command::Optional(OptionalCmd::List { gw }) => {
             let p = c.find(gw.as_deref()).await.ex()?;
-            let m = c
-                .gateway(&p)
-                .await
-                .ex()?
-                .manifest()
-                .await
-                .map_err(|e| explain(e.into()))?;
-            let choices = c.choices(&p.key).await.ex()?;
+            let v = c.inspector(&p.key).await.ex()?;
             #[derive(Serialize)]
             struct Out {
                 item_id: String,
                 title: String,
                 enabled: bool,
+                state: es_client::mods::ModState,
                 tags: Vec<String>,
                 comment: Option<String>,
             }
-            let out: Vec<Out> = m
-                .items
-                .iter()
-                .filter(|i| i.requirement == Requirement::Optional)
-                .map(|i| Out {
-                    item_id: i.item_id.to_string(),
-                    title: i.title.clone(),
-                    enabled: choices.get(&i.item_id) == Some(&es_client::db::Choice::On),
-                    tags: i.tags.clone(),
-                    comment: i.comment.clone(),
+            let out: Vec<Out> = v
+                .optional
+                .into_iter()
+                .map(|m| Out {
+                    enabled: m.state == es_client::mods::ModState::On,
+                    item_id: m.id,
+                    title: m.title,
+                    state: m.state,
+                    tags: m.tags,
+                    comment: m.comment,
                 })
                 .collect();
             if g.json {
@@ -327,11 +325,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                     .map(|o| {
                         vec![
                             o.title.clone(),
-                            if o.enabled {
-                                "✓".into()
-                            } else {
-                                "—".into()
-                            },
+                            state_text(&o.state),
                             o.tags.join(", "),
                             o.comment.clone().unwrap_or_default(),
                         ]
@@ -340,8 +334,59 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 table(&t!("client.optional.header"), &rows);
             }
         }
-        Command::Optional(OptionalCmd::Enable { args }) => choose(&g, c, args, true).await?,
-        Command::Optional(OptionalCmd::Disable { args }) => choose(&g, c, args, false).await?,
+        Command::Optional(OptionalCmd::Enable { args }) => choose(&g, c, args, Choice::On).await?,
+        Command::Optional(OptionalCmd::Disable { args }) => {
+            choose(&g, c, args, Choice::Kept).await?
+        }
+        Command::Optional(OptionalCmd::Remove { args }) => choose(&g, c, args, Choice::Off).await?,
+        Command::Mods { gw } => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let v = c.inspector(&p.key).await.ex()?;
+            if g.json {
+                json(&v);
+            } else {
+                let kinds = [
+                    (t!("client.mods.required"), &v.required),
+                    (t!("client.mods.optional"), &v.optional),
+                    (t!("client.mods.user"), &v.user),
+                ];
+                let rows: Vec<Vec<String>> = kinds
+                    .iter()
+                    .flat_map(|(k, list)| {
+                        list.iter().map(move |m| {
+                            vec![
+                                k.to_string(),
+                                m.title.clone(),
+                                m.version.clone().unwrap_or_default(),
+                                state_text(&m.state),
+                                m.depends_on.join(", "),
+                                m.used_by.join(", "),
+                            ]
+                        })
+                    })
+                    .collect();
+                table(&t!("client.mods.header"), &rows);
+                if !v.live {
+                    println!("{}", t!("client.mods.stale"));
+                }
+            }
+        }
+        Command::Usermod(UsermodCmd::Enable { args }) => {
+            let (p, rest) = split_gw(c, &args).await?;
+            c.set_user_mod_disabled(&p.key, &rest[0], false)
+                .await
+                .ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.updated"));
+            }
+        }
+        Command::Usermod(UsermodCmd::Disable { args }) => {
+            let (p, rest) = split_gw(c, &args).await?;
+            c.set_user_mod_disabled(&p.key, &rest[0], true).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.updated"));
+            }
+        }
         Command::Usermod(UsermodCmd::List { gw }) => {
             let p = c.find(gw.as_deref()).await.ex()?;
             let mods = c.user_mods(&p.key).await.ex()?;
@@ -462,6 +507,8 @@ struct ProfileOut {
     server_address: Option<String>,
     instance_id: String,
     local_revision: u64,
+    /// 一覧の 3 列の数（前回同期した構成から）
+    counts: Option<es_client::mods::ModCounts>,
 }
 
 impl ProfileOut {
@@ -477,6 +524,7 @@ impl ProfileOut {
             server_address: p.server_address.clone(),
             instance_id: p.instance_id.clone(),
             local_revision,
+            counts: None,
         }
     }
 }
@@ -580,7 +628,7 @@ async fn split_gw<'a>(c: &Client, args: &'a [String]) -> Result<(ProfileRow, &'a
 }
 
 /// `[<gw>] <item>...`。先頭が Gateway に一致し、ほかにも引数があれば Gateway として扱う
-async fn choose(g: &Global, c: &Client, args: Vec<String>, enabled: bool) -> CmdResult {
+async fn choose(g: &Global, c: &Client, args: Vec<String>, choice: Choice) -> CmdResult {
     let (p, items) = match c.find(Some(&args[0])).await {
         Ok(p) if args.len() > 1 => (p, &args[1..]),
         _ => (c.find(None).await.ex()?, &args[..]),
@@ -606,17 +654,40 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, enabled: bool) -> Cmd
         let Some(item) = hit else {
             return Err(Exit::Fail(t!("client.optional.not_found", item = q).into()));
         };
-        let choice = if enabled {
-            es_client::db::Choice::On
-        } else {
-            es_client::db::Choice::Off
-        };
-        c.set_choice(&p.key, &item.item_id, choice).await.ex()?;
-    }
-    if !g.quiet {
-        println!("{}", t!("client.optional.saved"));
+        let applied = c.set_optional(&p.key, &item.item_id, choice).await.ex()?;
+        if !g.quiet {
+            let m = match applied {
+                Applied::Now => t!("client.optional.applied", item = item.title),
+                Applied::Reserved => t!("client.optional.reserved", item = item.title),
+                Applied::Recorded => t!("client.optional.recorded", item = item.title),
+            };
+            println!("{m}");
+        }
     }
     Ok(())
+}
+
+/// MOD の状態の文言
+fn state_text(s: &ModState) -> String {
+    let k = match s {
+        ModState::Present => "present",
+        ModState::Pending => "pending",
+        ModState::On => "on",
+        ModState::Kept => "kept",
+        ModState::Off => "off",
+        ModState::KeptBecauseUsed(by) => {
+            return t!("client.mods.state.kept_because_used", by = by.join(", ")).into();
+        }
+        ModState::Enabled => "enabled",
+        ModState::AutoDisabled(r) => {
+            let k = format!("client.usermod.reason.{r}");
+            return t!(k.as_str()).into_owned();
+        }
+        ModState::Forced(_) => "forced",
+        ModState::UserDisabled => "user_disabled",
+    };
+    let k = format!("client.mods.state.{k}");
+    t!(k.as_str()).into_owned()
 }
 
 /// 設定ファイルの差分（file-sync 4.4）。対話では変更箇所ごとに y / n で選ぶ

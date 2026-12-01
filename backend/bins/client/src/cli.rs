@@ -61,9 +61,11 @@ pub enum Command {
     /// 任意 MOD
     #[command(subcommand)]
     Optional(OptionalCmd),
-    /// 自分の MOD
+    /// ユーザ MOD（自分で入れる MOD）
     #[command(subcommand)]
     Usermod(UsermodCmd),
+    /// 必須・任意・ユーザ MOD の一覧（バージョン、状態、依存先）
+    Mods { gw: Option<String> },
     /// インスタンスのフォルダを開く
     Open { gw: Option<String> },
     /// 環境を確認する
@@ -122,13 +124,18 @@ pub enum OptionalCmd {
     List {
         gw: Option<String>,
     },
-    /// 選ぶ（`[<gw>] <item>...`）
+    /// 有効にする（`[<gw>] <item>...`）。ファイルが無ければ次の起動で入る
     Enable {
         #[arg(required = true)]
         args: Vec<String>,
     },
-    /// 外す（`[<gw>] <item>...`）
+    /// 無効にする（`[<gw>] <item>...`）。ファイルは残し、有効に戻すときにダウンロードしない
     Disable {
+        #[arg(required = true)]
+        args: Vec<String>,
+    },
+    /// 入れていない状態にし、ファイルを消す（`[<gw>] <item>...`）
+    Remove {
         #[arg(required = true)]
         args: Vec<String>,
     },
@@ -146,6 +153,16 @@ pub enum UsermodCmd {
     },
     /// 削除する（`[<gw>] <ファイル名>`）
     Remove {
+        #[arg(required = true, num_args = 1..=2)]
+        args: Vec<String>,
+    },
+    /// 有効にする（自分で無効にした印を外す。`[<gw>] <ファイル名>`）
+    Enable {
+        #[arg(required = true, num_args = 1..=2)]
+        args: Vec<String>,
+    },
+    /// 自分で無効にする（`[<gw>] <ファイル名>`）
+    Disable {
         #[arg(required = true, num_args = 1..=2)]
         args: Vec<String>,
     },
