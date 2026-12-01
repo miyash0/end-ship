@@ -5,11 +5,12 @@ use std::sync::Arc;
 use es_client::db::{Choice, ProfileRow};
 use es_client::gateway::GatewayError;
 use es_client::launch::{ChangeEntry, ConflictView, Prepared, Resolution};
+use es_client::mods::{self, Applied, Inspector, ModCounts};
 use es_client::paths::DataDir;
 use es_client::prism::{self, PrismBackend, PrismPin};
 use es_client::state::State;
 use es_client::sync::{self, Progress};
-use es_client::{Client, Error, UserMod};
+use es_client::{Client, Error};
 use es_core::{ConnectionCode, Requirement, Target};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
@@ -74,10 +75,8 @@ pub struct GatewayRow {
     base_url: String,
     target: Target,
     local_revision: u64,
-    optional_total: usize,
-    optional_selected: usize,
-    user_total: usize,
-    user_enabled: usize,
+    /// 一覧の 3 列の数（前回同期した構成から。`*` は状態の確認で決める）
+    counts: ModCounts,
 }
 
 fn row(
@@ -88,11 +87,6 @@ fn row(
     let inst = c.data().instance(&p.instance_id);
     let st = State::load(&inst).unwrap_or_default();
     let m = sync::load_manifest(&inst).ok().flatten();
-    let optional: Vec<_> = m
-        .iter()
-        .flat_map(|m| m.items.iter())
-        .filter(|i| i.requirement == Requirement::Optional)
-        .collect();
     GatewayRow {
         key: p.key.clone(),
         gateway_id: p.gateway_id.clone(),
@@ -101,13 +95,7 @@ fn row(
         base_url: p.base_url.clone(),
         target: p.target.clone(),
         local_revision: st.revision,
-        optional_total: optional.len(),
-        optional_selected: optional
-            .iter()
-            .filter(|i| choices.get(&i.item_id) == Some(&Choice::On))
-            .count(),
-        user_total: st.user.len(),
-        user_enabled: st.user.values().filter(|u| u.enabled).count(),
+        counts: mods::counts(m.as_ref(), None, &st, choices),
     }
 }
 
@@ -143,54 +131,81 @@ pub struct StatusOut {
     message: Option<String>,
     /// 確認のときに Gateway から受け取り直した表示名
     server_name: String,
+    /// Gateway の最新の構成で必須 MOD が変わっている（一覧の数に `*` を付ける）
+    required_stale: bool,
+    /// 最新の構成で任意 MOD が変わっている、またはインストールの予約が残っている
+    optional_stale: bool,
 }
 
 #[tauri::command]
 async fn gateway_status(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<StatusOut> {
     let s = g.client.status(&key).await.map_err(err)?;
     let name = s.profile.server_name.clone();
+    let (required_stale, optional_stale) = {
+        let inst = g.client.data().instance(&s.profile.instance_id);
+        let saved = sync::load_manifest(&inst).ok().flatten();
+        let st = State::load(&inst).unwrap_or_default();
+        let choices = g.client.choices(&key).await.map_err(err)?;
+        let latest = s.remote.as_ref().ok().map(|r| &r.manifest);
+        let n = mods::counts(saved.as_ref(), latest, &st, &choices);
+        (n.required_stale, n.optional_stale)
+    };
     let out = match s.remote {
         Ok(r) if s.local_revision == 0 => StatusOut {
             kind: "never_synced".into(),
             count: r.changes.added,
             message: None,
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
         Ok(r) if r.changes.added + r.changes.updated + r.changes.removed > 0 => StatusOut {
             kind: "changes".into(),
             count: r.changes.added + r.changes.updated + r.changes.removed,
             message: None,
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
         Ok(_) => StatusOut {
             kind: "ready".into(),
             count: 0,
             message: None,
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
         Err(GatewayError::Disabled(m)) => StatusOut {
             kind: "disabled".into(),
             count: 0,
             message: Some(m),
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
         Err(GatewayError::Unauthorized) => StatusOut {
             kind: "unauthorized".into(),
             count: 0,
             message: None,
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
         Err(GatewayError::TooOld { min }) => StatusOut {
             kind: "too_old".into(),
             count: 0,
             message: Some(min),
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
         Err(e) => StatusOut {
             kind: "unreachable".into(),
             count: 0,
             message: Some(e.to_string()),
             server_name: name.clone(),
+            required_stale,
+            optional_stale,
         },
     };
     Ok(out)
@@ -417,12 +432,60 @@ async fn set_optional(
     item_id: String,
     enabled: bool,
 ) -> Res<()> {
+    // 起動の流れの中の選択: 付けたら有効、外したら（有効だったものは）無効でファイルを残す
+    let _busy = g.lock(&key)?;
+    let item = es_core::ItemId(item_id);
+    let now = g
+        .client
+        .choices(&key)
+        .await
+        .map_err(err)?
+        .get(&item)
+        .copied();
+    let choice = match (enabled, now) {
+        (true, _) => Choice::On,
+        (false, Some(Choice::On)) => Choice::Kept,
+        (false, _) => return Ok(()),
+    };
     g.client
-        .set_choice(
-            &key,
-            &es_core::ItemId(item_id),
-            if enabled { Choice::On } else { Choice::Off },
-        )
+        .set_optional(&key, &item, choice)
+        .await
+        .map(|_| ())
+        .map_err(err)
+}
+
+/// MOD インスペクタの中身
+#[tauri::command]
+async fn mod_inspector(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Inspector> {
+    g.client.inspector(&key).await.map_err(err)
+}
+
+/// 任意 MOD を有効・無効・入れていないにする（state: "on" / "kept" / "off"）
+#[tauri::command]
+async fn set_optional_state(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    item_id: String,
+    state: Choice,
+) -> Res<Applied> {
+    let _busy = g.lock(&key)?;
+    g.client
+        .set_optional(&key, &es_core::ItemId(item_id), state)
+        .await
+        .map_err(err)
+}
+
+/// ユーザ MOD を自分で無効にする・戻す
+#[tauri::command]
+async fn set_user_mod_disabled(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    file: String,
+    disabled: bool,
+) -> Res<()> {
+    let _busy = g.lock(&key)?;
+    g.client
+        .set_user_mod_disabled(&key, &file, disabled)
         .await
         .map_err(err)
 }
@@ -583,11 +646,6 @@ async fn resolve_conflict(
 }
 
 #[tauri::command]
-async fn user_mods(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<UserMod>> {
-    g.client.user_mods(&key).await.map_err(err)
-}
-
-#[tauri::command]
 async fn add_user_mod(g: tauri::State<'_, Arc<Gui>>, key: String, path: String) -> Res<String> {
     let _busy = g.lock(&key)?;
     g.client
@@ -666,7 +724,9 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             launch,
             conflicts,
             resolve_conflict,
-            user_mods,
+            mod_inspector,
+            set_optional_state,
+            set_user_mod_disabled,
             add_user_mod,
             remove_user_mod,
             force_user_mod,
