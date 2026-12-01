@@ -40,7 +40,7 @@
     }
   },
   "mods": {
-    "addPlaceholder": "Modrinth の URL か名前で追加",
+    "addPlaceholder": "Modrinth の URL、slug、project ID で追加",
     "add": "追加",
     "optionalAdd": "任意 MOD として追加",
     "mod": "MOD",
@@ -72,7 +72,7 @@
     "dependency": "依存",
     "clientOnly": "クライアントのみ",
     "targetChanged": "Minecraft / Loader のバージョンが変わります",
-    "serverNote": "サーバに書き込むのは {{count}} 個（クライアント専用の MOD は書き込みません）。サーバの再起動後に有効になります。",
+    "serverNote": "サーバに書き込む MOD は {{count}} 個です（クライアント専用の MOD は書き込みません）。サーバを再起動すると有効になります。",
     "publishNow": "すぐに公開する",
     "publishHint": "オフにすると書き込みだけを行います。サーバを再起動してから公開してください。",
     "apply": "反映",
@@ -87,14 +87,14 @@
     "lastUsed": "最終使用 {{at}}",
     "neverUsed": "未使用",
     "rotate": "作り直す",
-    "rotateConfirm": "接続コードを作り直すと、いまのコードで開通した End Ship は接続できなくなります。作り直しますか？",
+    "rotateConfirm": "接続コードを作り直すと、今のコードで追加した End Ship は接続できなくなります。作り直しますか？",
     "address": "サーバのアドレス",
     "optional": "任意",
     "save": "保存"
   },
   "code": {
     "title": "接続コード",
-    "lead": "End Ship の利用者に共有してください。",
+    "lead": "プレイヤーに共有してください。",
     "once": "この画面を閉じると二度と表示できません。",
     "copy": "コピー"
   },
@@ -109,7 +109,7 @@
     "deleteHint": "サーバ上のファイルは既定では残ります",
     "deleteTitle": "登録の削除",
     "deleteLead": "確認のため Gateway ID（{{id}}）を入力してください。",
-    "purge": "Gateway が置いたファイルも削除する",
+    "purge": "Gateway が置いた、変更されていないファイルも削除する",
     "deleteSubmit": "削除"
   },
   "common": {
@@ -122,7 +122,7 @@
   },
   "untracked": {
     "title": "管理外のファイル",
-    "lead": "サーバの mods/ に、Gateway が置いていないファイルがあります。クライアントにも必要な MOD なら取り込んでください。",
+    "lead": "サーバの mods/ に、Gateway が置いていないファイルがあります。取り込むと Gateway で管理できます。",
     "import": "取り込む",
     "file": "ファイル",
     "modrinth": "Modrinth",
@@ -140,7 +140,7 @@
       "missing": "無くなっています（次の変更で置き直します）"
     },
     "none": "管理外のファイルはありません",
-    "needsChoice": "見つからなかったファイルの扱いを選んでください",
+    "needsChoice": "Modrinth で見つからなかったファイルの扱いを選んでください",
     "restore": "Gateway の版に戻す"
   },
   "files": {
@@ -149,12 +149,12 @@
     "kind": "種別",
     "size": "サイズ",
     "always": "常に揃える",
-    "once": "初回だけ配る",
+    "once": "初回だけ置く",
     "add": "ファイルを追加",
     "target": "配る先（例: config/xaerominimap.txt）",
     "optional": "任意にする",
     "remove": "登録を外す",
-    "empty": "配布するファイルはありません",
+    "empty": "配布ファイルはありません",
     "submit": "追加"
   },
   "outdated": {

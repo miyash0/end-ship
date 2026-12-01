@@ -2,5 +2,15 @@
   "product": {
     "client": "End Ship",
     "server": "End Ship Gateway"
+  },
+  "locale": {
+    "label": "言語",
+    "auto": "自動（{{language}}）"
+  },
+  "theme": {
+    "label": "カラーテーマ: {{theme}}",
+    "auto": "自動（システムの設定）",
+    "light": "ライト",
+    "dark": "ダーク"
   }
 }

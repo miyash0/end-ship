@@ -1,0 +1,16 @@
+{
+  "product": {
+    "client": "End Ship",
+    "server": "End Ship Gateway"
+  },
+  "locale": {
+    "label": "Language",
+    "auto": "Auto ({{language}})"
+  },
+  "theme": {
+    "label": "Color theme: {{theme}}",
+    "auto": "Auto (system setting)",
+    "light": "Light",
+    "dark": "Dark"
+  }
+}

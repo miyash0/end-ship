@@ -122,7 +122,12 @@ function routes(c: Call): unknown {
   if (c.path === "/gateways/survival/untracked/ignore") return {};
   if (c.path === "/update") return { version: "9.9.9", url: "https://example.invalid/r" };
   if (c.path === "/config")
-    return { listen: "127.0.0.1:25590", admin_listen: "127.0.0.1:25591", public_url: null };
+    return {
+      listen: "127.0.0.1:25590",
+      admin_listen: "127.0.0.1:25591",
+      public_url: null,
+      locale: c.method === "PATCH" ? (c.body as { value: string }).value : "auto",
+    };
   return undefined;
 }
 
@@ -147,9 +152,12 @@ test("exchanges the one-time token from the URL", async () => {
 test("adds a mod through the preview without publishing", async () => {
   await openDetail();
   expect(screen.getByText("Sodium")).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Modrinth の URL か名前で追加" }), {
-    target: { value: "lithium" },
-  });
+  fireEvent.change(
+    screen.getByRole("textbox", { name: "Modrinth の URL、slug、project ID で追加" }),
+    {
+      target: { value: "lithium" },
+    },
+  );
   fireEvent.click(screen.getByRole("button", { name: "追加" }));
   await screen.findByText("Lithium");
   fireEvent.click(screen.getByRole("switch", { name: "すぐに公開する" }));
@@ -261,4 +269,35 @@ test("adds a distributed file from the files tab", async () => {
 test("shows a newer Gateway release", async () => {
   render(<App />);
   expect(await screen.findByText(/新しい版 9.9.9 が出ています/)).toBeInTheDocument();
+});
+
+test("switches the language from the top right and saves it in the Gateway", async () => {
+  render(<App />);
+  const select = await screen.findByRole("combobox", { name: "言語" });
+  expect(select).toHaveValue("auto");
+  fireEvent.change(select, { target: { value: "en" } });
+  expect(await screen.findByRole("heading", { name: "Servers" })).toBeInTheDocument();
+  expect(calls.find((c) => c.method === "PATCH" && c.path === "/config")?.body).toEqual({
+    key: "locale",
+    value: "en",
+  });
+});
+
+test("a message already shown is translated again after switching the language", async () => {
+  mockFetch((c) => (c.path === "/gateways/survival/outdated" ? [] : routes(c)));
+  await openDetail();
+  fireEvent.click(screen.getByRole("button", { name: "更新を確認" }));
+  expect(await screen.findByText("すべて最新です")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "言語" }), { target: { value: "en" } });
+  expect(await screen.findByText("Everything is up to date")).toBeInTheDocument();
+});
+
+test("switches the color theme from the top right", async () => {
+  render(<App />);
+  const b = await screen.findByRole("button", { name: "カラーテーマ: 自動（システムの設定）" });
+  fireEvent.click(b);
+  expect(document.documentElement.dataset.theme).toBe("light");
+  fireEvent.click(b);
+  fireEvent.click(b);
+  expect(document.documentElement.dataset.theme).toBeUndefined();
 });

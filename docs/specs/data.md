@@ -54,7 +54,7 @@ token は、OS の資格情報ストアにサービス名 `end-ship`、アカウ
 |---|---|---|
 | `profiles` | `key`（ランダムな UUID）、`base_url`（エンドポイント URL）、`gateway_id`、`custom_name`（プレイヤーが付けた名前）、`server_name`（Gateway が付けた名前）、`target_json`、`server_address`、`instance_id` | プロファイル |
 | `optional_choices` | `profile_key`、`item_id`、`enabled`、`keep` | 任意 MOD の状態（`enabled` なら有効、`keep` なら無効、どちらも偽なら入れていない） |
-| `settings` | `key`、`value` | 設定（平文 http の警告を出さない、Gateway から最後に受けた状態など） |
+| `settings` | `key`、`value` | 設定（表示の言語 `locale`、平文 http の警告を出さない、Gateway から最後に受けた状態など） |
 
 `target_json`・`server_address`・`server_name` は、Gateway に接続できないときの起動と表示に使う。
 

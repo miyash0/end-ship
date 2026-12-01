@@ -2,10 +2,10 @@
   "gateways": {
     "title": "Gateway",
     "add": "Gateway を追加",
-    "empty": "Gateway はまだありません。管理者から受け取った接続コードで追加してください。",
+    "empty": "Gateway はまだありません。サーバ管理者から受け取った接続コードで追加してください。",
     "name": "名前",
     "version": "バージョン",
-    "address": "ゲートウェイ アドレス",
+    "address": "エンドポイント URL",
     "state": "状態",
     "openFolder": "フォルダを開く",
     "play": "起動",
@@ -15,8 +15,8 @@
     "required": "必須",
     "optional": "任意",
     "user": "ユーザ",
-    "staleRequired": "Gateway の構成が更新されています。次の起動で反映されます",
-    "staleOptional": "Gateway の構成の更新か、インストールの予約があります。次の起動で反映されます",
+    "staleRequired": "Gateway の構成が更新されています。次の起動で反映されます。",
+    "staleOptional": "Gateway の構成の更新か、インストールの予約があります。次の起動で反映されます。",
     "mods": "MOD インスペクタ"
   },
   "status": {
@@ -25,7 +25,7 @@
     "never_synced": "未同期",
     "changes": "構成の変更 {{count}} 件",
     "disabled": "無効 · {{message}}",
-    "unauthorized": "接続できません（token が無効か、削除されました）",
+    "unauthorized": "接続できません（token が無効か、サーバの登録が削除されています）",
     "unreachable": "接続できません",
     "too_old": "End Ship {{min}} 以降が必要です",
     "downloading": "ダウンロード中",
@@ -35,14 +35,14 @@
   },
   "add": {
     "title": "Gateway を追加",
-    "lead": "Gateway の管理者から受け取った接続コードを貼り付けてください。",
+    "lead": "サーバ管理者から受け取った接続コードを貼り付けてください。",
     "code": "接続コード",
     "manual": "個別に入力する",
     "url": "エンドポイント URL（https://…）",
     "id": "Gateway ID",
     "token": "token",
     "submit": "追加",
-    "plainHttp": "このアドレスは暗号化されていない http です。token と通信内容が経路上で読める状態で流れます。",
+    "plainHttp": "このアドレスには暗号化されていない http で接続します。token と通信内容が経路上で読まれるおそれがあります。",
     "alreadyAdded": "この Gateway は追加済みです"
   },
   "changes": {
@@ -58,9 +58,9 @@
     "lead": "入れなくてもサーバに参加できます。必要な MOD は一緒に入ります。",
     "use": "使う",
     "mod": "MOD",
-    "tag": "分類",
+    "tag": "タグ",
     "description": "説明",
-    "extra": "他に {{count}} 個の MOD が入ります",
+    "extra": "ほかに {{count}} 個の MOD が入ります",
     "next": "次へ",
     "empty": "任意 MOD はありません"
   },
@@ -72,13 +72,13 @@
     "deleteValue": "{{count}} 個",
     "space": "使用する容量",
     "free": "空き {{size}}",
-    "first": "初回のみ、Minecraft 本体と Java のダウンロードが別途行われます。Microsoft アカウントでのログインは Prism Launcher の画面で行います。"
+    "first": "初回だけ、Minecraft 本体と Java も別にダウンロードします。Microsoft アカウントへのログインは Prism Launcher の画面で行います。"
   },
   "errors": {
     "game_running": "ゲームが起動中です。終了してから起動してください。",
     "unreachable": "Gateway に接続できません。前回同期した状態で起動しますか？",
     "never_synced": "まだ一度も同期していないため、Gateway に接続できないと起動できません。",
-    "unauthorized": "接続できません（token が無効になったか、サーバが削除された可能性があります）。",
+    "unauthorized": "接続できません（token が無効になったか、サーバの登録が削除された可能性があります）。",
     "disabled": "このサーバは現在無効です: {{message}}",
     "generic": "エラー: {{message}}",
     "too_old": "この Gateway に接続するには End Ship {{min}} 以降が必要です。",
@@ -113,7 +113,7 @@
     "title": "Gateway の設定 ─ {{name}}",
     "connection": "接続",
     "name": "表示名",
-    "namePlaceholder": "空ならサーバの表示名「{{name}}」",
+    "namePlaceholder": "空なら Gateway が付けた名前「{{name}}」",
     "url": "エンドポイント URL",
     "badUrl": "エンドポイント URL を読み取れません",
     "scheme": "接続方式",
@@ -132,7 +132,7 @@
     "revisionValue": "手元 {{local}} / Gateway {{remote}}",
     "revisionLocal": "手元 {{local}}",
     "gateway": "Gateway",
-    "gatewayValue": "v{{version}}（API v{{api}}、必要な End Ship {{min}} 以上）",
+    "gatewayValue": "v{{version}}（API v{{api}}、End Ship {{min}} 以降が必要）",
     "loading": "確認しています…",
     "save": "接続を確認して保存",
     "saveAnyway": "確認せずに保存",
@@ -140,10 +140,10 @@
     "removeConfirm": "{{name}} を削除しますか？プロファイルとインスタンス（自分の MOD、ワールド、スクリーンショット、ゲームの設定を含む）が消えます。",
     "removeYes": "削除する",
     "removeNo": "やめる",
-    "plainHttp": "この接続先は暗号化されていない http です。token と通信内容が経路上で読める状態で流れます。",
+    "plainHttp": "この接続先には暗号化されていない http で接続します。token と通信内容が経路上で読まれるおそれがあります。",
     "errors": {
       "unreachable": "この接続先に接続できません。",
-      "unauthorized": "接続できません。token が無効になったか、サーバが削除された可能性があります。",
+      "unauthorized": "接続できません。token が無効になったか、サーバの登録が削除された可能性があります。",
       "too_old": "この Gateway に接続するには End Ship {{detail}} 以降が必要です。",
       "gateway_id_mismatch": "この接続先にあるのは別の Gateway です（{{detail}}）。",
       "invalid_url": "エンドポイント URL が正しくありません。",
@@ -173,7 +173,7 @@
     "dependsOn": "依存先: {{list}}",
     "usedBy": "使っている MOD: {{list}}",
     "none": "なし",
-    "extra": "インストールすると他に {{count}} 個入ります",
+    "extra": "インストールすると、ほかに {{count}} 個入ります",
     "keptBytes": "無効にした MOD の容量: {{size}}",
     "addUser": "ユーザ MOD を追加",
     "openFolder": "フォルダを開く",
@@ -199,12 +199,12 @@
       "user_disabled": "自分で無効にした"
     },
     "reason": {
-      "duplicate_mod_id": "重複のため不使用",
+      "duplicate_mod_id": "重複するため不使用",
       "incompatible": "非互換のため不使用",
       "server_only": "サーバ専用のため不使用",
       "missing_dependency": "必要な MOD が無いため不使用"
     },
     "showDeps": "依存 {{count}} 個を表示",
-    "hideDeps": "依存を畳む"
+    "hideDeps": "依存を折りたたむ"
   }
 }

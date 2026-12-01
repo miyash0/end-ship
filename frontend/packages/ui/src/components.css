@@ -174,6 +174,11 @@ select:focus {
   outline: 2px solid var(--accent-soft);
   border-color: var(--accent);
 }
+select.lang {
+  padding: 4px 8px;
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
 input::placeholder,
 textarea::placeholder {
   color: var(--faint);
@@ -417,4 +422,62 @@ button:disabled {
   border: none;
   margin: 0;
   color: inherit;
+}
+
+/* カラーテーマのボタン。太陽と月を重ね、今のほうだけを回しながら出す */
+button.theme-toggle {
+  position: relative;
+}
+button.theme-toggle > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+button.theme-toggle[data-icon="moon"] .theme-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+button.theme-toggle[data-icon="sun"] .theme-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+}
+button.theme-toggle .theme-auto {
+  inset: auto 3px 3px auto;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+button.theme-toggle:not([data-auto]) .theme-auto {
+  opacity: 0;
+  transform: scale(0.4);
+}
+/* テーマを切り替えた瞬間だけ、画面全体の色を滑らかに変える（ボタンのアイコンは上の動きを使う） */
+:root.theme-switching,
+:root.theme-switching *:not(.theme-toggle, .theme-toggle *),
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    fill 0.3s ease,
+    stroke 0.3s ease,
+    outline-color 0.3s ease,
+    box-shadow 0.3s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  button.theme-toggle > span {
+    transition: none;
+  }
+}
+button.theme-toggle:hover .theme-auto {
+  background: var(--bg2);
 }

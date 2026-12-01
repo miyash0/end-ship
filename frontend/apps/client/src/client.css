@@ -12,6 +12,11 @@
   align-items: center;
   margin-bottom: 12px;
 }
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .gws td {
   vertical-align: middle;
   white-space: nowrap;

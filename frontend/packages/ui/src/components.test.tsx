@@ -1,5 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { IconButton, Modal, Seg, Toggle } from "./index";
+import {
+  IconButton,
+  Modal,
+  Seg,
+  ThemeToggle,
+  Toggle,
+  initTheme,
+  loadTheme,
+  nextTheme,
+  useTheme,
+} from "./index";
 
 test("IconButton has a label and a title", () => {
   const onClick = vi.fn();
@@ -47,4 +57,62 @@ test("Seg selects one of two values", () => {
   expect(screen.getByRole("radio", { name: "自分" })).toBeChecked();
   fireEvent.click(screen.getByRole("radio", { name: "Gateway" }));
   expect(onChange).toHaveBeenCalledWith("theirs");
+});
+
+describe("ThemeToggle", () => {
+  afterEach(() => {
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+  });
+
+  function Harness() {
+    const { theme, systemDark, setTheme } = useTheme();
+    return (
+      <ThemeToggle
+        theme={theme}
+        systemDark={systemDark}
+        label={`テーマ: ${theme}`}
+        onClick={() => setTheme(nextTheme(theme))}
+      />
+    );
+  }
+
+  test("cycles auto, light and dark, and remembers the choice", () => {
+    render(<Harness />);
+    const b = screen.getByRole("button", { name: "テーマ: auto" });
+    expect(b).toHaveAttribute("data-auto");
+    expect(b).toHaveAttribute("data-icon", "sun");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+
+    fireEvent.click(b);
+    expect(b).toHaveAccessibleName("テーマ: light");
+    expect(b).not.toHaveAttribute("data-auto");
+    expect(b).toHaveAttribute("data-icon", "sun");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.documentElement).toHaveClass("theme-switching");
+
+    fireEvent.click(b);
+    expect(b).toHaveAccessibleName("テーマ: dark");
+    expect(b).toHaveAttribute("data-icon", "moon");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(loadTheme()).toBe("dark");
+
+    fireEvent.click(b);
+    expect(b).toHaveAccessibleName("テーマ: auto");
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(loadTheme()).toBe("auto");
+  });
+
+  test("auto shows the moon when the system is dark", () => {
+    render(<ThemeToggle theme="auto" systemDark label="x" onClick={() => {}} />);
+    const b = screen.getByRole("button", { name: "x" });
+    expect(b).toHaveAttribute("data-icon", "moon");
+    expect(b).toHaveAttribute("data-auto");
+  });
+
+  test("initTheme applies the saved theme before rendering", () => {
+    localStorage.setItem("end-ship.theme", "dark");
+    initTheme();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
 });

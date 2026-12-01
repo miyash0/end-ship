@@ -2,7 +2,7 @@ import { useTranslation } from "@end-ship/i18n";
 import { Icon, IconButton, Modal } from "@end-ship/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OptionalList } from "./OptionalModal";
-import { type Plan, api, bytes, errorMessage, parseError } from "./api";
+import { type Plan, api, bytes, parseError } from "./api";
 
 type Step =
   | { kind: "loading" }
@@ -16,7 +16,8 @@ export function LaunchFlow(props: {
   onClose: () => void;
   onStarted: (key: string) => void;
   onFinished: (key: string) => void;
-  onError: (message: string) => void;
+  /** 表示するときに今の言語で訳すため、元のエラーを渡す */
+  onError: (error: unknown) => void;
   /** 同期は済んだが、設定ファイルの差分を選ぶ必要がある */
   onConflicts: (key: string) => void;
 }) {
@@ -26,15 +27,13 @@ export function LaunchFlow(props: {
   // 親が描画し直しても取り直さないよう、コールバックは ref で持つ
   const cb = useRef(props);
   cb.current = props;
-  const tr = useRef(t);
-  tr.current = t;
 
   const fail = useCallback((e: unknown) => {
     if (parseError(e).kind === "unreachable") {
       setStep({ kind: "offline" });
       return;
     }
-    cb.current.onError(errorMessage(tr.current, e));
+    cb.current.onError(e);
     cb.current.onClose();
   }, []);
 
@@ -75,7 +74,7 @@ export function LaunchFlow(props: {
       .catch((e) => {
         cb.current.onFinished(gwKey);
         if (parseError(e).kind === "conflicts") cb.current.onConflicts(gwKey);
-        else cb.current.onError(errorMessage(tr.current, e));
+        else cb.current.onError(e);
       });
   };
 

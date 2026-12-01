@@ -1,6 +1,8 @@
+import type { Language, Locale } from "@end-ship/i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+export type LocaleState = { setting: Locale; system: Language };
 export type Target = { mc_version: string; loader: string; loader_version: string };
 export type GatewayRow = {
   key: string;
@@ -134,6 +136,9 @@ export type ProgressEvent = {
 
 export const api = {
   list: () => invoke<GatewayRow[]>("list_gateways"),
+  /** 表示の言語の設定（CLI と共有する）と、auto のときに使う言語 */
+  getLocale: () => invoke<LocaleState>("get_locale"),
+  setLocale: (setting: Locale) => invoke<LocaleState>("set_locale", { setting }),
   updateAvailable: () => invoke<{ version: string; url: string } | null>("update_available"),
   status: (key: string) => invoke<Status>("gateway_status", { key }),
   add: (a: { code?: string; url?: string; id?: string; token?: string }) =>

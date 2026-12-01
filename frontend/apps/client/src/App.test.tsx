@@ -104,6 +104,8 @@ beforeEach(() => {
   calls.length = 0;
   handlers = {
     update_available: () => null,
+    get_locale: () => ({ setting: "auto", system: "ja" }),
+    set_locale: (a) => ({ setting: a?.setting, system: "ja" }),
     list_gateways: () => [
       row("survival", "みんなのサバイバル"),
       row("creative", "建築クリエイティブ"),
@@ -222,6 +224,9 @@ test("an unreachable gateway offers to start without syncing, and failures are s
   fireEvent.click(await screen.findByRole("button", { name: "起動する" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("まだ一度も同期していないため");
   expect(calls.find((c) => c.cmd === "launch")?.args?.sync).toBe(false);
+  // 出ているエラーも、言語を変えると訳し直す
+  fireEvent.change(screen.getByRole("combobox", { name: "言語" }), { target: { value: "en" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("This Gateway has never been synced");
 });
 
 test("closing the confirmation discards the plan", async () => {
@@ -303,7 +308,7 @@ test("shows the custom name above the server name", async () => {
 test("shows the gateway address, not the server address", async () => {
   render(<App />);
   await screen.findByText("みんなのサバイバル");
-  expect(screen.getByRole("columnheader", { name: "ゲートウェイ アドレス" })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "エンドポイント URL" })).toBeInTheDocument();
   expect(screen.getAllByText("https://gw.example.com/endship").length).toBe(2);
   expect(screen.queryByText(/mc\.example\.com/)).toBeNull();
 });
@@ -688,5 +693,30 @@ test("dependency rows are folded until asked for", async () => {
   expect(fold).toHaveTextContent(/^\+1$/);
   fireEvent.click(fold);
   expect(within(d).getByText("Fabric API")).toBeInTheDocument();
-  expect(within(d).getByRole("button", { name: "依存を畳む" })).toHaveTextContent(/^−1$/);
+  expect(within(d).getByRole("button", { name: "依存を折りたたむ" })).toHaveTextContent(/^−1$/);
+});
+
+test("switches the language from the top right", async () => {
+  render(<App />);
+  const select = await screen.findByRole("combobox", { name: "言語" });
+  expect(select).toHaveValue("auto");
+  expect(screen.getByRole("option", { name: "自動（日本語）" })).toBeInTheDocument();
+  fireEvent.change(select, { target: { value: "en" } });
+  expect(await screen.findByRole("heading", { name: "Gateways" })).toBeInTheDocument();
+  expect(calls.find((c) => c.cmd === "set_locale")?.args).toEqual({ setting: "en" });
+  expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+  expect(document.documentElement.lang).toBe("en");
+});
+
+test("switches the color theme from the top right", async () => {
+  render(<App />);
+  const b = await screen.findByRole("button", { name: "カラーテーマ: 自動（システムの設定）" });
+  fireEvent.click(b);
+  expect(b).toHaveAccessibleName("カラーテーマ: ライト");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  fireEvent.click(b);
+  expect(b).toHaveAccessibleName("カラーテーマ: ダーク");
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  fireEvent.click(b);
+  localStorage.clear();
 });

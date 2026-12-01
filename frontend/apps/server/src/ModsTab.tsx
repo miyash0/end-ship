@@ -28,7 +28,8 @@ export function ModsTab(props: {
   const { t } = useTranslation("server");
   const [project, setProject] = useState("");
   const [optional, setOptional] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  // 言語を変えても訳し直せるよう、訳すものはキーで持つ
+  const [note, setNote] = useState<{ key: string } | { raw: string } | null>(null);
   const [untracked, setUntracked] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const [outdated, setOutdated] = useState<OutdatedItem[] | null>(null);
@@ -56,20 +57,20 @@ export function ModsTab(props: {
       }
       if (ops.length > 0) onChange(ops);
     } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
+      setNote({ raw: e instanceof Error ? e.message : String(e) });
     }
   };
   const checkUpdates = async () => {
     setNote(null);
     try {
       const o = await api.outdated(props.id);
-      if (o.length === 0) setNote(t("mods.upToDate"));
+      if (o.length === 0) setNote({ key: "mods.upToDate" });
       else {
         setOutdated(o);
         setSelected(o.map((x) => x.item_id));
       }
     } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
+      setNote({ raw: e instanceof Error ? e.message : String(e) });
     }
   };
   const add = () => {
@@ -169,7 +170,7 @@ export function ModsTab(props: {
           </button>
         </p>
       )}
-      {note && <p className="s muted">{note}</p>}
+      {note && <p className="s muted">{"key" in note ? t(note.key) : note.raw}</p>}
       {outdated && (
         <Modal
           title={t("outdated.title")}

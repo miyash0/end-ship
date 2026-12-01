@@ -23,4 +23,5 @@ scripts/dev.sh scripts/check.sh    # CI と同じ確認（lint、型、テスト
   scripts/dev.sh bash -c 'cd backend/bins/client && ../../../frontend/apps/client/node_modules/.bin/tauri build --no-bundle'
   ```
   成果物は `backend/target/release/end-ship` です（`--no-bundle` を外すと AppImage も `backend/target/release/bundle/appimage/` に作ります）
+- 利用者に見せる文は翻訳ファイルに英語と日本語で書きます。バックエンドは `backend/locales/*.json`（1 つのキーに `en` と `ja` を並べる）、フロントエンドは `frontend/packages/i18n/locales/{en,ja}/`。英語の文を正とし、日本語は同じ意味にします（[0010](specs/decisions/0010-languages.md)）
 - `backend/crates/api` の型を変えたら `cargo xtask gen-types`（`backend/` で）を実行し、生成物もコミットしてください

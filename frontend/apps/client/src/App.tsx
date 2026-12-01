@@ -1,5 +1,5 @@
-import { useTranslation } from "@end-ship/i18n";
-import { IconButton } from "@end-ship/ui";
+import { localeOptions, resolveLanguage, setLanguage, useTranslation } from "@end-ship/i18n";
+import { IconButton, LanguageSelect, ThemeToggle, nextTheme, useTheme } from "@end-ship/ui";
 import { useCallback, useEffect, useState } from "react";
 import { AddModal } from "./AddModal";
 import { ChangesModal } from "./ChangesModal";
@@ -11,6 +11,7 @@ import { ModInspector, type ModTab } from "./ModInspector";
 import { ServerInspector } from "./ServerInspector";
 import {
   type GatewayRow,
+  type LocaleState,
   type ProgressEvent,
   type Status,
   api,
@@ -33,8 +34,21 @@ export function App() {
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [progress, setProgress] = useState<Record<string, ProgressEvent>>({});
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // 言語を変えても訳し直せるよう、訳す前の形で持つ（raw は Gateway などから受けた文そのもの）
+  const [error, setError] = useState<{ raw: string } | { error: unknown } | null>(null);
   const [update, setUpdate] = useState<{ version: string; url: string } | null>(null);
+  const [locale, setLocale] = useState<LocaleState | null>(null);
+  const { theme, systemDark, setTheme } = useTheme();
+  const applyLocale = useCallback((l: LocaleState) => {
+    setLocale(l);
+    return setLanguage(resolveLanguage(l.setting, l.system));
+  }, []);
+  useEffect(() => {
+    api
+      .getLocale()
+      .then(applyLocale)
+      .catch(() => {});
+  }, [applyLocale]);
   useEffect(() => {
     api
       .updateAvailable()
@@ -64,7 +78,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    load().catch((e) => setError(String(e)));
+    load().catch((e) => setError({ raw: String(e) }));
     const un = api.onProgress((e) => setProgress((m) => ({ ...m, [e.key]: e })));
     return () => {
       un.then((f) => f());
@@ -73,7 +87,7 @@ export function App() {
 
   const close = useCallback(() => {
     setDialog(null);
-    load().catch((e) => setError(String(e)));
+    load().catch((e) => setError({ raw: String(e) }));
   }, [load]);
   const started = useCallback((key: string) => {
     setDialog(null);
@@ -89,7 +103,7 @@ export function App() {
         const { [key]: _, ...rest } = m;
         return rest;
       });
-      load().catch((e) => setError(String(e)));
+      load().catch((e) => setError({ raw: String(e) }));
     },
     [load],
   );
@@ -99,15 +113,36 @@ export function App() {
       <div className="main">
         <div className="head">
           <h1>{t("gateways.title")}</h1>
-          <IconButton
-            icon="plus"
-            label={t("gateways.add")}
-            onClick={() => setDialog({ kind: "add" })}
-          />
+          <div className="head-actions">
+            {locale && (
+              <LanguageSelect
+                value={locale.setting}
+                options={localeOptions(locale.system)}
+                label={t("common:locale.label")}
+                onChange={(v) =>
+                  api
+                    .setLocale(v)
+                    .then(applyLocale)
+                    .catch((e) => setError({ error: e }))
+                }
+              />
+            )}
+            <ThemeToggle
+              theme={theme}
+              systemDark={systemDark}
+              label={t("common:theme.label", { theme: t(`common:theme.${theme}`) })}
+              onClick={() => setTheme(nextTheme(theme))}
+            />
+            <IconButton
+              icon="plus"
+              label={t("gateways.add")}
+              onClick={() => setDialog({ kind: "add" })}
+            />
+          </div>
         </div>
         {error && (
           <p className="error" role="alert">
-            {error}
+            {"raw" in error ? error.raw : errorMessage(t, error.error)}
           </p>
         )}
         {update && (
@@ -123,7 +158,9 @@ export function App() {
             status={status}
             progress={progress}
             onOpen={setDialog}
-            onFolder={(key) => api.openFolder(key, false).catch((e) => setError(String(e)))}
+            onFolder={(key) =>
+              api.openFolder(key, false).catch((e) => setError({ raw: String(e) }))
+            }
           />
         )}
       </div>
@@ -154,7 +191,7 @@ export function App() {
               .then(() => finished(key))
               .catch((e) => {
                 finished(key);
-                setError(errorMessage(t, e));
+                setError({ error: e });
               });
           }}
           onDone={() => {
@@ -165,7 +202,7 @@ export function App() {
               .then(() => finished(key))
               .catch((e) => {
                 finished(key);
-                setError(errorMessage(t, e));
+                setError({ error: e });
               });
           }}
         />
@@ -176,7 +213,7 @@ export function App() {
           onClose={close}
           onStarted={started}
           onFinished={finished}
-          onError={setError}
+          onError={(e) => setError({ error: e })}
           onConflicts={(key) => setDialog({ kind: "diff", key })}
         />
       )}

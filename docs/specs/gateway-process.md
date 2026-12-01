@@ -17,6 +17,7 @@
 | `listen` | `127.0.0.1:25590` | 公開 API の待ち受けアドレス |
 | `admin_listen` | `127.0.0.1:25591` | 管理 API と管理画面の待ち受けアドレス |
 | `public_url` | 未設定 | 公開 URL。末尾の `/` は除いて保存する。リバースプロキシのサブパスも書ける |
+| `locale` | `auto` | CLI と管理画面の言語（`auto`・`ja`・`en`。[cli.md](cli.md#表示の言語)）。管理画面の `auto` はブラウザの言語に従う |
 
 `end-ship-gateway config set <key> <value>` で変える。`public_url` は空の値で未設定に戻る。
 
@@ -60,6 +61,8 @@
 1. `end-ship-gateway gui` が一時トークン付きの URL（`http://127.0.0.1:25591/#t=…`）を表示し、ブラウザで開く（`--no-open` で開かない）
 2. 一時トークンは 300 秒有効で、1 回だけセッションに交換できる
 3. セッションは cookie（`HttpOnly`、`SameSite=Strict`）で持つ
+
+ログインすると、画面の右上のプルダウンで表示の言語（自動・日本語・English）を選べる。設定は `config.toml` の `locale` に保存する。その右のボタンでカラーテーマを切り替える（[end-ship-ui.md](end-ship-ui.md#カラーテーマ)。ブラウザごとに保存する）。
 
 ## 管理 API の受け付け条件
 
