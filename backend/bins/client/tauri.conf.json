@@ -5,6 +5,10 @@
   "identifier": "io.github.end-ship.client",
   "build": {
     "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": {
+      "script": "pnpm --filter @end-ship/client build",
+      "cwd": "../../../frontend"
+    },
     "frontendDist": "../../../frontend/apps/client/dist"
   },
   "app": {

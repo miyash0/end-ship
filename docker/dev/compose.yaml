@@ -14,7 +14,8 @@ services:
       - pnpm-store:/home/dev/.local/share/pnpm
     working_dir: /work
     environment:
-      CI: "${CI:-}"
+      # ホストで設定されているときだけ渡す（空文字にすると tauri CLI が --ci の値として読んで失敗する）
+      CI:
       npm_config_store_dir: /home/dev/.local/share/pnpm/store
       VITE_POLL: "${VITE_POLL:-}"
 

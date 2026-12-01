@@ -1,6 +1,14 @@
 // Windows では console サブシステムのままにする（端末が CLI の終了を待ち、終了コードを受け取れるように）。
 // GUI として起動したときは、自分のために作られたコンソールだけを閉じる
 
+// cargo build --release だけでは tauri の custom-protocol が有効にならず、画面を devUrl（Vite）から
+// 読もうとする不完全なバイナリになる。release では tauri build を使わせる
+#[cfg(all(dev, not(debug_assertions)))]
+compile_error!(
+    "release builds of end-ship must use `tauri build` (run it in backend/bins/client); \
+     `cargo build --release` would load the UI from the Vite dev server"
+);
+
 mod cli;
 mod commands;
 mod gui;

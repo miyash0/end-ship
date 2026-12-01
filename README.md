@@ -77,6 +77,11 @@ scripts/dev.sh scripts/check.sh    # CI と同じ確認（lint、型、テスト
 - `pnpm install` はコンテナの中だけで実行してください。`frontend/node_modules` にはコンテナ（Linux）向けのネイティブ依存が入るため、ホストで実行すると入れ替わってしまいます
 - ビルド成果物（`backend/target/`、`frontend/**/dist/`）はホストからも参照できます。Mac / Windows のホストではバインドマウントのため、ビルドが Linux より遅くなります
 - `end-ship` のビルドには `frontend/apps/client/dist` が必要です。初めて `cargo test` などを実行する前に `pnpm --filter @end-ship/client build`（`frontend/` で）を実行するか、`scripts/check.sh backend` を使ってください
+- End Ship を配布と同じ形でビルドするときは `tauri build` を使います（`frontend/apps/client/dist` のビルドも行います）。`cargo build --release` は画面を Vite から読もうとする不完全なバイナリになるため、コンパイルエラーにしています
+  ```sh
+  scripts/dev.sh bash -c 'cd backend/bins/client && ../../../frontend/apps/client/node_modules/.bin/tauri build --no-bundle'
+  ```
+  成果物は `backend/target/release/end-ship` です（`--no-bundle` を外すと AppImage も `backend/target/release/bundle/appimage/` に作ります）
 - `backend/crates/api` の型を変えたら `cargo xtask gen-types`（`backend/` で）を実行し、生成物もコミットしてください
 
 ## ライセンス
