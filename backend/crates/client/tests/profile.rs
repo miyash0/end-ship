@@ -357,7 +357,9 @@ async fn rename_alone_does_not_need_the_gateway() {
     let g = FakeGateway::start().await;
     let t = tempfile::tempdir().unwrap();
     let (c, key) = added(&g, &t).await;
-    c.update_profile(&key, url(&dead_url()), false).await.unwrap();
+    c.update_profile(&key, url(&dead_url()), false)
+        .await
+        .unwrap();
     let rename = ProfileUpdate {
         name: Some("自分の名前".into()),
         ..Default::default()

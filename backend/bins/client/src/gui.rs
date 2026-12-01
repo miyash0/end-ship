@@ -58,6 +58,8 @@ fn err(e: Error) -> String {
         Error::Gateway(GatewayError::TooOld { min }) => format!("too_old:{min}"),
         Error::GameRunning => "game_running".into(),
         Error::NeverSynced => "never_synced".into(),
+        Error::InvalidUrl(_) => "invalid_url".into(),
+        Error::GatewayIdMismatch { got, .. } => format!("gateway_id_mismatch:{got}"),
         Error::AlreadyAdded => "already_added".into(),
         e => e.to_string(),
     }
@@ -67,9 +69,10 @@ fn err(e: Error) -> String {
 pub struct GatewayRow {
     key: String,
     gateway_id: String,
-    display_name: String,
+    custom_name: Option<String>,
+    server_name: String,
+    base_url: String,
     target: Target,
-    server_address: Option<String>,
     local_revision: u64,
     optional_total: usize,
     optional_selected: usize,
@@ -93,9 +96,10 @@ fn row(
     GatewayRow {
         key: p.key.clone(),
         gateway_id: p.gateway_id.clone(),
-        display_name: p.name().to_string(),
+        custom_name: p.custom_name.clone(),
+        server_name: p.server_name.clone(),
+        base_url: p.base_url.clone(),
         target: p.target.clone(),
-        server_address: p.server_address.clone(),
         local_revision: st.revision,
         optional_total: optional.len(),
         optional_selected: optional
@@ -210,6 +214,121 @@ async fn add_gateway(
         key: r.profile.key,
         plain_http: r.plain_http_warning,
         token_fallback: r.token_fallback,
+    })
+}
+
+#[derive(Serialize)]
+pub struct RemoteDetails {
+    enabled: bool,
+    disabled_message: Option<String>,
+    /// 配布が止められているときは取れない
+    revision: Option<u64>,
+    gateway_version: String,
+    api_version: u32,
+    min_client_version: String,
+}
+
+/// Gateway の設定画面とサーバインスペクタに出す情報
+#[derive(Serialize)]
+pub struct GatewayDetails {
+    gateway_id: String,
+    base_url: String,
+    custom_name: Option<String>,
+    server_name: String,
+    /// Gateway から取れればその値、取れなければ前回同期したときの値
+    target: Target,
+    server_address: Option<String>,
+    /// `target` / `server_address` が Gateway から取れた値か
+    live: bool,
+    local_revision: u64,
+    /// 接続できなければ None
+    remote: Option<RemoteDetails>,
+    /// `err()` と同じ形の理由
+    remote_error: Option<String>,
+}
+
+#[tauri::command]
+async fn gateway_details(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<GatewayDetails> {
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    let local_revision = State::load(&g.client.data().instance(&p.instance_id))
+        .map(|s| s.revision)
+        .unwrap_or(0);
+    let mut out = GatewayDetails {
+        gateway_id: p.gateway_id.clone(),
+        base_url: p.base_url.clone(),
+        custom_name: p.custom_name.clone(),
+        server_name: p.server_name.clone(),
+        target: p.target.clone(),
+        server_address: p.server_address.clone(),
+        live: false,
+        local_revision,
+        remote: None,
+        remote_error: None,
+    };
+    let gw = g.client.gateway(&p).await.map_err(err)?;
+    let info = match gw.info().await {
+        Ok(i) => i,
+        Err(e) => {
+            out.remote_error = Some(err(e.into()));
+            return Ok(out);
+        }
+    };
+    let mut remote = RemoteDetails {
+        enabled: true,
+        disabled_message: None,
+        revision: None,
+        gateway_version: info.gateway_version,
+        api_version: info.api_version,
+        min_client_version: info.min_client_version,
+    };
+    match gw.profile().await {
+        Ok(rp) => {
+            remote.revision = Some(rp.revision);
+            out.target = rp.target;
+            out.server_address = rp.server_address;
+            out.live = true;
+        }
+        Err(GatewayError::Disabled(m)) => {
+            remote.enabled = false;
+            remote.disabled_message = Some(m);
+        }
+        Err(e) => {
+            out.remote_error = Some(err(e.into()));
+            return Ok(out);
+        }
+    }
+    out.remote = Some(remote);
+    Ok(out)
+}
+
+#[derive(Serialize)]
+pub struct SaveOut {
+    plain_http: bool,
+}
+
+/// エンドポイント URL・表示名・token を変える。`name` が空なら Gateway の表示名に戻す。
+/// `token` が None か空なら変えない
+#[tauri::command]
+async fn update_gateway(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    url: String,
+    name: String,
+    token: Option<String>,
+    verify: bool,
+) -> Res<SaveOut> {
+    let u = es_client::ProfileUpdate {
+        base_url: Some(url),
+        name: Some(name),
+        token,
+    };
+    let r = g
+        .client
+        .update_profile(&key, u, verify)
+        .await
+        .map_err(err)?;
+    Ok(SaveOut {
+        plain_http: r.plain_http_warning,
     })
 }
 
@@ -512,6 +631,8 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             list_gateways,
             gateway_status,
             add_gateway,
+            gateway_details,
+            update_gateway,
             remove_gateway,
             change_list,
             optional_items,
