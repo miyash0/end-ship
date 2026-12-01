@@ -1,7 +1,8 @@
 mod common;
 use common::*;
+use es_client::gateway::GatewayError;
 use es_client::paths::DataDir;
-use es_client::{Client, Error};
+use es_client::{Client, Error, ProfileUpdate};
 use es_core::ConnectionCode;
 
 async fn client(t: &tempfile::TempDir) -> Client {
@@ -84,16 +85,17 @@ async fn wrong_token_is_rejected_and_set_updates() {
         .await
         .unwrap();
     assert_eq!(r.profile.name(), "自分の名前");
-    c.set(&r.profile.key, None, Some("別名".into()))
-        .await
-        .unwrap();
+    c.update_profile(
+        &r.profile.key,
+        ProfileUpdate {
+            name: Some("別名".into()),
+            ..Default::default()
+        },
+        true,
+    )
+    .await
+    .unwrap();
     assert_eq!(c.find(Some("別名")).await.unwrap().key, r.profile.key);
-    c.replace_token(&r.profile.key, "es_new").await.unwrap();
-    let p = c.find(None).await.unwrap();
-    assert!(matches!(
-        c.gateway(&p).await.unwrap().profile().await,
-        Err(es_client::gateway::GatewayError::Unauthorized)
-    ));
 }
 
 #[tokio::test]
@@ -153,4 +155,199 @@ async fn find_order() {
         Err(Error::Ambiguous(_))
     ));
     assert_eq!(c.find(Some(&b.key)).await.unwrap().key, b.key);
+}
+
+fn dead_url() -> String {
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    format!("http://127.0.0.1:{port}")
+}
+
+async fn added(g: &FakeGateway, t: &tempfile::TempDir) -> (Client, String) {
+    g.set_manifest(1, vec![]);
+    let c = client(t).await;
+    let key = c.add_gateway(g.code(), None).await.unwrap().profile.key;
+    (c, key)
+}
+
+fn url(u: &str) -> ProfileUpdate {
+    ProfileUpdate {
+        base_url: Some(u.into()),
+        ..Default::default()
+    }
+}
+
+/// 保存済みの URL と token で Gateway に認証が通るか
+async fn works(c: &Client, key: &str) -> bool {
+    let p = c.find(Some(key)).await.unwrap();
+    c.gateway(&p).await.unwrap().profile().await.is_ok()
+}
+
+#[tokio::test]
+async fn update_url_verifies_and_saves() {
+    let g = FakeGateway::start().await;
+    let g2 = FakeGateway::start().await;
+    g2.set_manifest(5, vec![]);
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    let r = c
+        .update_profile(&key, url(&format!("{}/", g2.base)), true)
+        .await
+        .unwrap();
+    assert_eq!(r.profile.base_url, g2.base);
+    assert!(!r.plain_http_warning);
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.base_url, g2.base);
+    assert_eq!(
+        c.gateway(&p)
+            .await
+            .unwrap()
+            .manifest()
+            .await
+            .unwrap()
+            .revision,
+        5
+    );
+}
+
+#[tokio::test]
+async fn update_rejects_unreachable_unless_unverified() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    let dead = dead_url();
+    assert!(matches!(
+        c.update_profile(&key, url(&dead), true).await,
+        Err(Error::Gateway(GatewayError::Unreachable(_)))
+    ));
+    assert_eq!(c.find(Some(&key)).await.unwrap().base_url, g.base);
+    c.update_profile(&key, url(&dead), false).await.unwrap();
+    assert_eq!(c.find(Some(&key)).await.unwrap().base_url, dead);
+    // token は元のまま。URL を戻せばそのまま使える
+    c.update_profile(&key, url(&g.base), false).await.unwrap();
+    assert!(works(&c, &key).await);
+}
+
+#[tokio::test]
+async fn update_rejects_wrong_token_and_keeps_old() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    let bad = ProfileUpdate {
+        token: Some("es_bad".into()),
+        ..Default::default()
+    };
+    assert!(matches!(
+        c.update_profile(&key, bad, true).await,
+        Err(Error::Gateway(GatewayError::Unauthorized))
+    ));
+    assert!(works(&c, &key).await);
+    // 空白だけの token は「変えない」
+    let blank = ProfileUpdate {
+        token: Some("  ".into()),
+        ..Default::default()
+    };
+    c.update_profile(&key, blank, false).await.unwrap();
+    assert!(works(&c, &key).await);
+}
+
+#[tokio::test]
+async fn update_rejects_other_gateway_id() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    g.state.lock().unwrap().profile_gateway_id = Some("other".into());
+    match c.update_profile(&key, url(&g.base), true).await {
+        Err(Error::GatewayIdMismatch { expected, got }) => {
+            assert_eq!(expected, "survival");
+            assert_eq!(got, "other");
+        }
+        other => panic!("unexpected {:?}", other.map(|r| r.profile)),
+    }
+}
+
+#[tokio::test]
+async fn update_rejects_too_old() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    g.state.lock().unwrap().min_client_version = "99.0.0".into();
+    assert!(matches!(
+        c.update_profile(&key, url(&g.base), true).await,
+        Err(Error::Gateway(GatewayError::TooOld { .. }))
+    ));
+}
+
+#[tokio::test]
+async fn update_accepts_disabled_gateway() {
+    let g = FakeGateway::start().await;
+    let g2 = FakeGateway::start().await;
+    g2.state.lock().unwrap().disabled = Some("作業中".into());
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    c.update_profile(&key, url(&g2.base), true).await.unwrap();
+    assert_eq!(c.find(Some(&key)).await.unwrap().base_url, g2.base);
+}
+
+#[tokio::test]
+async fn update_rejects_non_http_url() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    for u in ["ftp://x", "mc.example.com", "https://"] {
+        assert!(
+            matches!(
+                c.update_profile(&key, url(u), false).await,
+                Err(Error::InvalidUrl(_))
+            ),
+            "{u}"
+        );
+    }
+    assert_eq!(c.find(Some(&key)).await.unwrap().base_url, g.base);
+}
+
+#[tokio::test]
+async fn update_name_blank_clears_custom_name() {
+    let g = FakeGateway::start().await;
+    g.set_manifest(1, vec![]);
+    let t = tempfile::tempdir().unwrap();
+    let c = client(&t).await;
+    let key = c
+        .add_gateway(g.code(), Some("自分の名前".into()))
+        .await
+        .unwrap()
+        .profile
+        .key;
+    let blank = ProfileUpdate {
+        name: Some("  ".into()),
+        ..Default::default()
+    };
+    let r = c.update_profile(&key, blank, false).await.unwrap();
+    assert_eq!(r.profile.custom_name, None);
+    assert_eq!(r.profile.name(), "みんなのサバイバル");
+}
+
+#[tokio::test]
+async fn plain_http_warning_on_remote_http() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    let r = c
+        .update_profile(&key, url("http://example.com"), false)
+        .await
+        .unwrap();
+    assert!(r.plain_http_warning);
+}
+
+#[tokio::test]
+async fn verified_update_refreshes_server_name() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    g.state.lock().unwrap().display_name = Some("改名後".into());
+    let r = c.update_profile(&key, url(&g.base), true).await.unwrap();
+    assert_eq!(r.profile.server_name, "改名後");
 }

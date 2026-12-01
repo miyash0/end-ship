@@ -1,3 +1,4 @@
+use es_api::public::GatewayProfile;
 use es_core::ConnectionCode;
 
 use crate::db::{self, Db, ProfileRow, now_ms};
@@ -25,6 +26,36 @@ pub struct AddResult {
     pub plain_http_warning: bool,
     /// token を OS の資格情報ストアではなくファイルに保存した
     pub token_fallback: bool,
+}
+
+/// `update_profile` で変える値。`None` は変えない
+#[derive(Debug, Clone, Default)]
+pub struct ProfileUpdate {
+    pub base_url: Option<String>,
+    /// 空白だけなら利用者が付けた名前を消す（Gateway の名前に戻る）
+    pub name: Option<String>,
+    /// 空白だけなら変えない
+    pub token: Option<String>,
+}
+
+pub struct UpdateResult {
+    pub profile: ProfileRow,
+    /// localhost 以外への平文 http
+    pub plain_http_warning: bool,
+}
+
+/// `http(s)://host[...]` か確かめ、末尾の `/` を除く
+fn normalize_base_url(url: &str) -> Result<String> {
+    let url = url.trim().trim_end_matches('/');
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .ok_or_else(|| Error::InvalidUrl("must start with http:// or https://".into()))?;
+    let host = rest.split('/').next().unwrap_or("");
+    if host.is_empty() || host.starts_with(':') {
+        return Err(Error::InvalidUrl("missing host".into()));
+    }
+    Ok(url.to_string())
 }
 
 impl Client {
@@ -71,12 +102,8 @@ impl Client {
                 code.gateway_id
             )));
         }
-        if !(code.base_url.starts_with("http://") || code.base_url.starts_with("https://")) {
-            return Err(Error::InvalidCode(
-                "address must start with http:// or https://".into(),
-            ));
-        }
-        let base = code.base_url.trim_end_matches('/').to_string();
+        let base =
+            normalize_base_url(&code.base_url).map_err(|e| Error::InvalidCode(e.to_string()))?;
         let existing = self.profiles().await?;
         if existing
             .iter()
@@ -167,37 +194,83 @@ impl Client {
         Ok(())
     }
 
-    pub async fn set(
+    /// 接続先と token で Gateway に届き、認証が通り、同じ Gateway であることを確かめる。
+    /// 配布が止められている（503）ときも、認証は済んでいるので確かめられたものとして `None` を返す
+    pub async fn verify_endpoint(
+        &self,
+        base_url: &str,
+        gateway_id: &str,
+        token: &str,
+    ) -> Result<Option<GatewayProfile>> {
+        let gw = GatewayClient::new(base_url, gateway_id, token);
+        let info = gw.info().await?;
+        if version::cmp(&info.min_client_version, version::CURRENT).is_gt() {
+            return Err(GatewayError::TooOld {
+                min: info.min_client_version,
+            }
+            .into());
+        }
+        let profile = match gw.profile().await {
+            Ok(p) => p,
+            Err(GatewayError::Disabled(_)) => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        if profile.gateway_id != gateway_id {
+            return Err(Error::GatewayIdMismatch {
+                expected: gateway_id.into(),
+                got: profile.gateway_id,
+            });
+        }
+        Ok(Some(profile))
+    }
+
+    /// 接続先・表示名・token を変える。`verify` なら保存の前に `verify_endpoint` で確かめ、
+    /// 失敗したら何も変えない
+    pub async fn update_profile(
         &self,
         key: &str,
-        base_url: Option<String>,
-        display_name: Option<String>,
-    ) -> Result<ProfileRow> {
+        u: ProfileUpdate,
+        verify: bool,
+    ) -> Result<UpdateResult> {
         let k = key.to_string();
         let mut p = self
             .db
             .call(move |c| db::profiles::get(c, &k))
             .await?
             .ok_or_else(|| Error::ProfileNotFound(key.into()))?;
-        if let Some(u) = base_url {
-            p.base_url = u.trim_end_matches('/').to_string();
+        if let Some(url) = &u.base_url {
+            p.base_url = normalize_base_url(url)?;
         }
-        if let Some(n) = display_name.filter(|n| !n.trim().is_empty()) {
-            p.custom_name = Some(n);
+        let token = u
+            .token
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        if verify {
+            let t = match &token {
+                Some(t) => t.clone(),
+                None => self.tokens.get(&p.key)?.ok_or(Error::NoToken)?,
+            };
+            if let Some(remote) = self.verify_endpoint(&p.base_url, &p.gateway_id, &t).await? {
+                p.server_name = remote.display_name;
+            }
         }
-        let r = p.clone();
-        self.db.call(move |c| db::profiles::update(c, &r)).await?;
-        Ok(p)
+        if let Some(n) = &u.name {
+            let n = n.trim();
+            p.custom_name = (!n.is_empty()).then(|| n.to_string());
+        }
+        if let Some(t) = &token {
+            self.tokens.set(&p.key, t)?;
+        }
+        self.save_profile(&p).await?;
+        Ok(UpdateResult {
+            plain_http_warning: is_plain_remote(&p.base_url),
+            profile: p,
+        })
     }
 
     pub(crate) async fn save_profile(&self, p: &ProfileRow) -> Result<()> {
         let r = p.clone();
         self.db.call(move |c| db::profiles::update(c, &r)).await?;
-        Ok(())
-    }
-
-    pub async fn replace_token(&self, key: &str, token: &str) -> Result<()> {
-        self.tokens.set(key, token.trim())?;
         Ok(())
     }
 

@@ -154,7 +154,17 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
         }
         Command::Gateway(GatewayCmd::Set { gw, url, name }) => {
             let p = c.find(gw.as_deref()).await.ex()?;
-            c.set(&p.key, url, name).await.ex()?;
+            c.update_profile(
+                &p.key,
+                es_client::ProfileUpdate {
+                    base_url: url,
+                    name,
+                    token: None,
+                },
+                true,
+            )
+            .await
+            .ex()?;
             if !g.quiet {
                 println!("{}", t!("client.updated"));
             }
@@ -165,7 +175,16 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 eprintln!("{}", t!("client.token.prompt"));
             }
             let token = read_stdin()?;
-            c.replace_token(&p.key, &token).await.ex()?;
+            c.update_profile(
+                &p.key,
+                es_client::ProfileUpdate {
+                    token: Some(token),
+                    ..Default::default()
+                },
+                true,
+            )
+            .await
+            .ex()?;
             if !g.quiet {
                 println!("{}", t!("client.token.replaced"));
             }

@@ -14,6 +14,6 @@ pub mod sync;
 pub mod usermods;
 pub mod version;
 
-pub use client::{AddResult, Client};
+pub use client::{AddResult, Client, ProfileUpdate, UpdateResult};
 pub use error::Error;
 pub use usermods::{UserMod, UserModState};

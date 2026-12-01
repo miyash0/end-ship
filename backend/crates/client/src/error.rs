@@ -6,6 +6,10 @@ pub enum Error {
     Gateway(#[from] GatewayError),
     #[error("invalid connection code: {0}")]
     InvalidCode(String),
+    #[error("invalid address: {0}")]
+    InvalidUrl(String),
+    #[error("the gateway at this address is {got}, not {expected}")]
+    GatewayIdMismatch { expected: String, got: String },
     #[error("this gateway is already added")]
     AlreadyAdded,
     #[error("no gateway matches {0}")]

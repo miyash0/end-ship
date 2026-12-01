@@ -6,7 +6,14 @@ use common::*;
 use es_client::launch::LaunchOptions;
 use es_client::paths::DataDir;
 use es_client::prism::LaunchBackend;
-use es_client::{Client, Error};
+use es_client::{Client, Error, ProfileUpdate};
+
+fn url(u: &str) -> ProfileUpdate {
+    ProfileUpdate {
+        base_url: Some(u.into()),
+        ..Default::default()
+    }
+}
 use es_core::Requirement;
 
 #[derive(Default)]
@@ -88,18 +95,18 @@ async fn unreachable_gateway_launches_last_synced_state() {
         .local_addr()
         .unwrap()
         .port();
-    c.set(&key, Some(format!("http://127.0.0.1:{port}")), None)
+    c.update_profile(&key, url(&format!("http://127.0.0.1:{port}")), false)
         .await
         .unwrap();
     assert!(matches!(
         c.launch(&key, LaunchOptions::default(), &r, &|_| {}).await,
         Err(Error::NeverSynced)
     ));
-    c.set(&key, Some(g.base.clone()), None).await.unwrap();
+    c.update_profile(&key, url(&g.base), false).await.unwrap();
     c.launch(&key, LaunchOptions::default(), &r, &|_| {})
         .await
         .unwrap();
-    c.set(&key, Some(format!("http://127.0.0.1:{port}")), None)
+    c.update_profile(&key, url(&format!("http://127.0.0.1:{port}")), false)
         .await
         .unwrap();
     let out = c
