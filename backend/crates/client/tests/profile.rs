@@ -173,6 +173,11 @@ async fn added(g: &FakeGateway, t: &tempfile::TempDir) -> (Client, String) {
     (c, key)
 }
 
+/// 同じ偽の Gateway を、別の書き方の URL で指す（URL が変わったものとして確かめさせる）
+fn alias(g: &FakeGateway) -> String {
+    g.base.replace("127.0.0.1", "localhost")
+}
+
 fn url(u: &str) -> ProfileUpdate {
     ProfileUpdate {
         base_url: Some(u.into()),
@@ -260,7 +265,7 @@ async fn update_rejects_other_gateway_id() {
     let t = tempfile::tempdir().unwrap();
     let (c, key) = added(&g, &t).await;
     g.state.lock().unwrap().profile_gateway_id = Some("other".into());
-    match c.update_profile(&key, url(&g.base), true).await {
+    match c.update_profile(&key, url(&alias(&g)), true).await {
         Err(Error::GatewayIdMismatch { expected, got }) => {
             assert_eq!(expected, "survival");
             assert_eq!(got, "other");
@@ -276,7 +281,7 @@ async fn update_rejects_too_old() {
     let (c, key) = added(&g, &t).await;
     g.state.lock().unwrap().min_client_version = "99.0.0".into();
     assert!(matches!(
-        c.update_profile(&key, url(&g.base), true).await,
+        c.update_profile(&key, url(&alias(&g)), true).await,
         Err(Error::Gateway(GatewayError::TooOld { .. }))
     ));
 }
@@ -348,7 +353,7 @@ async fn verified_update_refreshes_server_name() {
     let t = tempfile::tempdir().unwrap();
     let (c, key) = added(&g, &t).await;
     g.state.lock().unwrap().display_name = Some("改名後".into());
-    let r = c.update_profile(&key, url(&g.base), true).await.unwrap();
+    let r = c.update_profile(&key, url(&alias(&g)), true).await.unwrap();
     assert_eq!(r.profile.server_name, "改名後");
 }
 
@@ -365,5 +370,22 @@ async fn rename_alone_does_not_need_the_gateway() {
         ..Default::default()
     };
     let r = c.update_profile(&key, rename, true).await.unwrap();
+    assert_eq!(r.profile.name(), "自分の名前");
+}
+
+#[tokio::test]
+async fn unchanged_url_with_a_new_name_does_not_need_the_gateway() {
+    let g = FakeGateway::start().await;
+    let t = tempfile::tempdir().unwrap();
+    let (c, key) = added(&g, &t).await;
+    let dead = dead_url();
+    c.update_profile(&key, url(&dead), false).await.unwrap();
+    // GUI は URL も一緒に送る。URL が変わっていなければ確かめない
+    let u = ProfileUpdate {
+        base_url: Some(format!("{dead}/")),
+        name: Some("自分の名前".into()),
+        ..Default::default()
+    };
+    let r = c.update_profile(&key, u, true).await.unwrap();
     assert_eq!(r.profile.name(), "自分の名前");
 }

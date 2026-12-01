@@ -238,15 +238,18 @@ impl Client {
             .call(move |c| db::profiles::get(c, &k))
             .await?
             .ok_or_else(|| Error::ProfileNotFound(key.into()))?;
+        let mut url_changed = false;
         if let Some(url) = &u.base_url {
-            p.base_url = normalize_base_url(url)?;
+            let url = normalize_base_url(url)?;
+            url_changed = url != p.base_url;
+            p.base_url = url;
         }
         let token = u
             .token
             .map(|t| t.trim().to_string())
             .filter(|t| !t.is_empty());
-        // 名前だけを変えるときは、Gateway に接続できなくてもよい
-        if verify && (u.base_url.is_some() || token.is_some()) {
+        // 接続先も token も変わらない（名前だけを変える）ときは、Gateway に接続できなくてもよい
+        if verify && (url_changed || token.is_some()) {
             let t = match &token {
                 Some(t) => t.clone(),
                 None => self.tokens.get(&p.key)?.ok_or(Error::NoToken)?,
