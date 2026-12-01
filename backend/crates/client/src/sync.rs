@@ -118,7 +118,10 @@ pub enum Progress {
 }
 
 /// `roots` とその depends_on の閉包
-fn closure<'a>(m: &'a Manifest, roots: impl Iterator<Item = &'a ItemId>) -> BTreeSet<ItemId> {
+pub(crate) fn closure<'a>(
+    m: &'a Manifest,
+    roots: impl Iterator<Item = &'a ItemId>,
+) -> BTreeSet<ItemId> {
     let by_id: BTreeMap<&ItemId, &es_core::Item> =
         m.items.iter().map(|i| (&i.item_id, i)).collect();
     let mut out = BTreeSet::new();
@@ -522,10 +525,12 @@ pub fn assemble(
         })
         .collect();
     st.kept = new_kept;
+    // まだ取っていないもの（インストールの予約）はリンクしない。次の同期で取る
     st.managed = m
         .items
         .iter()
         .filter(|i| i.kind == ItemKind::Mod && selected.contains(&i.item_id))
+        .filter(|i| managed.join(i.file_name()).exists())
         .map(|i| {
             (
                 i.item_id.clone(),

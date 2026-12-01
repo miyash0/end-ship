@@ -20,6 +20,8 @@ pub struct FakeState {
     /// URL の最後の要素 → 中身
     pub blobs: BTreeMap<String, Vec<u8>>,
     pub cdn_auth_seen: bool,
+    /// CDN から取られた回数
+    pub cdn_hits: u32,
     pub manifest_calls: u32,
     /// プロファイルが返す表示名（None なら「みんなのサバイバル」）
     pub display_name: Option<String>,
@@ -140,6 +142,7 @@ impl FakeGateway {
                     if h.contains_key("authorization") {
                         s.cdn_auth_seen = true;
                     }
+                    s.cdn_hits += 1;
                     match s.blobs.get(&name) {
                         Some(b) => b.clone().into_response(),
                         None => StatusCode::NOT_FOUND.into_response(),

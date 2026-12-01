@@ -20,9 +20,17 @@ pub struct LaunchOptions {
     pub no_sync: bool,
 }
 
+/// 状態の確認で Gateway から取ったもの
+pub struct RemoteStatus {
+    pub profile: GatewayProfile,
+    pub changes: Changes,
+    /// 最新のマニフェスト（一覧の数の `*` に使う）
+    pub manifest: Manifest,
+}
+
 pub struct Status {
     pub profile: ProfileRow,
-    pub remote: std::result::Result<(GatewayProfile, Changes), GatewayError>,
+    pub remote: std::result::Result<RemoteStatus, GatewayError>,
     /// 0 は未同期
     pub local_revision: u64,
 }
@@ -90,7 +98,12 @@ impl Client {
                         .await?;
                 }
                 let sel = sync::selected(&m, &choices);
-                Ok((p, sync::changes_since(&m, &sel, &state, &inst)?))
+                let changes = sync::changes_since(&m, &sel, &state, &inst)?;
+                Ok(RemoteStatus {
+                    profile: p,
+                    changes,
+                    manifest: m,
+                })
             }
             Err(e) => Err(e),
         };

@@ -195,7 +195,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             let p = c.find(gw.as_deref()).await.ex()?;
             let s = c.status(&p.key).await.ex()?;
             let (remote_revision, changes, error) = match s.remote {
-                Ok((rp, ch)) => (Some(rp.revision), Some(ch), None),
+                Ok(r) => (Some(r.profile.revision), Some(r.changes), None),
                 Err(e) => (None, None, Some(explain(Error::Gateway(e)))),
             };
             if g.json {

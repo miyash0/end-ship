@@ -150,15 +150,15 @@ async fn gateway_status(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Statu
     let s = g.client.status(&key).await.map_err(err)?;
     let name = s.profile.server_name.clone();
     let out = match s.remote {
-        Ok((_, ch)) if s.local_revision == 0 => StatusOut {
+        Ok(r) if s.local_revision == 0 => StatusOut {
             kind: "never_synced".into(),
-            count: ch.added,
+            count: r.changes.added,
             message: None,
             server_name: name.clone(),
         },
-        Ok((_, ch)) if ch.added + ch.updated + ch.removed > 0 => StatusOut {
+        Ok(r) if r.changes.added + r.changes.updated + r.changes.removed > 0 => StatusOut {
             kind: "changes".into(),
-            count: ch.added + ch.updated + ch.removed,
+            count: r.changes.added + r.changes.updated + r.changes.removed,
             message: None,
             server_name: name.clone(),
         },

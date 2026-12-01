@@ -181,7 +181,7 @@ async fn gateway_to_end_ship() {
     change(&app, vec![add("delta")], false).await;
     assert_eq!(names(&server_dir.join("mods")).len(), 4);
     let st = client.status(&profile.key).await.unwrap();
-    let (_, ch) = st.remote.unwrap();
+    let ch = st.remote.unwrap().changes;
     assert_eq!(ch.added + ch.updated + ch.removed, 0);
     sync().await.unwrap();
     assert!(!mods.join("DDDD-1.0.jar").exists());
