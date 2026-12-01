@@ -66,7 +66,7 @@ async fn fake(base_holder: std::sync::Arc<std::sync::OnceLock<String>>, prism: V
         h.get("authorization").and_then(|v| v.to_str().ok()) == Some(&format!("Bearer {TOKEN}"))
     };
     let app = axum::Router::new()
-        .route("/api/v1/info", get(|| async { Json(serde_json::json!({"gateway_version":"0.1.0","api_version":1,"min_client_version":"0.1.0"})) }))
+        .route("/api/v1/info", get(|| async { Json(serde_json::json!({"gateway_version":"0.1.0","api_version":1,"min_client_version":"0.1.0-beta.1"})) }))
         .route(
             "/api/v1/gateways/survival",
             get(move |h: HeaderMap| async move {

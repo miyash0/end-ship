@@ -17,7 +17,8 @@ use crate::error::{Error, Result};
 use crate::token;
 
 pub const API_VERSION: u32 = 1;
-pub const MIN_CLIENT_VERSION: &str = "0.1.0";
+/// 公開 API v1 は 0.1.0-beta.1 から変わっていないため、そのころの End Ship も受け付ける
+pub const MIN_CLIENT_VERSION: &str = "0.1.0-beta.1";
 
 type St<S> = State<Arc<App<S>>>;
 

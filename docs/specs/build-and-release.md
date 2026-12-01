@@ -14,6 +14,16 @@ push と pull request で、`scripts/check.sh` を次の 3 つに分けて動か
 | `frontend` | lint、型の確認、テスト、ビルド |
 | `types` | Rust の API の型から TypeScript の型を生成し、コミット済みのものと一致するか確かめる |
 
+## バージョン
+
+[SemVer 2.0.0](https://semver.org/lang/ja/) に従う（[0011](decisions/0011-versioning.md)）。
+
+- End Ship と Gateway は同じバージョンで出す。正は `backend/Cargo.toml` の `workspace.package.version`
+- `0.x` の間は、互換性の無い変更でマイナー、それ以外（機能の追加を含む）でパッチを上げる
+- ベータであることはバージョンに書かない。プレリリース（`-rc.1` など）は、正式版の前に試験版を配るときだけ使う
+- 版を比べるときは SemVer の順序を使う（`0.1.0-beta.1` < `0.1.0` < `0.1.10`）。新しい版の知らせと、[対応する End Ship の最低の版](connection.md) の確認が使う
+- 公開 API の互換性が無くなる変更では `API_VERSION`（URL の `/api/v<n>/`）を上げる。古い End Ship が正しく動かなくなる変更では、Gateway の `MIN_CLIENT_VERSION` を上げる
+
 ## リリース（`.github/workflows/release.yml`）
 
 `v` で始まるタグの push、または手動の実行（公開するタグを指定）で動く。
@@ -31,7 +41,7 @@ push と pull request で、`scripts/check.sh` を次の 3 つに分けて動か
    | `end-ship-<version>-linux-x86_64.AppImage` | `tauri build --bundles appimage`（Ubuntu 22.04 でビルドする） |
 
 3. Gateway の成果物は、ビルドしたマシンで `version` を実行して確かめる
-4. `SHA256SUMS` を作り、GitHub のリリースに成果物と一緒に公開する。タグに `-` を含む（`v0.1.0-beta.1` など）ときはプレリリースにする
+4. `SHA256SUMS` を作り、GitHub のリリースに成果物と一緒に公開する。タグに `-` を含む（`v0.2.0-rc.1` など）ときはプレリリースにする
 
 ## ビルドに埋め込む値
 

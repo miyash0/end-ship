@@ -81,7 +81,7 @@ impl FakeGateway {
         // ユーザ MOD の照合で本物の Modrinth に問い合わせない
         unsafe { std::env::set_var("END_SHIP_MODRINTH_URL", "http://127.0.0.1:9") };
         let state = Arc::new(Mutex::new(FakeState {
-            min_client_version: "0.1.0".into(),
+            min_client_version: "0.1.0-beta.1".into(),
             ..Default::default()
         }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

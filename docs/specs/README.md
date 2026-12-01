@@ -48,3 +48,4 @@ End Ship と End Ship Gateway の現在の仕様をまとめる。用語は [glo
 | [0008](decisions/0008-written-and-published.md) | 構成の変更を「書き込み」と「公開」に分ける |
 | [0009](decisions/0009-naming.md) | 呼び方を End Ship / Gateway と client / server で混ぜない |
 | [0010](decisions/0010-languages.md) | 表示の言語を日本語と英語にし、英語の文を正とする |
+| [0011](decisions/0011-versioning.md) | バージョンは SemVer に従い、プレリリースの目印を付けない |

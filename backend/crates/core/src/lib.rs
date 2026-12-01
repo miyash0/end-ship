@@ -10,6 +10,7 @@ mod path;
 mod source;
 mod types;
 mod update;
+mod version;
 
 pub use check::*;
 pub use connection::*;
@@ -21,3 +22,4 @@ pub use path::*;
 pub use source::*;
 pub use types::*;
 pub use update::*;
+pub use version::*;
