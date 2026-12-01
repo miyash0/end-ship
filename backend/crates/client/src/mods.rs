@@ -328,18 +328,23 @@ impl Client {
         if prism::is_game_running(&inst) {
             return Err(Error::GameRunning);
         }
-        let mut choices = self.choices(&p.key).await?;
-        choices.insert(item.clone(), choice);
         let st = State::load(&inst)?;
         let managed = state::managed_dir(&inst);
-        // 有効にする MOD とその依存先のファイルが残っていなければ、次の同期まで待つ
-        let missing = sync::selected(&m, &choices).iter().any(|id| {
-            m.items.iter().any(|i| {
-                &i.item_id == id
-                    && i.kind == ItemKind::Mod
-                    && !(present(&st, i) && managed.join(i.file_name()).exists())
-            })
-        }) || !m.items.iter().any(|i| &i.item_id == item);
+        let on_disk = |i: &Item| present(&st, i) && managed.join(i.file_name()).exists();
+        // この MOD とその依存先のファイルが残っていなければ、次の同期まで待つ（ほかの予約は関係ない）
+        let missing = !m.items.iter().any(|i| &i.item_id == item)
+            || sync::closure(&m, std::iter::once(item)).iter().any(|id| {
+                m.items
+                    .iter()
+                    .any(|i| &i.item_id == id && i.kind == ItemKind::Mod && !on_disk(i))
+            });
+        // 一度も取っていない MOD を無効にしても残すファイルが無いので、入れていない状態にする
+        let has_file = m.items.iter().any(|i| &i.item_id == item && on_disk(i));
+        let choice = if choice == Choice::Kept && !has_file {
+            Choice::Off
+        } else {
+            choice
+        };
         self.set_choice(&p.key, item, choice).await?;
         if choice == Choice::On && missing {
             return Ok(Applied::Reserved);

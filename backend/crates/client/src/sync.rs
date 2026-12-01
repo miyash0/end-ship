@@ -212,7 +212,8 @@ pub fn plan(
         p.total_bytes += i.size;
         wanted_files.insert(i.file_name().to_string());
         let have = st.managed.get(&i.item_id);
-        let present = have.is_some_and(|h| {
+        // 無効にして残していたファイルも、同じ版なら取り直さない
+        let present = have.or(st.kept.get(&i.item_id)).is_some_and(|h| {
             h.sha512 == i.hashes.sha512
                 && managed.join(&h.file_name).exists()
                 && h.file_name == i.file_name()
@@ -525,12 +526,13 @@ pub fn assemble(
         })
         .collect();
     st.kept = new_kept;
-    // まだ取っていないもの（インストールの予約）はリンクしない。次の同期で取る
+    // まだ取っていない任意 MOD（インストールの予約）はリンクしない。次の同期で取る。
+    // 必須 MOD のファイルが無いときは、黙って外さずにリンクで失敗させる
     st.managed = m
         .items
         .iter()
         .filter(|i| i.kind == ItemKind::Mod && selected.contains(&i.item_id))
-        .filter(|i| managed.join(i.file_name()).exists())
+        .filter(|i| i.requirement == Requirement::Required || managed.join(i.file_name()).exists())
         .map(|i| {
             (
                 i.item_id.clone(),

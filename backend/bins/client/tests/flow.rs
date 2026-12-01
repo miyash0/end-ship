@@ -388,3 +388,23 @@ async fn gateway_list_has_counts() {
     assert_eq!(v["counts"]["optional"]["explicit"], 1);
     assert_eq!(v["counts"]["optional"]["local"], 0);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn optional_disable_works_offline() {
+    let (_t, data, _) = added().await;
+    for args in [vec!["optional", "enable", "X"], vec!["sync", "-y"]] {
+        let (c, so, se) = run(&data, &args);
+        assert_eq!(c, 0, "{so}{se}");
+    }
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let dead = format!("http://127.0.0.1:{port}");
+    let (c, so, se) = run(&data, &["gateway", "set", "--url", &dead, "--no-verify"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let (c, so, se) = run(&data, &["optional", "disable", "X"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(!instance_dir(&data).join("minecraft/mods/x.jar").exists());
+}

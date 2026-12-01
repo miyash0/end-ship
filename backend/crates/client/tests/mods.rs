@@ -246,3 +246,60 @@ async fn inspector_shows_versions_and_dependencies() {
     assert_eq!(v.optional[0].state, ModState::Kept);
     assert_eq!(v.kept_bytes, 4, "x.jar and y.jar are 2 bytes each");
 }
+
+#[tokio::test]
+async fn enabling_a_kept_mod_is_not_blocked_by_another_reservation() {
+    let (g, _t, c, key) = setup().await;
+    let mut it = items(&g, b"X1");
+    it.push(g.mod_item("J", "j.jar", b"J1", Requirement::Optional, &[]));
+    g.set_manifest(1, it);
+    c.set_optional(&key, &x(), Choice::On).await.unwrap();
+    sync_now(&c, &key).await;
+    c.set_optional(&key, &x(), Choice::Kept).await.unwrap();
+    let j = ItemId::modrinth("J");
+    assert_eq!(
+        c.set_optional(&key, &j, Choice::On).await.unwrap(),
+        Applied::Reserved
+    );
+    assert_eq!(
+        c.set_optional(&key, &x(), Choice::On).await.unwrap(),
+        Applied::Now
+    );
+    let i = inst(&c, &key).await;
+    assert!(i.join("minecraft/mods/x.jar").exists());
+}
+
+#[tokio::test]
+async fn kept_files_are_not_downloaded_again_at_sync() {
+    let (g, _t, c, key) = setup().await;
+    c.set_optional(&key, &x(), Choice::On).await.unwrap();
+    sync_now(&c, &key).await;
+    c.set_optional(&key, &x(), Choice::Kept).await.unwrap();
+    let hits = g.state.lock().unwrap().cdn_hits;
+    // 起動の流れの選択などで、その場で反映せずに有効を記録した場合
+    c.set_choice(&key, &x(), Choice::On).await.unwrap();
+    sync_now(&c, &key).await;
+    assert_eq!(g.state.lock().unwrap().cdn_hits, hits);
+    let i = inst(&c, &key).await;
+    assert!(i.join("minecraft/mods/x.jar").exists());
+}
+
+#[tokio::test]
+async fn disabling_a_never_downloaded_mod_means_not_installed() {
+    let (_g, _t, c, key) = setup().await;
+    sync_now(&c, &key).await;
+    c.set_optional(&key, &x(), Choice::On).await.unwrap();
+    c.set_optional(&key, &x(), Choice::Kept).await.unwrap();
+    assert_eq!(c.choices(&key).await.unwrap().get(&x()), Some(&Choice::Off));
+    let v = c.inspector(&key).await.unwrap();
+    assert_eq!(v.optional[0].state, ModState::Off);
+}
+
+#[tokio::test]
+async fn a_missing_required_file_is_not_silently_dropped() {
+    let (_g, _t, c, key) = setup().await;
+    sync_now(&c, &key).await;
+    let i = inst(&c, &key).await;
+    std::fs::remove_file(i.join(".end-ship/managed/a.jar")).unwrap();
+    assert!(c.recheck(&key).await.is_err());
+}

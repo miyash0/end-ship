@@ -11,7 +11,7 @@ use es_client::prism::{self, PrismBackend, PrismPin};
 use es_client::state::State;
 use es_client::sync::Progress;
 use es_client::{Client, Error};
-use es_core::{ConnectionCode, Requirement};
+use es_core::ConnectionCode;
 use rust_i18n::t;
 use serde::Serialize;
 
@@ -633,28 +633,19 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, choice: Choice) -> Cm
         Ok(p) if args.len() > 1 => (p, &args[1..]),
         _ => (c.find(None).await.ex()?, &args[..]),
     };
-    let m = c
-        .gateway(&p)
-        .await
-        .ex()?
-        .manifest()
-        .await
-        .map_err(|e| explain(e.into()))?;
+    // Gateway に接続できなければ前回同期した構成から探す（無効化と削除は手元だけで行える）
+    let v = c.inspector(&p.key).await.ex()?;
     for q in items {
         let ql = q.to_lowercase();
-        let hit = m
-            .items
-            .iter()
-            .filter(|i| i.requirement == Requirement::Optional)
-            .find(|i| {
-                i.item_id.as_str() == q
-                    || i.item_id.modrinth_project() == Some(q)
-                    || i.title.to_lowercase() == ql
-            });
+        let hit = v.optional.iter().find(|m| {
+            let id = es_core::ItemId(m.id.clone());
+            m.id == *q || id.modrinth_project() == Some(q) || m.title.to_lowercase() == ql
+        });
         let Some(item) = hit else {
             return Err(Exit::Fail(t!("client.optional.not_found", item = q).into()));
         };
-        let applied = c.set_optional(&p.key, &item.item_id, choice).await.ex()?;
+        let id = es_core::ItemId(item.id.clone());
+        let applied = c.set_optional(&p.key, &id, choice).await.ex()?;
         if !g.quiet {
             let m = match applied {
                 Applied::Now => t!("client.optional.applied", item = item.title),
