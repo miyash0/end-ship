@@ -15,6 +15,8 @@ pub struct Client {
     token_fallback: bool,
     pub(crate) http: reqwest::Client,
     pub(crate) modrinth: es_modrinth::ModrinthClient,
+    /// ユーザ MOD の照合に最後に失敗した時刻。少しの間は問い合わせ直さない（切り替えのたびに待たせない）
+    pub(crate) lookup_failed_at: std::sync::Mutex<Option<std::time::Instant>>,
 }
 
 /// テストや自前のミラーで Modrinth の URL を変える
@@ -85,6 +87,7 @@ impl Client {
             token_fallback,
             http: crate::gateway::http_client(),
             modrinth,
+            lookup_failed_at: std::sync::Mutex::new(None),
         })
     }
 

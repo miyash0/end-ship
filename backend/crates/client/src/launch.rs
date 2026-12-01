@@ -294,11 +294,22 @@ impl Client {
             .filter(|h| !cache.contains_key(*h))
             .cloned()
             .collect();
-        if !missing.is_empty() {
+        // 直前に失敗していたら、しばらくは問い合わせずに覚えている結果だけで判定する
+        const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
+        let backing_off = self
+            .lookup_failed_at
+            .lock()
+            .unwrap()
+            .is_some_and(|t| t.elapsed() < RETRY_AFTER);
+        if !missing.is_empty() && !backing_off {
             let q = self.modrinth.versions_by_sha512(&missing);
-            // 失敗したら覚えている結果だけで判定する（途中までの結果は覚えない）
-            if let Ok(Ok(found)) = tokio::time::timeout(std::time::Duration::from_secs(10), q).await
-            {
+            // 失敗したら覚えている結果だけで判定する（途中までの結果も、失敗したことも、ファイルには残さない）
+            let r = tokio::time::timeout(std::time::Duration::from_secs(10), q).await;
+            *self.lookup_failed_at.lock().unwrap() = match &r {
+                Ok(Ok(_)) => None,
+                _ => Some(std::time::Instant::now()),
+            };
+            if let Ok(Ok(found)) = r {
                 let found: std::collections::HashMap<String, es_core::Version> =
                     found.into_iter().collect();
                 for h in missing {

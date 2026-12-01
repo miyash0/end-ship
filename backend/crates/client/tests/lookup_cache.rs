@@ -101,6 +101,18 @@ async fn user_mod_lookups_are_cached() {
         UserModState::Disabled("duplicate_mod_id".into())
     );
 
+    // まだ照合していない jar を足したときに Modrinth が応答しなくても、待つのは最初の 1 回だけ
+    std::fs::write(src.join("fresh.jar"), fabric_jar("freshmod", "*", &[])).unwrap();
+    c.add_user_mod(&key, &src.join("fresh.jar")).await.unwrap();
+    let started = Instant::now();
+    c.recheck(&key).await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+    c.remove_user_mod(&key, "fresh.jar").await.unwrap();
+
     // user/ から消した jar はキャッシュからも消える
     c.remove_user_mod(&key, "unknown.jar").await.unwrap();
     let p = c.find(Some(&key)).await.unwrap();
