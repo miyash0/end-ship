@@ -1,6 +1,13 @@
+# 隠しファイル・ディレクトリは既定で追跡しない。追跡するものだけ ! で許可する
+.*
+!.gitignore
+!.editorconfig
+!.github/
+!backend/.cargo/
+
 backend/target/
 node_modules/
 dist/
-.env
 backend/bins/client/gen/
 docs/superpowers/
+AGENTS.md
