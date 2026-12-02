@@ -13,6 +13,11 @@ on:
 permissions:
   contents: write
 
+# 同じタグのランを並行させない（タグの push と workflow_dispatch が重なると、同じ Release に書き込むため）
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   CARGO_TERM_COLOR: always
   # 新しい版の通知の確認先（バイナリに埋め込む）
@@ -22,10 +27,11 @@ env:
 jobs:
   version:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       # タグ（v0.1.0）と backend/Cargo.toml の workspace.package.version が一致するか確かめる
@@ -37,6 +43,26 @@ jobs:
             exit 1
           fi
           echo "version=$have" >> "$GITHUB_OUTPUT"
+      # 公開済みの版は作り直さない（ファイルが差し替わり、中身とハッシュが変わるため）。
+      # この API は draft を返さないので、前のランが公開前に失敗して残した draft は使い続けられる
+      - name: Refuse a published release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          case "$code" in
+            404) ;;
+            200)
+              echo "::error::release $TAG is already published"
+              exit 1
+              ;;
+            *)
+              echo "::error::could not check release $TAG (HTTP $code)"
+              exit 1
+              ;;
+          esac
 
   gateway:
     needs: version
@@ -49,24 +75,69 @@ jobs:
           - { os: windows-2022, target: x86_64-pc-windows-msvc, name: windows-x86_64, ext: .exe }
           - { os: macos-15, target: universal, name: macos-universal }
     runs-on: ${{ matrix.os }}
+    # ふだんは 15 分以内に終わる。固まったときに既定の 6 時間待たないための上限
+    timeout-minutes: 60
     env:
-      OUT: end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
+      OUT:end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       # 管理画面をバイナリに埋め込むため、先にビルドする
+      # 出力を build.log にも残すのは、下の一時的な診断のため（原因がわかったら tee ごと消す）
       - name: Build the admin UI
         working-directory: frontend
-        run: pnpm install --frozen-lockfile && pnpm --filter @end-ship/server build
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @end-ship/server build 2>&1 | tee ../build.log
+      # 一時的な診断: Windows でビルドが react/jsx-runtime を解決できないことがある原因を調べる。
+      # ジョブログは API で読めないので、結果をアノテーションに出す。原因がわかったら消す
+      - name: Diagnose the build
+        if: failure() && runner.os == 'Windows'
+        working-directory: frontend
+        shell: pwsh
+        env:
+          APP: server
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Emit($title, $text) {
+            $msg = ($text | Out-String).Trim()
+            if ($msg.Length -gt 3500) { $msg = $msg.Substring(0, 3500) }
+            $msg = $msg.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=$title::$msg"
+          }
+          # 色のエスケープを除いたビルド出力から、エラーらしい行と末尾を出す
+          $log = @()
+          if (Test-Path ../build.log) { $log = (Get-Content ../build.log) -replace '\x1b\[[0-9;]*[A-Za-z]', '' }
+          Emit 'diag: build errors' ($log | Select-String -Pattern 'error|failed|cannot|could not' | Select-Object -First 30)
+          Emit 'diag: build tail' ($log | Select-Object -Last 30)
+          Emit 'diag: versions' (& { "node $(node -v)"; "pnpm $(pnpm -v)"; "cwd $(Get-Location)"; "app $env:APP" })
+          Emit 'diag: react links' (& {
+            foreach ($app in 'server', 'client') {
+              $p = "apps/$app/node_modules/react"
+              "[$app] exists=$(Test-Path $p) package.json=$(Test-Path "$p/package.json")"
+              Get-Item $p -Force -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+            }
+            "$env:APP node_modules: " + ((Get-ChildItem "apps/$env:APP/node_modules" -Force -Name) -join ', ')
+          })
+          Push-Location "apps/$env:APP"
+          Emit 'diag: node resolve' (& {
+            node -e "console.log(require.resolve('react/jsx-runtime'))" 2>&1
+            node -e "console.log(require('fs').realpathSync.native('node_modules/react'))" 2>&1
+          })
+          $env:DEBUG = 'vite:resolve-details'
+          $out = pnpm exec vite build 2>&1 | Out-String
+          Emit 'diag: vite resolve' (($out -split "`n") | Select-String -Pattern 'react' | Select-Object -First 40)
+          Pop-Location
       - name: Install musl tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
@@ -104,7 +175,7 @@ jobs:
         if: matrix.target != 'universal' || runner.arch == 'ARM64'
         shell: bash
         run: '"dist/$OUT" version'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: gateway-${{ matrix.name }}
           path: dist/*
@@ -120,10 +191,11 @@ jobs:
           # AppImage は古めの glibc でビルドすると多くのディストリビューションで動く
           - { os: ubuntu-22.04, name: linux-x86_64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION:${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - name: Install Tauri dependencies
@@ -133,10 +205,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
             build-essential file patchelf
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -154,7 +226,8 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
-      # tauri CLI は tauri.conf.json のあるディレクトリで実行する
+      # tauri CLI は tauri.conf.json のあるディレクトリで実行する。
+      # Windows で出力を build.log にも残すのは、下の一時的な診断のため（原因がわかったら tee ごと消す）
       - name: Build End Ship
         working-directory: backend/bins/client
         shell: bash
@@ -163,7 +236,7 @@ jobs:
           mkdir -p ../../../dist
           case "${{ runner.os }}" in
             Windows)
-              $TAURI build --no-bundle
+              $TAURI build --no-bundle 2>&1 | tee ../../../build.log
               cp ../../target/release/end-ship.exe "../../../dist/end-ship-$VERSION-windows-x86_64.exe"
               ;;
             macOS)
@@ -178,7 +251,45 @@ jobs:
               cp "$img" "../../../dist/end-ship-$VERSION-linux-x86_64.AppImage"
               ;;
           esac
-      - uses: actions/upload-artifact@v4
+      # 一時的な診断（gateway ジョブの同名ステップと同じ内容）。原因がわかったら消す
+      - name: Diagnose the build
+        if: failure() && runner.os == 'Windows'
+        working-directory: frontend
+        shell: pwsh
+        env:
+          APP: client
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Emit($title, $text) {
+            $msg = ($text | Out-String).Trim()
+            if ($msg.Length -gt 3500) { $msg = $msg.Substring(0, 3500) }
+            $msg = $msg.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=$title::$msg"
+          }
+          # 色のエスケープを除いたビルド出力から、エラーらしい行と末尾を出す
+          $log = @()
+          if (Test-Path ../build.log) { $log = (Get-Content ../build.log) -replace '\x1b\[[0-9;]*[A-Za-z]', '' }
+          Emit 'diag: build errors' ($log | Select-String -Pattern 'error|failed|cannot|could not' | Select-Object -First 30)
+          Emit 'diag: build tail' ($log | Select-Object -Last 30)
+          Emit 'diag: versions' (& { "node $(node -v)"; "pnpm $(pnpm -v)"; "cwd $(Get-Location)"; "app $env:APP" })
+          Emit 'diag: react links' (& {
+            foreach ($app in 'server', 'client') {
+              $p = "apps/$app/node_modules/react"
+              "[$app] exists=$(Test-Path $p) package.json=$(Test-Path "$p/package.json")"
+              Get-Item $p -Force -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+            }
+            "$env:APP node_modules: " + ((Get-ChildItem "apps/$env:APP/node_modules" -Force -Name) -join ', ')
+          })
+          Push-Location "apps/$env:APP"
+          Emit 'diag: node resolve' (& {
+            node -e "console.log(require.resolve('react/jsx-runtime'))" 2>&1
+            node -e "console.log(require('fs').realpathSync.native('node_modules/react'))" 2>&1
+          })
+          $env:DEBUG = 'vite:resolve-details'
+          $out = pnpm exec vite build 2>&1 | Out-String
+          Emit 'diag: vite resolve' (($out -split "`n") | Select-String -Pattern 'react' | Select-Object -First 40)
+          Pop-Location
+      - uses: actions/upload-artifact@v7
         with:
           name: end-ship-${{ matrix.name }}
           path: dist/*
@@ -186,19 +297,21 @@ jobs:
   release:
     needs: [version, gateway, end-ship]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
-      - uses: softprops/action-gh-release@v2
+      # 通常の版は、draft で作ってファイルを全部上げてから公開される（このアクションの既定の動き）
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           name: End Ship ${{ needs.version.outputs.version }}
-          draft: false
           # v0.2.0-rc.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
           prerelease: ${{ contains(env.TAG, '-') }}
           files: dist/*
+          fail_on_unmatched_files: true
