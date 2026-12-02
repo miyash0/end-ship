@@ -13,6 +13,11 @@ on:
 permissions:
   contents: write
 
+# 同じタグのランを並行させない（タグの push と workflow_dispatch が重なると、同じ Release に書き込むため）
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   CARGO_TERM_COLOR: always
   # 新しい版の通知の確認先（バイナリに埋め込む）
@@ -22,10 +27,11 @@ env:
 jobs:
   version:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       # タグ（v0.1.0）と backend/Cargo.toml の workspace.package.version が一致するか確かめる
@@ -49,16 +55,18 @@ jobs:
           - { os: windows-2022, target: x86_64-pc-windows-msvc, name: windows-x86_64, ext: .exe }
           - { os: macos-15, target: universal, name: macos-universal }
     runs-on: ${{ matrix.os }}
+    # ふだんは 15 分以内に終わる。固まったときに既定の 6 時間待たないための上限
+    timeout-minutes: 60
     env:
-      OUT: end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
+      OUT:end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -147,7 +155,7 @@ jobs:
         if: matrix.target != 'universal' || runner.arch == 'ARM64'
         shell: bash
         run: '"dist/$OUT" version'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: gateway-${{ matrix.name }}
           path: dist/*
@@ -163,10 +171,11 @@ jobs:
           # AppImage は古めの glibc でビルドすると多くのディストリビューションで動く
           - { os: ubuntu-22.04, name: linux-x86_64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION:${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - name: Install Tauri dependencies
@@ -176,10 +185,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
             build-essential file patchelf
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -260,7 +269,7 @@ jobs:
           $out = pnpm exec vite build 2>&1 | Out-String
           Emit 'diag: vite resolve' (($out -split "`n") | Select-String -Pattern 'react' | Select-Object -First 40)
           Pop-Location
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: end-ship-${{ matrix.name }}
           path: dist/*
@@ -268,19 +277,34 @@ jobs:
   release:
     needs: [version, gateway, end-ship]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.TAG }}
-          name: End Ship ${{ needs.version.outputs.version }}
-          draft: false
+      # draft で作ってファイルを全部上げてから公開する。いきなり公開すると、アップロード中や
+      # 途中で失敗したときに、releases/latest（更新通知の確認先）が成果物のそろわない版を返すため
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
           # v0.2.0-rc.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
-          prerelease: ${{ contains(env.TAG, '-') }}
-          files: dist/*
+          if [[ "$TAG" == *-* ]]; then pre=(--prerelease); latest=--latest=false; else pre=(); latest=--latest; fi
+          state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$state" in
+            # 公開済みの版は上書きしない（作り直したバイナリでは中身とハッシュが変わるため）
+            false)
+              echo "::error::release $TAG is already published"
+              exit 1
+              ;;
+            # 前のランが公開前に失敗して残した draft は、そのまま使う
+            true) gh release upload "$TAG" dist/* --clobber ;;
+            none) gh release create "$TAG" dist/* --draft --verify-tag --title "End Ship $VERSION" --notes "" "${pre[@]}" ;;
+          esac
+          gh release edit "$TAG" --draft=false "$latest"
