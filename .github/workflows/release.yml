@@ -67,6 +67,38 @@ jobs:
       - name: Build the admin UI
         working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm --filter @end-ship/server build
+      # 一時的な診断: Windows で管理画面のビルドが react/jsx-runtime を解決できない原因を調べる。
+      # ジョブログは API で読めないので、結果をアノテーションに出す。原因がわかったら消す
+      - name: Diagnose the admin UI build
+        if: failure() && runner.os == 'Windows'
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Emit($title, $text) {
+            $msg = ($text | Out-String).Trim()
+            if ($msg.Length -gt 3500) { $msg = $msg.Substring(0, 3500) }
+            $msg = $msg.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=$title::$msg"
+          }
+          Emit 'diag: versions' (& { "node $(node -v)"; "pnpm $(pnpm -v)"; "cwd $(Get-Location)" })
+          Emit 'diag: react links' (& {
+            foreach ($app in 'server', 'client') {
+              $p = "apps/$app/node_modules/react"
+              "[$app] exists=$(Test-Path $p) package.json=$(Test-Path "$p/package.json")"
+              Get-Item $p -Force -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+            }
+            "server node_modules: " + ((Get-ChildItem apps/server/node_modules -Force -Name) -join ', ')
+          })
+          Push-Location apps/server
+          Emit 'diag: node resolve' (& {
+            node -e "console.log(require.resolve('react/jsx-runtime'))" 2>&1
+            node -e "console.log(require('fs').realpathSync.native('node_modules/react'))" 2>&1
+          })
+          $env:DEBUG = 'vite:resolve-details'
+          $out = pnpm exec vite build 2>&1 | Out-String
+          Emit 'diag: vite resolve' (($out -split "`n") | Select-String -Pattern 'react' | Select-Object -First 40)
+          Pop-Location
       - name: Install musl tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
