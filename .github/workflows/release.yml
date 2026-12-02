@@ -58,11 +58,11 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json
-      # pnpm のキャッシュは使わない。Windows ではキャッシュから入れた依存で
-      # Vite が react/jsx-runtime を解決できないことがある（v0.1.2 のリリースで起きた）
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
       # 管理画面をバイナリに埋め込むため、先にビルドする
       # 出力を build.log にも残すのは、下の一時的な診断のため（原因がわかったら tee ごと消す）
       - name: Build the admin UI
@@ -179,11 +179,11 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frontend/package.json
-      # pnpm のキャッシュは使わない。Windows ではキャッシュから入れた依存で
-      # Vite が react/jsx-runtime を解決できないことがある（v0.1.2 のリリースで起きた）
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
       - name: Install Rust toolchain
         working-directory: backend
         shell: bash
