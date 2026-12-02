@@ -43,6 +43,26 @@ jobs:
             exit 1
           fi
           echo "version=$have" >> "$GITHUB_OUTPUT"
+      # 公開済みの版は作り直さない（ファイルが差し替わり、中身とハッシュが変わるため）。
+      # この API は draft を返さないので、前のランが公開前に失敗して残した draft は使い続けられる
+      - name: Refuse a published release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          case "$code" in
+            404) ;;
+            200)
+              echo "::error::release $TAG is already published"
+              exit 1
+              ;;
+            *)
+              echo "::error::could not check release $TAG (HTTP $code)"
+              exit 1
+              ;;
+          esac
 
   gateway:
     needs: version
@@ -286,25 +306,12 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
-      # draft で作ってファイルを全部上げてから公開する。いきなり公開すると、アップロード中や
-      # 途中で失敗したときに、releases/latest（更新通知の確認先）が成果物のそろわない版を返すため
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
+      # 通常の版は、draft で作ってファイルを全部上げてから公開される（このアクションの既定の動き）
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.TAG }}
+          name: End Ship ${{ needs.version.outputs.version }}
           # v0.2.0-rc.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
-          if [[ "$TAG" == *-* ]]; then pre=(--prerelease); latest=--latest=false; else pre=(); latest=--latest; fi
-          state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
-          case "$state" in
-            # 公開済みの版は上書きしない（作り直したバイナリでは中身とハッシュが変わるため）
-            false)
-              echo "::error::release $TAG is already published"
-              exit 1
-              ;;
-            # 前のランが公開前に失敗して残した draft は、そのまま使う
-            true) gh release upload "$TAG" dist/* --clobber ;;
-            none) gh release create "$TAG" dist/* --draft --verify-tag --title "End Ship $VERSION" --notes "" "${pre[@]}" ;;
-          esac
-          gh release edit "$TAG" --draft=false "$latest"
+          prerelease: ${{ contains(env.TAG, '-') }}
+          files: dist/*
+          fail_on_unmatched_files: true
