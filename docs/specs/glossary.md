@@ -5,7 +5,7 @@
 | 用語 | 意味 |
 |---|---|
 | End Ship | プレイヤーが使うアプリ（`end-ship`）。GUI と CLI がある |
-| End Ship Gateway（Gateway） | サーバ管理者が MC サーバと同じマシンで動かす常駐プログラム（`end-gateway`）。MOD の構成を管理し、End Ship に配る |
+| End Gateway（Gateway） | サーバ管理者が MC サーバと同じマシンで動かす常駐プログラム（`end-gateway`）。MOD の構成を管理し、End Ship に配る |
 | MC サーバ | Minecraft Java 版のサーバ。Gateway とは別のプログラム |
 | Prism Launcher（Prism） | Minecraft を起動するランチャー。End Ship が取得して使う |
 | Modrinth | MOD の配布サイト。Gateway は Modrinth の API で MOD を探し、版を選ぶ |

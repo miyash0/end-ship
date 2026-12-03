@@ -1,4 +1,4 @@
-//! es-server: End Ship Gateway の処理の中身。
+//! es-server: End Gateway の処理の中身。
 
 pub mod admin_token;
 mod app;

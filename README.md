@@ -7,14 +7,14 @@
 MOD 入りの Minecraft サーバに、**接続コードを貼って起動ボタンを押すだけ**で参加できるようにするツールです。MOD とその設定は、サーバ管理者が決めた構成に自動で揃います。
 
 - **End Ship**: プレイヤーが使うアプリ。接続コードを貼って起動すると、MOD を揃えてから Minecraft を起動する
-- **End Ship Gateway**: サーバ管理者が MC サーバと同じマシンで動かす。MOD の構成を管理し、End Ship に配る
+- **End Gateway**: サーバ管理者が MC サーバと同じマシンで動かす。MOD の構成を管理し、End Ship に配る
 
 ```mermaid
 flowchart LR
     Admin(["サーバ管理者"])
     Player(["プレイヤー"])
     subgraph Host["MC サーバのマシン"]
-        GW["End Ship Gateway"]
+        GW["End Gateway"]
         MC["MC サーバ"]
     end
     subgraph PC["プレイヤーの PC"]
@@ -109,7 +109,7 @@ GUI と同じ操作をコマンドでもできます（引数なしで実行す�
 
 ### 0.1 から上げるとき
 
-0.2 で実行ファイルの名前が `end-ship-gateway` から `end-gateway` に変わり、サービス名、データディレクトリ、環境変数の名前もあわせて変わりました。次の順に移してください。
+0.2 で名前が End Ship Gateway（`end-ship-gateway`）から End Gateway（`end-gateway`）に変わり、サービス名、データディレクトリ、環境変数の名前もあわせて変わりました。次の順に移してください。
 
 1. 常駐させているなら、古い実行ファイルで止めて外す: `sudo end-ship-gateway service uninstall`（入れたときに `sudo` を付けなかったなら外す）
 2. データディレクトリの名前を変える

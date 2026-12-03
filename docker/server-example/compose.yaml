@@ -1,4 +1,4 @@
-# itzg/minecraft-server と End Ship Gateway を並べる例。
+# itzg/minecraft-server と End Gateway を並べる例。
 #   REPO=<owner>/<repo> VERSION=0.2.0 docker compose up -d
 #   docker compose exec gateway end-gateway register survival --dir /server --name "みんなのサバイバル"
 #   docker compose exec gateway end-gateway gui --no-open   # 表示された URL をホストのブラウザで開く

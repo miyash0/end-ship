@@ -9,7 +9,7 @@ import { initI18n, languageOf, resolveLanguage, setLanguage } from "./index";
 test("translates product names", () => {
   const i18n = initI18n("ja");
   expect(i18n.t("common:product.client")).toBe("End Ship");
-  expect(i18n.t("common:product.server")).toBe("End Ship Gateway");
+  expect(i18n.t("common:product.server")).toBe("End Gateway");
 });
 
 test("switches the language", async () => {
