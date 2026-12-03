@@ -535,7 +535,6 @@ async fn locked_versions_are_kept_when_compatible() {
     let c = ModrinthClient::new(&h.base_url());
     let mut locked = std::collections::BTreeMap::new();
     locked.insert("B".to_string(), "b-old".to_string());
-    // 互換性の無い固定は無視して選び直す
     locked.insert("A".to_string(), "a-forge".to_string());
     let req = ResolveRequest {
         target: target(Loader::Fabric),
