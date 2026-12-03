@@ -13,7 +13,7 @@ frontend() {
 
 backend() {
   # end-ship のビルド（tauri::generate_context!）には frontend/apps/client/dist が、
-  # end-ship-gateway には管理画面の frontend/apps/server/dist が必要
+  # end-gateway には管理画面の frontend/apps/server/dist が必要
   (cd frontend && pnpm install --frozen-lockfile && pnpm --filter @end-ship/client --filter @end-ship/server build)
   (cd backend \
     && cargo fmt --check \

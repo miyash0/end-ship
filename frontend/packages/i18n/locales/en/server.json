@@ -118,7 +118,7 @@
     "back": "Back",
     "loading": "Loading…",
     "error": "Error: {{message}}",
-    "loginExpired": "Your login has expired. Get a new URL with `end-ship-gateway gui`.",
+    "loginExpired": "Your login has expired. Get a new URL with `end-gateway gui`.",
     "update": "A new version {{version}} is available:"
   },
   "untracked": {

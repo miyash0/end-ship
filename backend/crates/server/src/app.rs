@@ -43,7 +43,7 @@ impl<S: ModSource + 'static> App<S> {
         let config = Config::load(&data).map_err(|e| Error::internal(e.to_string()))?;
         let db = Db::open(&data.db())?;
         let http = reqwest::Client::builder()
-            .user_agent(concat!("end-ship-gateway/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("end-gateway/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| Error::internal(e.to_string()))?;
         let admin_token = crate::admin_token::load_or_create(&data)?;

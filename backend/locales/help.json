@@ -209,8 +209,8 @@
     "ja": "MC サーバの MOD の構成を管理し、End Ship に配る"
   },
   "help.server.data_dir": {
-    "en": "Data directory (or set END_SHIP_GATEWAY_DATA_DIR)",
-    "ja": "データディレクトリ（環境変数 END_SHIP_GATEWAY_DATA_DIR でも指定できる）"
+    "en": "Data directory (or set END_GATEWAY_DATA_DIR)",
+    "ja": "データディレクトリ（環境変数 END_GATEWAY_DATA_DIR でも指定できる）"
   },
   "help.server.verbose": {
     "en": "Log more detail while serving (-vv for even more)",
