@@ -12,7 +12,7 @@ use crate::{CmdResult, Exit};
 
 pub const NAME: &str = "end-gateway";
 const LAUNCHD_LABEL: &str = "io.github.end-ship.gateway";
-const WINDOWS_TASK: &str = "End Ship Gateway";
+const WINDOWS_TASK: &str = "End Gateway";
 pub const SYSTEM_DATA_DIR: &str = "/var/lib/end-gateway";
 
 fn systemd_quote(s: &str) -> String {
@@ -35,7 +35,7 @@ fn xml(s: &str) -> String {
 pub fn systemd_unit(exe: &Path, data: &Path, run_as: Option<&str>, user_mode: bool) -> String {
     let d = data.to_string_lossy();
     let mut s = String::from(
-        "[Unit]\nDescription=End Ship Gateway\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n",
+        "[Unit]\nDescription=End Gateway\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n",
     );
     // CLI も同じデータディレクトリを使えるよう、環境変数でも渡す
     s.push_str(&format!(

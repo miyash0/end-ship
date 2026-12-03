@@ -1,7 +1,7 @@
 {
   "product": {
     "client": "End Ship",
-    "server": "End Ship Gateway"
+    "server": "End Gateway"
   },
   "locale": {
     "label": "言語",
