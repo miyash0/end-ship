@@ -3,6 +3,6 @@ import type { Item } from "./Item";
 import type { Target } from "./Target";
 
 /**
- * 公開 API が End Ship に返すマニフェスト（data-model 6 章）。
+ * 公開 API が End Ship に返すマニフェスト。
  */
 export type Manifest = { format_version: number, revision: number, gateway_id: string, target: Target, items: Array<Item>, };

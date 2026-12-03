@@ -2,6 +2,6 @@
 import type { ItemId } from "./ItemId";
 
 /**
- * 依存解決の結果の問題（data-model 4.2）。
+ * 依存解決の結果の問題。
  */
 export type Conflict = { "type": "same_path", path: string, items: Array<ItemId>, } | { "type": "same_mod_id", mod_id: string, items: Array<ItemId>, } | { "type": "incompatible", item: ItemId, with: ItemId, };
