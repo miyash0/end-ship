@@ -3,7 +3,7 @@ import { Modal, Seg } from "@end-ship/ui";
 import { useEffect, useState } from "react";
 import { type Conflict, type Side, api, bytes, errorMessage } from "./api";
 
-/** 設定ファイルの差分（file-sync 4.4）。変更箇所ごとに自分 / Gateway を選ぶ */
+/** 設定ファイルの差分。変更箇所ごとに自分 / Gateway を選ぶ */
 export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: () => void }) {
   const { t } = useTranslation("client");
   const [list, setList] = useState<Conflict[] | null>(null);

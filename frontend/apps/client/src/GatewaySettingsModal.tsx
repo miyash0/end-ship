@@ -25,7 +25,7 @@ function reason(t: (k: string, o?: Record<string, unknown>) => string, e: unknow
     : t("settings.errors.generic", { detail: s });
 }
 
-/** Gateway に関する情報と設定。Minecraft サーバ本体の情報はサーバインスペクタに分ける */
+/** Gateway に関する情報と設定 */
 export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClose: () => void }) {
   const { t } = useTranslation("client");
   const [d, setD] = useState<GatewayDetails | null>(null);

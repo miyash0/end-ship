@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 pub const ENV_DATA_DIR: &str = "END_SHIP_DATA_DIR";
 
-/// End Ship のデータディレクトリ（data-model 10.2）
+/// End Ship のデータディレクトリ
 #[derive(Debug, Clone)]
 pub struct DataDir {
     root: PathBuf,

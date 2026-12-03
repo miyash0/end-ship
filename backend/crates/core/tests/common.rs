@@ -1,4 +1,3 @@
-// テスト用の項目の組み立て
 #![allow(dead_code)]
 use es_core::*;
 

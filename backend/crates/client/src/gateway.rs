@@ -11,7 +11,6 @@ use tokio::io::AsyncWriteExt;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum GatewayError {
-    /// token が無効になったか、登録が削除された
     #[error("unauthorized: the token is invalid or the gateway was removed")]
     Unauthorized,
     #[error("gateway is disabled: {0}")]
@@ -46,7 +45,7 @@ pub fn http_client() -> reqwest::Client {
         .expect("reqwest client")
 }
 
-/// localhost 以外への平文 http か（gateway-api-and-auth 4.6）
+/// localhost 以外への平文 http か
 pub fn is_plain_remote(base_url: &str) -> bool {
     let Some(rest) = base_url.strip_prefix("http://") else {
         return false;

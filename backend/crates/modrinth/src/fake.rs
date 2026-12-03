@@ -37,11 +37,11 @@ impl FakeHandle {
     pub fn base_url(&self) -> String {
         self.base.clone()
     }
-    /// ハッシュで版を引かれた回数（キャッシュのテスト用）
+    /// ハッシュで版を引かれた回数
     pub fn version_files_calls(&self) -> u32 {
         self.data.read().unwrap().version_files_calls
     }
-    /// 配る jar の中身だけを差し替える（ハッシュは変えない。改ざんのテスト用）。
+    /// 配る jar の中身だけを差し替える（ハッシュは変えない）
     pub fn replace_jar(&self, version_id: &str, jar: Vec<u8>) {
         let mut d = self.data.write().unwrap();
         let key = d
@@ -53,7 +53,7 @@ impl FakeHandle {
             d.jars.insert(k, jar);
         }
     }
-    /// 起動後にバージョンを足す（更新の確認のテスト用）。
+    /// 起動後にバージョンを足す
     pub fn add_version(&self, v: Version, jar: Vec<u8>) {
         let mut d = self.data.write().unwrap();
         let base = d.base.clone();
@@ -67,7 +67,6 @@ impl Drop for FakeHandle {
     }
 }
 
-/// テストで使う Project を作る。
 pub fn project(id: &str, slug: &str, client: EnvSupport, server: EnvSupport) -> Project {
     Project {
         id: id.into(),
@@ -127,7 +126,7 @@ impl FakeModrinth {
             .projects
             .insert(p.id.clone(), serde_json::to_value(&p).unwrap());
     }
-    /// 解析の頑健さを確かめるため、任意の JSON を Project として返す。
+    /// 任意の JSON を Project として返す。
     pub fn add_raw_project(&mut self, id: &str, json: Value) {
         if let Some(slug) = json.get("slug").and_then(Value::as_str) {
             self.data.slugs.insert(slug.into(), id.into());

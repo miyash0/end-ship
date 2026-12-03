@@ -15,7 +15,7 @@ import {
 
 export type ModTab = "required" | "optional" | "user";
 
-/** MOD インスペクタ（mod-counts-and-inspector 5.4）。依存関係とバージョンを確かめ、任意 MOD とユーザ MOD を切り替える */
+/** MOD インスペクタ。依存関係とバージョンを確かめ、任意 MOD とユーザ MOD を切り替える */
 export function ModInspector(props: {
   gwKey: string;
   name: string;

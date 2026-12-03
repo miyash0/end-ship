@@ -1,4 +1,4 @@
-//! 公開 API（gateway-api-and-auth 4.5）
+//! 公開 API
 use std::sync::Arc;
 
 use axum::Json;

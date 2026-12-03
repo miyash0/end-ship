@@ -1,4 +1,4 @@
-//! MOD の数と MOD インスペクタの中身、その場で反映する切り替え（mod-counts-and-inspector 5 章）
+//! MOD の数と MOD インスペクタの中身、その場で反映する切り替え
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -154,16 +154,13 @@ pub struct ModView {
     pub title: String,
     pub version: Option<String>,
     pub mod_id: Option<String>,
-    /// 依存として入った
     pub dependency: bool,
     pub state: ModState,
     pub tags: Vec<String>,
     pub comment: Option<String>,
     /// インストールで増える依存の数（任意だけ）
     pub extra: usize,
-    /// 依存先の名前
     pub depends_on: Vec<String>,
-    /// この MOD を使っている MOD の名前
     pub used_by: Vec<String>,
 }
 
@@ -346,7 +343,7 @@ impl Client {
         let st = State::load(&inst)?;
         let managed = state::managed_dir(&inst);
         let on_disk = |i: &Item| present(&st, i) && managed.join(i.file_name()).exists();
-        // この MOD とその依存先のファイルが残っていなければ、次の同期まで待つ（ほかの予約は関係ない）
+        // この MOD とその依存先のファイルが残っていなければ、次の同期まで待つ
         let missing = !m.items.iter().any(|i| &i.item_id == item)
             || sync::closure(&m, std::iter::once(item)).iter().any(|id| {
                 m.items

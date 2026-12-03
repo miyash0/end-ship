@@ -1,4 +1,4 @@
-//! Gateway の token（gateway-api-and-auth 4.2）
+//! Gateway の token
 use base64::Engine;
 use rand::RngCore;
 use sha2::{Digest, Sha256};

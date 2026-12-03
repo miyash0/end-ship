@@ -110,7 +110,6 @@ async fn install_is_reserved() {
     );
     let i = inst(&c, &key).await;
     assert_eq!(names(&i.join("minecraft/mods")), vec!["a.jar", "b.jar"]);
-    // 予約したまま mods/ を組み立て直しても失敗しない
     c.recheck(&key).await.unwrap();
     sync_now(&c, &key).await;
     assert_eq!(
@@ -210,7 +209,6 @@ async fn counts_and_stale_flags() {
     let o = n.optional.unwrap();
     assert_eq!((o.local, o.explicit, o.deps), (0, 1, 1));
     assert!(!n.required_stale && !n.optional_stale);
-    // Gateway で必須の A を更新した
     let mut latest_items = items(&g, b"X1");
     latest_items[0] = g.mod_item("A", "a.jar", b"A2", Requirement::Required, &["B"]);
     g.set_manifest(2, latest_items);
@@ -218,7 +216,6 @@ async fn counts_and_stale_flags() {
     let latest = gw.manifest().await.unwrap();
     let n = mods::counts(Some(&saved), Some(&latest), &st, &none);
     assert!(n.required_stale && !n.optional_stale);
-    // X のインストールを予約した
     let on: BTreeMap<_, _> = [(x(), Choice::On)].into();
     let n = mods::counts(Some(&saved), Some(&saved), &st, &on);
     assert!(n.optional_stale);

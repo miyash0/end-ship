@@ -1,4 +1,4 @@
-//! 差分ツール（file-sync 4.4）: 自分の版と Gateway の新しい版を、変更箇所ごとに選ぶ
+//! 差分ツール: 自分の版と Gateway の新しい版を、変更箇所ごとに選ぶ
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};

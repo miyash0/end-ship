@@ -101,7 +101,6 @@ async fn adding_a_file_at_an_existing_path_replaces_it_and_keeps_the_item() {
     assert_eq!(m.items.len(), 1);
     assert_eq!(m.items[0].item_id, id);
     assert_eq!(m.items[0].hashes.sha512, b.sha512);
-    // フォルダとファイルが重なるパスは登録できない
     let e = env
         .app
         .change("s", req(vec![add_file(&b.sha512, "config/a.txt/b")]))

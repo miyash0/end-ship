@@ -1,4 +1,4 @@
-//! OS のサービスとしての登録（gateway-process-and-deployment 4.1）
+//! OS のサービスとしての登録
 //! - Linux: systemd。システムのサービスは MC サーバと同じユーザ（--run-as）で、データは /var/lib/end-ship-gateway
 //! - Mac: root なら LaunchDaemon（UserName 付き。ログインしていなくても動く）、そうでなければ LaunchAgent
 //! - Windows: タスク スケジューラ（起動時に開始、時間の上限なし、失敗したら再起動）
@@ -243,7 +243,7 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
             if !print && user && is_root() {
                 return Err(Exit::Fail(t!("server.service.user_as_root").into()));
             }
-            // root でサーバを動かさない（MC サーバと同じユーザで動かす。spec 4.3）
+            // root でサーバを動かさない（MC サーバと同じユーザで動かす）
             if system
                 && !print
                 && platform != Platform::Windows

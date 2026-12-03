@@ -45,7 +45,7 @@ pub struct FileInfo {
     pub policy: SyncPolicy,
 }
 
-/// ロックファイルとマニフェストの項目（data-model 4 章）。
+/// ロックファイルとマニフェストの項目。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Item {

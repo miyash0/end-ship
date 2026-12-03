@@ -22,7 +22,7 @@ use clap::FromArgMatches;
 
 rust_i18n::i18n!("../../locales", fallback = "en");
 
-/// 終了コード（cli-design 3 章）
+/// 終了コード
 pub enum Exit {
     Fail(String),
     /// 利用者の判断が必要で止まった

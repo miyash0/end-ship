@@ -36,7 +36,7 @@ impl FromStr for SemVer {
             None => (t, None),
         };
         let number = |p: &str| -> Result<u64, InvalidSemVer> {
-            // 先頭の 0 は許さない（SemVer 2.0.0 の 2 章）
+            // 先頭の 0 は許さない
             if p.is_empty()
                 || !p.bytes().all(|b| b.is_ascii_digit())
                 || (p.len() > 1 && p.starts_with('0'))
@@ -127,7 +127,6 @@ mod tests {
 
     #[test]
     fn follows_semver_precedence() {
-        // SemVer 2.0.0 の 11 章の例
         let ordered = [
             "1.0.0-alpha",
             "1.0.0-alpha.1",

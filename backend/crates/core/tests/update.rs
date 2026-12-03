@@ -11,7 +11,6 @@ fn newer_release_compares_numerically() {
 
 #[test]
 fn newer_release_follows_semver_for_pre_releases() {
-    // 正式版はそのプレリリースより新しい
     assert_eq!(
         newer_release("0.1.0-beta.1", "v0.1.0").as_deref(),
         Some("0.1.0")

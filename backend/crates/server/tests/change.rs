@@ -181,7 +181,6 @@ async fn write_only_then_publish_or_discard() {
     );
     assert_eq!(env.app.manifest("s").await.unwrap().revision, 1);
     assert_eq!(mods(&env.server_dir), vec!["DDDD-4.0.0.jar"]);
-    // 未公開の上にさらに積むと、番号は増える
     let r = env
         .app
         .change(
@@ -257,7 +256,6 @@ async fn rollback_restores_old_configuration_as_new_revision() {
     assert_eq!(mods(&env.server_dir), vec!["DDDD-4.0.0.jar"]);
     let d = env.app.detail("s").await.unwrap();
     assert_eq!(d.items.len(), 1);
-    // 戻した後も、明示的に追加した MOD として扱える
     env.app
         .change(
             "s",

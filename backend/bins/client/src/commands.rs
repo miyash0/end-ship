@@ -670,7 +670,6 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, choice: Choice) -> Cm
     Ok(())
 }
 
-/// MOD の状態の文言
 fn state_text(s: &ModState) -> String {
     let k = match s {
         ModState::Present => "present",
@@ -693,7 +692,7 @@ fn state_text(s: &ModState) -> String {
     t!(k.as_str()).into_owned()
 }
 
-/// 設定ファイルの差分（file-sync 4.4）。対話では変更箇所ごとに y / n で選ぶ
+/// 設定ファイルの差分。対話では変更箇所ごとに y / n で選ぶ
 async fn conflicts(g: &Global, c: &Client, key: &str, mode: OnConflict) -> CmdResult {
     use es_client::diff::{By, Side};
     use es_client::launch::Resolution;

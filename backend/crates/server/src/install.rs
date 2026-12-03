@@ -1,4 +1,4 @@
-//! サーバの `mods/` への書き込み（server-mod-apply 3.1）。
+//! サーバの `mods/` への書き込み。
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -219,7 +219,7 @@ fn put_one(dir: &Path, path: &str, sha512: &str, src: &Path) -> Result<(PathBuf,
     Ok((abs, backup))
 }
 
-/// 記録にあり、内容が変わっていないファイルを消す（登録の削除で「Gateway が置いたファイルも消す」とき）。
+/// 記録にあり、内容が変わっていないファイルを消す。
 pub fn purge(dir: &Path, installed: &[InstalledRow]) -> Result<()> {
     for r in installed {
         let abs = dir.join(&r.path);

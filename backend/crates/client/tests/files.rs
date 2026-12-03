@@ -46,17 +46,14 @@ async fn once_files_follow_the_decision_table() {
     assert_eq!(read(inst, p).as_deref(), Some("v1\n"));
     assert!(inst.join(".end-ship/base/config/a.txt").exists());
 
-    // サーバだけ変わった: 置き換える
     g.set_manifest(2, vec![g.file_item("a", p, b"v2\n", SyncPolicy::Once)]);
     run(&g, inst).await.unwrap();
     assert_eq!(read(inst, p).as_deref(), Some("v2\n"));
 
-    // 自分だけ変えた: 何もしない
     write(inst, p, "mine\n");
     run(&g, inst).await.unwrap();
     assert_eq!(read(inst, p).as_deref(), Some("mine\n"));
 
-    // 両方変わった: 衝突。自分のファイルはそのまま
     g.set_manifest(3, vec![g.file_item("a", p, b"v3\n", SyncPolicy::Once)]);
     let st = run(&g, inst).await.unwrap();
     assert_eq!(read(inst, p).as_deref(), Some("mine\n"));

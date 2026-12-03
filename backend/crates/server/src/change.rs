@@ -1,4 +1,4 @@
-//! 構成の変更（config-change 3 章）: 操作 → entries → 解決 → プレビュー → 書き込みとリビジョン。
+//! 構成の変更: 操作 → entries → 解決 → プレビュー → 書き込みとリビジョン。
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -183,7 +183,7 @@ impl<S: ModSource + 'static> App<S> {
                                     format!("{name} is already added"),
                                 ));
                             }
-                            // 置かれている jar の版に固定する（server-mod-apply 4 章）
+                            // 置かれている jar の版に固定する
                             let mut e = EntryRow::modrinth(
                                 &new_entry_id(),
                                 &v.project_id,
@@ -452,7 +452,7 @@ impl<S: ModSource + 'static> App<S> {
             }
         };
 
-        // jar を取得して mod_id を埋める（サーバに置くものはどのみち必要）
+        // jar を取得して mod_id を埋める
         let mut sources: BTreeMap<String, PathBuf> = BTreeMap::new();
         for item in next.items.iter_mut().filter(|i| i.kind == ItemKind::Mod) {
             let path = match &item.download {

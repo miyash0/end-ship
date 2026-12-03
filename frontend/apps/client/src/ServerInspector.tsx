@@ -3,7 +3,7 @@ import { IconButton, Modal } from "@end-ship/ui";
 import { useEffect, useState } from "react";
 import { type GatewayDetails, api, displayName, errorMessage, loaderText } from "./api";
 
-/** Minecraft サーバ本体の情報（読み取り専用）。Gateway の情報はここに出さない */
+/** Minecraft サーバ本体の情報（読み取り専用） */
 export function ServerInspector({ gwKey, onClose }: { gwKey: string; onClose: () => void }) {
   const { t } = useTranslation("client");
   const [d, setD] = useState<GatewayDetails | null>(null);

@@ -187,7 +187,6 @@ async fn a_hand_modified_gateway_file_can_be_restored() {
         fabric_jar("delta", "*")
     );
     assert!(env.app.untracked("s").await.unwrap().files.is_empty());
-    // 管理外のファイルは戻せない
     std::fs::write(env.server_dir.join("mods/hand.jar"), b"x").unwrap();
     assert_eq!(
         env.app.restore("s", "hand.jar").await.unwrap_err().code,

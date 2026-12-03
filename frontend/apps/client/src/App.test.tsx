@@ -224,7 +224,6 @@ test("an unreachable gateway offers to start without syncing, and failures are s
   fireEvent.click(await screen.findByRole("button", { name: "起動する" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("まだ一度も同期していないため");
   expect(calls.find((c) => c.cmd === "launch")?.args?.sync).toBe(false);
-  // 出ているエラーも、言語を変えると訳し直す
   fireEvent.change(screen.getByRole("combobox", { name: "言語" }), { target: { value: "en" } });
   expect(await screen.findByRole("alert")).toHaveTextContent("This Gateway has never been synced");
 });
@@ -271,7 +270,6 @@ test("conflicting config files are chosen hunk by hunk before starting", async (
   expect(
     await screen.findByRole("dialog", { name: "設定ファイルが更新されました" }),
   ).toBeInTheDocument();
-  // 既定: Gateway が変えた箇所は Gateway の方、自分が変えた箇所は自分の方
   expect(screen.getAllByRole("radio", { name: "Gateway" })[0]).toBeChecked();
   expect(screen.getAllByRole("radio", { name: "自分" })[1]).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "この内容で続ける" }));
@@ -440,7 +438,6 @@ test("the path field takes several segments", async () => {
   await waitFor(() => expect(urlBox).toHaveValue("https://gw.example.com/endship"));
   const path = within(d).getByRole("textbox", { name: "パス" }) as HTMLInputElement;
   fireEvent.change(path, { target: { value: "" } });
-  // 1 文字ずつ、そのときの欄の値に足して打つ
   for (const ch of "/mc/endship") {
     fireEvent.change(path, { target: { value: path.value + ch } });
   }

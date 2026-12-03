@@ -1,4 +1,4 @@
-//! 管理 API（gateway-admin-ui 4.2、4.3）。127.0.0.1 宛ての Host と管理用トークンを要求する。
+//! 管理 API。127.0.0.1 宛ての Host と管理用トークンを要求する。
 use std::sync::Arc;
 
 use axum::Json;

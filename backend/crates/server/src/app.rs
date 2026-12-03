@@ -19,13 +19,13 @@ pub struct App<S> {
     pub http: reqwest::Client,
     admin_token: String,
     pub(crate) sessions: crate::session::Sessions,
-    /// 新しい版（serve が起動時に確認して入れる。管理画面に出す）
+    /// 新しい版
     pub update: RwLock<Option<es_api::admin::UpdateInfo>>,
     /// 構成の変更は 1 つずつ行う
     pub(crate) change_lock: tokio::sync::Mutex<()>,
-    /// token の最終使用日時を書いた時刻（毎リクエストで書かないため）
+    /// token の最終使用日時を書いた時刻
     pub(crate) touched: Mutex<HashMap<i64, i64>>,
-    /// `serve --listen` で変えた待ち受けアドレス（この起動の間だけ。設定ファイルには書かない）
+    /// `serve --listen` で変えた待ち受けアドレス
     listen_override: RwLock<Option<std::net::SocketAddr>>,
 }
 

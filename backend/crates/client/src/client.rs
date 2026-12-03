@@ -15,7 +15,7 @@ pub struct Client {
     token_fallback: bool,
     pub(crate) http: reqwest::Client,
     pub(crate) modrinth: es_modrinth::ModrinthClient,
-    /// ユーザ MOD の照合に最後に失敗した時刻。少しの間は問い合わせ直さない（切り替えのたびに待たせない）
+    /// ユーザ MOD の照合に最後に失敗した時刻。少しの間は問い合わせ直さない
     pub(crate) lookup_failed_at: std::sync::Mutex<Option<std::time::Instant>>,
 }
 
@@ -190,7 +190,6 @@ impl Client {
         Err(Error::ProfileNotFound(q.into()))
     }
 
-    /// プロファイル、インスタンス、token を削除する。
     pub async fn remove(&self, key: &str) -> Result<()> {
         let k = key.to_string();
         let p = self
@@ -291,7 +290,6 @@ impl Client {
         }
         self.save_profile(&p).await?;
         Ok(UpdateResult {
-            // 警告は接続先を変えたときだけ（名前だけの変更で毎回出さない）
             plain_http_warning: url_changed && is_plain_remote(&p.base_url),
             profile: p,
         })

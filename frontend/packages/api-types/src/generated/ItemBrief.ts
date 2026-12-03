@@ -3,12 +3,4 @@ import type { InstallReason } from "./InstallReason";
 import type { ItemId } from "./ItemId";
 import type { Requirement } from "./Requirement";
 
-export type ItemBrief = { item_id: ItemId, title: string, version: string, reason: InstallReason, requirement: Requirement, 
-/**
- * サーバに置くか
- */
-server: boolean, 
-/**
- * クライアントに配るか
- */
-client: boolean, };
+export type ItemBrief = { item_id: ItemId, title: string, version: string, reason: InstallReason, requirement: Requirement, server: boolean, client: boolean, };

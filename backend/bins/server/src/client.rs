@@ -37,7 +37,7 @@ impl AdminClient {
         )
     }
 
-    /// Gateway が起動していないときのメッセージ（呼び出し側がこの場合だけ扱いを変えられるように）
+    /// Gateway が起動していないときのメッセージ
     pub fn not_running(&self) -> String {
         t!("server.not_running", addr = self.addr).into()
     }

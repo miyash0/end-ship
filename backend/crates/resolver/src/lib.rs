@@ -25,7 +25,7 @@ pub struct ResolveRequest {
     pub target: Target,
     pub entries: Vec<Entry>,
     /// 前のロックファイルで選ばれていた版（project ID → version ID）。
-    /// 互換性があればそのまま使い、勝手に更新しない（config-change 3.2）
+    /// 互換性があればそのまま使い、勝手に更新しない
     pub locked: BTreeMap<String, String>,
 }
 

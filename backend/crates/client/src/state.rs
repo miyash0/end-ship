@@ -1,4 +1,4 @@
-//! インスタンスの同期状態（data-model 9.2）: `<instance>/.end-ship/state.json`
+//! インスタンスの同期状態: `<instance>/.end-ship/state.json`
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -50,7 +50,7 @@ pub struct State {
     pub files: BTreeMap<ItemId, FileEntry>,
     /// 前回組み立てた mods/ の中身
     pub mods_dir: Vec<String>,
-    /// 自分もサーバも変えたため、どちらを使うか決めていないファイル（file-sync 4.3）
+    /// 自分もサーバも変えたため、どちらを使うか決めていないファイル
     #[serde(default)]
     pub conflicts: Vec<ConflictEntry>,
 }

@@ -1,4 +1,4 @@
-//! 管理外のファイルの検出（server-mod-apply 3.2）
+//! 管理外のファイルの検出
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

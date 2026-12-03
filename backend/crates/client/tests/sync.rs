@@ -255,7 +255,6 @@ async fn kept_files_stay_but_are_not_linked() {
     );
     let kept: Vec<_> = st.kept.keys().cloned().collect();
     assert_eq!(kept, vec![ItemId::modrinth("X"), ItemId::modrinth("Y")]);
-    // 残したものはダウンロードしない
     let gw = GatewayClient::new(&g.base, "survival", TOKEN);
     let m = gw.manifest().await.unwrap();
     let ch = choose(&[("X", Choice::Kept)]);
@@ -280,7 +279,6 @@ async fn kept_file_is_removed_when_updated_or_dropped() {
         .unwrap();
     let kept = choose(&[("X", Choice::Kept)]);
     run(&g, t.path(), &kept).await.unwrap();
-    // X を新しい版にする: 古い版のファイルは消え、新しい版は取らない
     let a = g.mod_item("A", "a.jar", b"A1", Requirement::Required, &["B"]);
     let b = g.mod_item("B", "b.jar", b"B1", Requirement::Required, &[]);
     let x2 = g.mod_item("X", "x2.jar", b"X2", Requirement::Optional, &["Y"]);
@@ -292,7 +290,6 @@ async fn kept_file_is_removed_when_updated_or_dropped() {
         vec!["a.jar", "b.jar", "y.jar"]
     );
     assert!(!st.kept.contains_key(&ItemId::modrinth("X")));
-    // X を構成から外す: 依存先 Y も使われなくなるので消える
     g.set_manifest(4, vec![a, b]);
     let st = run(&g, t.path(), &kept).await.unwrap();
     assert_eq!(
