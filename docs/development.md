@@ -1,6 +1,6 @@
 # 開発
 
-開発に使うツールチェーン（Rust、Node、pnpm、Tauri の Linux 依存）は、すべて開発用コンテナに入っています。ホストに必要なのは Docker と docker compose だけです。
+開発に使うツールチェーン（Rust、Node、pnpm、Tauri の Linux 依存、Playwright の Chromium）は、すべて開発用コンテナに入っています。ホストに必要なのは Docker と docker compose だけです。
 
 ```sh
 scripts/dev.sh                     # コンテナでシェルを開く
@@ -25,3 +25,16 @@ scripts/dev.sh scripts/check.sh    # CI と同じ確認（lint、型、テスト
   成果物は `backend/target/release/end-ship` です（`--no-bundle` を外すと AppImage も `backend/target/release/bundle/appimage/` に作ります）
 - 利用者に見せる文は翻訳ファイルに英語と日本語で書きます。バックエンドは `backend/locales/*.json`（1 つのキーに `en` と `ja` を並べる）、フロントエンドは `frontend/packages/i18n/locales/{en,ja}/`。英語の文を正とし、日本語は同じ意味にします（[0010](specs/decisions/0010-languages.md)）
 - `backend/crates/api` の型を変えたら `cargo xtask gen-types`（`backend/` で）を実行し、生成物もコミットしてください
+
+## 画面の確認（Playwright）
+
+`@playwright/test` は `frontend/` の開発用パッケージに、Chromium は開発用コンテナに入っています。2 つの版は合わせてください（`docker/dev/Dockerfile` の `PLAYWRIGHT_VERSION`）。
+
+Vite とブラウザは同じコンテナで動かします（`scripts/dev.sh --web` は別のコンテナで動くため、そこには届きません）。たとえば End Ship の画面のスクリーンショットは次のように撮ります。
+
+```sh
+scripts/dev.sh bash -c 'cd frontend && (pnpm --filter @end-ship/client dev >/dev/null 2>&1 &) && sleep 5 && pnpm exec playwright screenshot http://localhost:5173 shot.png'
+```
+
+- 管理画面は `@end-ship/server` と `http://localhost:5174` にします
+- End Ship の画面はブラウザでは Tauri のコマンドを呼べないため、データの代わりにエラーを表示します
