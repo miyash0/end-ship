@@ -37,4 +37,4 @@ scripts/dev.sh bash -c 'cd frontend && (pnpm --filter @end-ship/client dev >/dev
 ```
 
 - 管理画面は `@end-ship/server` と `http://localhost:5174` にします
-- End Ship の画面はブラウザでは Tauri のコマンドを呼べないため、データの代わりにエラーを表示します
+- End Ship の画面は、Tauri の外（ブラウザ）で開くと、Tauri のコマンドの代わりに `frontend/apps/client/src/mock/ipc.ts` の架空のデータで動きます（`mockIPC`。開発サーバのときだけで、配布のビルドには入りません）。画面に新しいコマンドを足したら、ここにも足してください

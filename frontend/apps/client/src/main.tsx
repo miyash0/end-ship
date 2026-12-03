@@ -7,6 +7,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 
+if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
+  const { installMockIPC } = await import("./mock/ipc");
+  installMockIPC();
+}
+
 initI18n();
 // 保存したテーマで最初から描く（一瞬だけ別の色になるのを防ぐ）
 initTheme();
