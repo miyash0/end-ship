@@ -76,7 +76,7 @@ pub enum SourceError {
     Decode(String),
 }
 
-/// MOD の取得元（v1 は Modrinth のみ）。
+/// MOD の取得元。
 pub trait ModSource: Send + Sync {
     fn project(
         &self,

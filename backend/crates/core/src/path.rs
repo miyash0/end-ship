@@ -1,6 +1,6 @@
 use crate::ItemKind;
 
-/// 配布できるファイルのフォルダ（data-model 4.1）。
+/// 配布できるファイルのフォルダ。
 pub const FILE_DIRS: [&str; 4] = ["config", "resourcepacks", "shaderpacks", "defaultconfigs"];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -10,7 +10,7 @@ pub struct PathError {
     pub reason: &'static str,
 }
 
-/// 項目のパスを検証する（Gateway とクライアントの両方で使う）。
+/// 項目のパスを検証する。
 pub fn validate_item_path(kind: ItemKind, path: &str) -> Result<(), PathError> {
     let err = |reason| {
         Err(PathError {
