@@ -8,13 +8,6 @@ body {
 [hidden] {
   display: none !important;
 }
-body {
-  background: var(--bg2);
-  color: var(--text);
-  font-family: system-ui, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
-  font-size: var(--fs-m);
-  line-height: 1.6;
-}
 h1,
 h2,
 h3 {
@@ -25,7 +18,9 @@ h1 {
   font-size: var(--fs-l);
   line-height: 1.4;
 }
-h2,
+h2 {
+  font-size: var(--fs-title);
+}
 h3 {
   font-size: var(--fs-m);
 }
@@ -33,16 +28,21 @@ p {
   margin: 0;
 }
 a {
-  color: var(--accent);
-  text-decoration: none;
-}
-a:hover {
+  color: var(--text);
   text-decoration: underline;
 }
 code,
 .mono {
   font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-size: inherit;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* 文字サイズ */
@@ -56,31 +56,40 @@ code,
   font-size: var(--fs-s);
 }
 
-/* 文字色（重要度・状態） */
-.muted {
-  color: var(--muted);
-}
+/* 文字色: 主と補足の 2 段。警告などの色は状態の色 */
+.muted,
 .faint {
-  color: var(--faint);
+  color: var(--text-2);
 }
 .accent {
-  color: var(--accent);
+  color: var(--toggle-on);
 }
 .warn {
   color: var(--warn);
 }
-.danger {
+.danger,
+.error {
   color: var(--danger);
 }
 .ok {
   color: var(--ok);
 }
 
+/* まとまり: 中は狭く、まとまりの間は広く */
+.stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+.field {
+  display: grid;
+  gap: var(--sp-1);
+}
+
 /* アイコン */
 .i {
   width: 1.15em;
   height: 1.15em;
-  vertical-align: -.2em;
+  vertical-align: -0.2em;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -89,27 +98,43 @@ code,
   flex: none;
 }
 
-/* 操作 */
+/* フォーカス */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.dialog:focus {
+  outline: none;
+}
+
+/* 押せるものの型: 反応（100ms） */
 button,
 a.button {
   font: inherit;
-  border: 1px solid var(--line);
-  background: var(--bg);
+  border: 1px solid var(--border);
+  background: transparent;
   color: var(--text);
-  padding: 6px 14px;
-  border-radius: 7px;
+  padding: 6px var(--sp-3);
+  border-radius: 6px;
   cursor: pointer;
   line-height: 1.4;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: var(--sp-2);
   text-decoration: none;
+  transition: background-color var(--dur-react) var(--ease-in), border-color var(--dur-react)
+    var(--ease-in), color var(--dur-react) var(--ease-in);
 }
 button:hover,
 a.button:hover {
-  border-color: var(--muted);
-  text-decoration: none;
+  background: var(--hover);
 }
+button:active,
+a.button:active {
+  background: color-mix(in srgb, var(--text) 10%, var(--hover));
+}
+/* 塗りのボタン: 次の 1 手 */
 button.primary,
 a.button.primary {
   background: var(--accent);
@@ -117,35 +142,106 @@ a.button.primary {
   color: var(--accent-text);
   font-weight: 600;
 }
-a.button.danger,
-button.danger {
-  color: var(--danger);
+button.primary:hover,
+a.button.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
-/* アイコンだけのボタン: 枠なし */
+button.primary:active {
+  background: color-mix(in srgb, var(--accent-text) 12%, var(--accent-hover));
+}
+/* 危険のボタン */
+button.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-text);
+  font-weight: 600;
+}
+button.btn-danger:hover {
+  background: color-mix(in srgb, var(--danger-text) 15%, var(--danger));
+}
+/* 押せない状態 */
+button:disabled,
+a.button[aria-disabled="true"] {
+  background: var(--disabled-bg);
+  border-color: transparent;
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+button[aria-busy="true"] {
+  cursor: progress;
+}
+/* アイコンのボタン: 枠も地も無し。ホバーで地を付ける */
 a.icon,
 button.icon {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 32px;
   height: 32px;
   border: none;
-  border-radius: 7px;
   background: none;
-  color: var(--muted);
+  color: var(--text-2);
   padding: 0;
-  cursor: pointer;
 }
 a.icon:hover,
 button.icon:hover {
-  background: var(--bg2);
+  background: var(--hover);
   color: var(--text);
   text-decoration: none;
 }
-a.icon.danger {
+button.icon:disabled {
+  background: none;
+  color: var(--disabled-text);
+}
+a.icon.danger,
+button.icon.danger {
   color: var(--danger);
 }
+button.danger:not(.icon) {
+  color: var(--danger);
+}
+
+/* 処理中は幅を変えず、ラベルとスピナーを入れ替える（入れ替え 200ms） */
+.swap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+.swap-a,
+.swap-b {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  transition: opacity var(--dur-swap) var(--ease-in);
+}
+.swap-b {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  opacity: 0;
+}
+.swap[data-on="b"] .swap-a {
+  opacity: 0;
+}
+.swap[data-on="b"] .swap-b {
+  opacity: 1;
+}
+.spinner {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 入力欄 */
 input[type="text"],
 input[type="search"],
 textarea,
@@ -153,146 +249,213 @@ select {
   font: inherit;
   color: var(--text);
   background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px var(--sp-3);
+  transition: border-color var(--dur-react) var(--ease-in);
 }
-input[type="text"]:focus,
-textarea:focus,
-select:focus {
-  outline: 2px solid var(--accent-soft);
-  border-color: var(--accent);
+input[type="text"]:hover,
+input[type="search"]:hover,
+textarea:hover,
+select:hover {
+  background: var(--hover);
 }
 select.lang {
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-2);
   font-size: var(--fs-s);
-  color: var(--muted);
+  color: var(--text-2);
 }
 input::placeholder,
 textarea::placeholder {
-  color: var(--faint);
+  color: var(--text-2);
+  opacity: 0.8;
 }
-/* 2 状態の切り替えはトグル */
+
+/* トグル: 2 つの状態の切り替え */
 input.toggle {
   appearance: none;
   -webkit-appearance: none;
   flex: none;
-  width: 34px;
+  width: 36px;
   height: 20px;
   border-radius: 10px;
-  background: var(--line);
+  border: 1px solid var(--border);
+  background: var(--bg);
   position: relative;
   cursor: pointer;
   margin: 0;
   vertical-align: middle;
-  transition: background .15s;
+  transition: background-color var(--dur-react) var(--ease-in), border-color var(--dur-react)
+    var(--ease-in);
 }
 input.toggle::after {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  transition: left .15s;
+  background: var(--border);
+  transition: transform var(--dur-react) var(--ease-in), background-color var(--dur-react)
+    var(--ease-in);
 }
 input.toggle:checked {
-  background: var(--accent);
+  background: var(--toggle-on);
+  border-color: var(--toggle-on);
 }
 input.toggle:checked::after {
-  left: 16px;
+  background: var(--bg);
+  transform: translateX(16px);
+}
+input.toggle:disabled {
+  background: var(--disabled-bg);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+input.toggle:disabled::after {
+  background: var(--disabled-text);
 }
 label.toggle-row {
   display: inline-flex;
-  gap: 10px;
+  gap: var(--sp-3);
   align-items: center;
   cursor: pointer;
 }
-/* 2 つの値から選ぶときはセグメント型のトグルボタン */
-.seg {
-  display: inline-flex;
-  background: var(--bg2);
-  border-radius: 7px;
-  padding: 2px;
-}
-.seg label {
-  padding: 2px 12px;
-  border-radius: 5px;
-  cursor: pointer;
-  color: var(--muted);
-}
-.seg input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.seg label:has(input:checked) {
+
+/* チェックボックス: 一覧から複数を選ぶ */
+input[type="checkbox"]:not(.toggle) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
   background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color var(--dur-react) var(--ease-in), border-color var(--dur-react)
+    var(--ease-in);
+}
+input[type="checkbox"]:not(.toggle):checked {
+  background: var(--toggle-on)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+  border-color: var(--toggle-on);
+}
+input[type="checkbox"]:not(.toggle):disabled {
+  background-color: var(--disabled-bg);
+  border-color: transparent;
+  cursor: not-allowed;
 }
 label.check {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: flex-start;
   cursor: pointer;
 }
 label.check input {
   margin-top: 5px;
 }
+
+/* 区分の選択: 2〜3 個から 1 つを選ぶ、つながったボタン */
+fieldset.seg {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  min-width: 0;
+}
+.seg label {
+  position: relative;
+  padding: 6px var(--sp-3);
+  cursor: pointer;
+  color: var(--text);
+  transition: background-color var(--dur-react) var(--ease-in), color var(--dur-react)
+    var(--ease-in);
+}
+.seg label + label {
+  border-left: 1px solid var(--border);
+}
+.seg label:hover {
+  background: var(--hover);
+}
+.seg input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.seg label:has(input:checked) {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.seg label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* カプセル: 短い語を無彩色の面に載せたもの */
+.capsule {
+  display: inline-block;
+  padding: 0 var(--sp-2);
+  border-radius: 999px;
+  background: var(--idle-bg);
+  color: var(--idle);
+  font-size: var(--fs-s);
+  line-height: 20px;
+}
+
+/* 進み具合のバー（<progress> を使う所の見た目） */
 progress {
   width: 100%;
   height: 6px;
   appearance: none;
   border: none;
   border-radius: 3px;
-  background: var(--bg2);
+  background: var(--line);
   overflow: hidden;
 }
 progress::-webkit-progress-bar {
-  background: var(--bg2);
+  background: var(--line);
 }
 progress::-webkit-progress-value {
-  background: var(--accent);
+  background: var(--toggle-on);
 }
 progress::-moz-progress-bar {
-  background: var(--accent);
+  background: var(--toggle-on);
 }
 
-/* リストと表: 行間の余白で区切る */
+/* リストと表 */
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 table {
   border-collapse: collapse;
   width: 100%;
 }
 th {
-  font-weight: 400;
-  color: var(--faint);
+  font-weight: 600;
+  color: var(--text-2);
   font-size: var(--fs-s);
   text-align: left;
-  padding: 0 12px 8px;
-  border-bottom: 1px solid var(--line);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--main-softer);
 }
 td {
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   vertical-align: middle;
-}
-th:first-child,
-td:first-child {
-  padding-left: 0;
-}
-th:last-child,
-td:last-child {
-  padding-right: 0;
+  border-bottom: 1px solid var(--line);
 }
 td.num,
 th.num {
@@ -300,31 +463,103 @@ th.num {
   white-space: nowrap;
 }
 tr.dep td {
-  color: var(--muted);
+  color: var(--text-2);
 }
 tr.dep td:first-child {
-  padding-left: 24px;
+  padding-left: var(--sp-5);
 }
 
-/* モーダル */
+/* 上の帯・見出しの行・空の一覧 */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--bar);
+  color: var(--bar-text);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.brand-name {
+  font-size: var(--fs-l);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.topbar button.icon {
+  color: var(--bar-text);
+}
+.topbar button.icon:hover {
+  background: color-mix(in srgb, var(--bar-text) 16%, transparent);
+}
+.topbar button.theme-toggle .theme-auto {
+  background: var(--bar);
+  color: var(--bar-text);
+}
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--main-soft);
+}
+.list-head-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-7) var(--sp-4);
+}
+button.empty-add {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: var(--fs-l);
+  padding: 0;
+}
+button.empty-add .i {
+  width: 32px;
+  height: 32px;
+}
+
+/* モーダル: 画面の上寄りに置き、中身の高さが変わっても見出しが動かない */
 .scrim {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.32);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 24px 16px;
+  padding: 12vh var(--sp-4) var(--sp-5);
   z-index: 10;
+  animation: fade-in var(--dur-in) var(--ease-in);
 }
 .dialog {
+  position: static;
+  margin: 0;
+  border: none;
+  color: var(--text);
   background: var(--bg);
   border-radius: 12px;
   width: min(520px, 100%);
   max-height: 100%;
   overflow: auto;
-  padding: 24px 28px 28px;
+  padding: 0;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  animation: pop-in var(--dur-in) var(--ease-in);
 }
 .dialog.wide {
   width: min(720px, 100%);
@@ -332,29 +567,67 @@ tr.dep td:first-child {
 .dialog .dhead {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 4px;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5);
+  background: var(--main-soft);
 }
-.dialog .dhead .icon {
-  margin: -6px -10px 0 0;
+.dialog .dtitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.dialog .dbody {
+  padding: var(--sp-5);
 }
 .dialog .lead {
-  color: var(--muted);
+  color: var(--text-2);
   font-size: var(--fs-s);
-  margin-bottom: 16px;
+  margin-bottom: var(--sp-4);
 }
 .dialog .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 24px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-5);
+}
+.step {
+  animation: step-in var(--dur-step) var(--ease-in);
+}
+.step.back {
+  animation-name: step-back;
+}
+.reveal {
+  animation: pop-in var(--dur-swap) var(--ease-in);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--shift));
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--shift-step));
+  }
+}
+@keyframes step-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--shift-step) * -1));
+  }
 }
 
 /* 差分 */
 .diff {
   display: grid;
-  gap: 16px;
+  gap: var(--sp-4);
   font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-size: var(--fs-s);
 }
@@ -363,20 +636,20 @@ tr.dep td:first-child {
   justify-content: space-between;
   align-items: center;
   font-family: system-ui, sans-serif;
-  color: var(--muted);
-  margin-bottom: 6px;
-  gap: 12px;
+  color: var(--text-2);
+  margin-bottom: var(--sp-2);
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 .hunk .choice {
   display: flex;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 .ln {
   display: block;
-  padding: 1px 10px;
+  padding: 1px var(--sp-3);
   white-space: pre;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .ln.del {
   background: var(--del);
@@ -385,35 +658,203 @@ tr.dep td:first-child {
   background: var(--add);
 }
 
-@media (max-width: 760px) {
-  .window {
-    margin: 0 8px 24px;
+/* ツールチップとポップオーバー: 出入り（入り 200ms、出 100ms） */
+.tip-host,
+.pop-host {
+  position: relative;
+  display: inline-flex;
+}
+.tip,
+.popover {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  z-index: 20;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  font-size: var(--fs-s);
+  line-height: 1.5;
+  border-radius: 6px;
+  transform: translateY(var(--shift));
+  transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-out) var(--ease-out),
+    visibility 0s linear var(--dur-out);
+}
+.tip {
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--text);
+  color: var(--bg);
+}
+.tip-host[data-align="end"] .tip {
+  left: auto;
+  right: 0;
+  translate: 0 0;
+}
+.popover {
+  left: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  pointer-events: auto;
+}
+.tip-host:hover > .tip,
+.tip-host:focus-within > .tip,
+.pop-host:hover > .popover,
+.pop-host:focus-within > .popover,
+.pop-host[data-open] > .popover {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--dur-in) var(--ease-in), transform var(--dur-in) var(--ease-in),
+    visibility 0s;
+}
+
+/* 状態: 色の面に状態のアイコンを載せる */
+.status {
+  --s: var(--idle);
+  --s-bg: var(--idle-bg);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--s-bg);
+  color: var(--s);
+  transition: background-color var(--dur-in) var(--ease-in), color var(--dur-in) var(--ease-in);
+}
+.status-ok {
+  --s: var(--ok);
+  --s-bg: var(--ok-bg);
+}
+.status-warn {
+  --s: var(--warn);
+  --s-bg: var(--warn-bg);
+}
+.status-stop {
+  --s: var(--stop);
+  --s-bg: var(--stop-bg);
+}
+.status-info {
+  --s: var(--info);
+  --s-bg: var(--info-bg);
+}
+.status-idle {
+  --s: var(--idle);
+  --s-bg: var(--idle-bg);
+}
+button.status.has-note:hover {
+  background: color-mix(in srgb, var(--s) 15%, var(--s-bg));
+}
+.status .mark {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 処理の進み具合: 段階のアイコン、短いバー、割合 */
+.pline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--info);
+}
+.pbar {
+  position: relative;
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--info-bg);
+  overflow: hidden;
+}
+.pfill {
+  position: absolute;
+  inset: 0;
+  background: var(--info);
+  transform-origin: left;
+  transition: transform var(--dur-in) var(--ease-in);
+}
+.pbar[data-indeterminate] .pfill {
+  width: 40%;
+  animation: slide 1.2s ease-in-out infinite;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.pnum {
+  min-width: 3ch;
+  text-align: right;
+  font-size: var(--fs-s);
+  color: var(--text);
+}
+
+/* 注目: 見ていない所の変化に 1 度だけ目を向けさせる */
+.notice-flash {
+  animation: notice var(--dur-notice) ease-out 1;
+}
+@keyframes notice {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 35%, transparent);
   }
 }
 
-.dialog:focus {
-  outline: none;
+/* トースト */
+.toast-region {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: 30;
+  display: grid;
+  justify-items: end;
 }
-.dialog .dtitle {
+.toast {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-3);
+  max-width: min(420px, calc(100vw - 2 * var(--sp-4)));
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  animation: pop-in var(--dur-in) var(--ease-in);
+  transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-out) var(--ease-out);
 }
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+.toast-success {
+  border-left-color: var(--ok);
 }
-.error {
-  color: var(--danger);
+.toast-error {
+  border-left-color: var(--stop);
 }
-.dialog {
-  position: static;
-  border: none;
-  margin: 0;
-  color: inherit;
+.toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(var(--shift));
+}
+.toast-msg {
+  flex: 1;
 }
 
-/* カラーテーマのボタン。太陽と月を重ね、今のほうだけを回しながら出す */
+/* カラーテーマのボタン。太陽と月を重ね、今のほうだけを出す（入れ替え 200ms） */
 button.theme-toggle {
   position: relative;
 }
@@ -423,15 +864,15 @@ button.theme-toggle > span {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity var(--dur-swap) var(--ease-in), transform var(--dur-swap) var(--ease-in);
 }
 button.theme-toggle[data-icon="moon"] .theme-sun {
   opacity: 0;
-  transform: rotate(-90deg) scale(0.5);
+  transform: translateY(calc(var(--shift) * -1));
 }
 button.theme-toggle[data-icon="sun"] .theme-moon {
   opacity: 0;
-  transform: rotate(90deg) scale(0.5);
+  transform: translateY(var(--shift));
 }
 button.theme-toggle .theme-auto {
   inset: auto 3px 3px auto;
@@ -446,27 +887,51 @@ button.theme-toggle .theme-auto {
 }
 button.theme-toggle:not([data-auto]) .theme-auto {
   opacity: 0;
-  transform: scale(0.4);
 }
-/* テーマを切り替えた瞬間だけ、画面全体の色を滑らかに変える */
+/* テーマを切り替えた瞬間だけ、画面全体の色を 300ms かけて変える（視差効果を減らすときも残す） */
 :root.theme-switching,
 :root.theme-switching *:not(.theme-toggle, .theme-toggle *),
 :root.theme-switching *::before,
 :root.theme-switching *::after {
   transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease,
-    color 0.3s ease,
-    fill 0.3s ease,
-    stroke 0.3s ease,
-    outline-color 0.3s ease,
-    box-shadow 0.3s ease !important;
+    background-color var(--dur-theme) ease,
+    border-color var(--dur-theme) ease,
+    color var(--dur-theme) ease,
+    fill var(--dur-theme) ease,
+    stroke var(--dur-theme) ease,
+    outline-color var(--dur-theme) ease !important;
+}
+
+/* 視差効果を減らす: 位置と大きさを止め、色と透明度だけ残す。量の分からないバーとスピナーは止めた印にする */
+:root[data-motion="reduce"] .spinner,
+:root[data-motion="reduce"] .pbar[data-indeterminate] .pfill {
+  animation: none;
+}
+:root[data-motion="reduce"] .pbar[data-indeterminate] .pfill {
+  width: 100%;
+  opacity: 0.4;
+}
+:root[data-motion="reduce"] .spinner {
+  border-right-color: currentColor;
+  border-style: dotted;
 }
 @media (prefers-reduced-motion: reduce) {
-  button.theme-toggle > span {
-    transition: none;
+  :root:not([data-motion="full"]) .spinner,
+  :root:not([data-motion="full"]) .pbar[data-indeterminate] .pfill {
+    animation: none;
+  }
+  :root:not([data-motion="full"]) .pbar[data-indeterminate] .pfill {
+    width: 100%;
+    opacity: 0.4;
+  }
+  :root:not([data-motion="full"]) .spinner {
+    border-right-color: currentColor;
+    border-style: dotted;
   }
 }
-button.theme-toggle:hover .theme-auto {
-  background: var(--bg2);
+
+@media (max-width: 760px) {
+  .window {
+    margin: 0 var(--sp-2) var(--sp-5);
+  }
 }
