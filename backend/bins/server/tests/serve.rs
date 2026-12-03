@@ -42,7 +42,7 @@ impl Drop for Gateway {
 }
 
 fn cli(g: &Gateway) -> Command {
-    let mut c = Command::cargo_bin("end-ship-gateway").unwrap();
+    let mut c = Command::cargo_bin("end-gateway").unwrap();
     c.arg("--data-dir")
         .arg(&g.data)
         .env("END_SHIP_MODRINTH_URL", &g.modrinth)
@@ -59,7 +59,7 @@ fn start(data: &Path, modrinth: &str) -> Gateway {
         format!("listen = \"127.0.0.1:{p}\"\nadmin_listen = \"127.0.0.1:{a}\"\n"),
     )
     .unwrap();
-    let child = Command::cargo_bin("end-ship-gateway")
+    let child = Command::cargo_bin("end-gateway")
         .unwrap()
         .arg("--data-dir")
         .arg(data)
@@ -264,7 +264,7 @@ fn cli_reports_when_gateway_is_not_running() {
         ),
     )
     .unwrap();
-    let mut c = Command::cargo_bin("end-ship-gateway").unwrap();
+    let mut c = Command::cargo_bin("end-gateway").unwrap();
     let (code, _, stderr) = out(c
         .arg("--data-dir")
         .arg(tmp.path())
@@ -276,6 +276,6 @@ fn cli_reports_when_gateway_is_not_running() {
 
 #[test]
 fn bad_arguments_exit_2() {
-    let mut c = Command::cargo_bin("end-ship-gateway").unwrap();
+    let mut c = Command::cargo_bin("end-gateway").unwrap();
     assert_eq!(c.arg("frobnicate").output().unwrap().status.code(), Some(2));
 }

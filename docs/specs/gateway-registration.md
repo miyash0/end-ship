@@ -2,7 +2,7 @@
 
 ## 登録する
 
-`end-ship-gateway register <gateway-id> --dir <server-dir>`（管理画面では「サーバを登録」）
+`end-gateway register <gateway-id> --dir <server-dir>`（管理画面では「サーバを登録」）
 
 | 入力 | 必須 | 意味 |
 |---|---|---|
@@ -25,7 +25,7 @@
 
 ## バージョンの検出
 
-`end-ship-gateway detect <ID>`、または登録時に対象バージョンを省略したときに行う。MC サーバのディレクトリの `libraries/` を調べる。
+`end-gateway detect <ID>`、または登録時に対象バージョンを省略したときに行う。MC サーバのディレクトリの `libraries/` を調べる。
 
 | 調べる場所 | 分かるもの |
 |---|---|
@@ -51,7 +51,7 @@
 
 ## 登録を削除する
 
-`end-ship-gateway unregister <ID>`
+`end-gateway unregister <ID>`
 
 - CLI は確認として Gateway ID の入力を求め、一致したときだけ削除する（`-y` で省く）
 - 登録に関する記録（構成、リビジョン、token、MC サーバに置いたファイルの記録）をすべて削除する

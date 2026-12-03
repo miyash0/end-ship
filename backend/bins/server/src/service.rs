@@ -1,5 +1,5 @@
 //! OS のサービスとしての登録
-//! - Linux: systemd。システムのサービスは MC サーバと同じユーザ（--run-as）で、データは /var/lib/end-ship-gateway
+//! - Linux: systemd。システムのサービスは MC サーバと同じユーザ（--run-as）で、データは /var/lib/end-gateway
 //! - Mac: root なら LaunchDaemon（UserName 付き。ログインしていなくても動く）、そうでなければ LaunchAgent
 //! - Windows: タスク スケジューラ（起動時に開始、時間の上限なし、失敗したら再起動）
 use std::path::{Path, PathBuf};
@@ -10,10 +10,10 @@ use rust_i18n::t;
 use crate::cli::{Platform, ServiceCmd};
 use crate::{CmdResult, Exit};
 
-pub const NAME: &str = "end-ship-gateway";
+pub const NAME: &str = "end-gateway";
 const LAUNCHD_LABEL: &str = "io.github.end-ship.gateway";
 const WINDOWS_TASK: &str = "End Ship Gateway";
-pub const SYSTEM_DATA_DIR: &str = "/var/lib/end-ship-gateway";
+pub const SYSTEM_DATA_DIR: &str = "/var/lib/end-gateway";
 
 fn systemd_quote(s: &str) -> String {
     let e = s
@@ -40,7 +40,7 @@ pub fn systemd_unit(exe: &Path, data: &Path, run_as: Option<&str>, user_mode: bo
     // CLI も同じデータディレクトリを使えるよう、環境変数でも渡す
     s.push_str(&format!(
         "Environment={}\n",
-        systemd_quote(&format!("END_SHIP_GATEWAY_DATA_DIR={d}"))
+        systemd_quote(&format!("END_GATEWAY_DATA_DIR={d}"))
     ));
     s.push_str(&format!(
         "ExecStart={} --data-dir {} serve\n",
@@ -361,7 +361,7 @@ pub fn handle(cmd: ServiceCmd, data_flag: Option<PathBuf>) -> CmdResult {
                         print!("{task}");
                         return Ok(());
                     }
-                    let file = std::env::temp_dir().join("end-ship-gateway-task.xml");
+                    let file = std::env::temp_dir().join("end-gateway-task.xml");
                     // schtasks は UTF-16 の XML を読む
                     let mut bytes = vec![0xFF, 0xFE];
                     for u in task.encode_utf16() {

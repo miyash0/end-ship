@@ -7,19 +7,19 @@
 1. `REPO`（このリポジトリの `owner/repo`）と `VERSION` を指定して起動する
 
    ```sh
-   REPO=<owner>/<repo> VERSION=0.1.0 docker compose up -d
+   REPO=<owner>/<repo> VERSION=0.2.0 docker compose up -d
    ```
 
 2. 公開 URL を設定する（接続コードに入ります。設定しないと、接続コードはコンテナの待ち受けアドレスを指してしまいます）
 
    ```sh
-   docker compose exec gateway end-ship-gateway config set public_url https://mc.example.com/endship
+   docker compose exec gateway end-gateway config set public_url https://mc.example.com/endship
    ```
 
 3. MC サーバの初回の起動が終わってから（`libraries/` ができてから）、サーバを登録する。MC サーバのデータは Gateway のコンテナの `/server` に見えています
 
    ```sh
-   docker compose exec gateway end-ship-gateway register survival --dir /server --name "Survival"
+   docker compose exec gateway end-gateway register survival --dir /server --name "Survival"
    ```
 
    表示された接続コードを参加者に共有します。バージョンを検出できないときは `--mc 1.21.1 --loader fabric --loader-version <version>` を付けます。
@@ -27,7 +27,7 @@
 4. 管理画面を開く
 
    ```sh
-   docker compose exec gateway end-ship-gateway gui --no-open
+   docker compose exec gateway end-gateway gui --no-open
    ```
 
    表示された `http://127.0.0.1:25591/#t=…` をホストのブラウザで開きます。

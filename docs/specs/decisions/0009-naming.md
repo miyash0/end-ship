@@ -16,4 +16,4 @@ Minecraft にもクライアントとサーバがある。製品の 2 つのプ�
 
 ## 結果
 
-- crate は `es-client` と `es-server`、リリースの成果物は `end-ship-…` と `end-ship-gateway-…`
+- crate は `es-client` と `es-server`、リリースの成果物は `end-ship-…` と `end-gateway-…`

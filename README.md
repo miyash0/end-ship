@@ -72,27 +72,27 @@ GUI と同じ操作をコマンドでもできます（引数なしで実行す�
 
 ## サーバ管理者（15 分）
 
-1. [Releases](https://github.com/miyash0/end-ship/releases) から `end-ship-gateway-…` を取得し、MC サーバと同じマシンに置く（MC サーバと同じユーザで動かす）
+1. [Releases](https://github.com/miyash0/end-ship/releases) から `end-gateway-…` を取得し、MC サーバと同じマシンに置く（MC サーバと同じユーザで動かす）
 2. 公開 URL（End Ship から見えるアドレス）を設定して起動する
 
    ```sh
-   end-ship-gateway config set public_url https://mc.example.com/endship
-   end-ship-gateway serve
+   end-gateway config set public_url https://mc.example.com/endship
+   end-gateway serve
    ```
 
-3. サーバを登録し、表示された接続コードをプレイヤーに渡す（**1 度しか表示されません**。なくしたら `end-ship-gateway token rotate survival` で作り直す）
+3. サーバを登録し、表示された接続コードをプレイヤーに渡す（**1 度しか表示されません**。なくしたら `end-gateway token rotate survival` で作り直す）
 
    ```sh
-   end-ship-gateway register survival --dir /srv/minecraft/survival --name "Survival"
+   end-gateway register survival --dir /srv/minecraft/survival --name "Survival"
    ```
 
 4. MOD を追加し、MC サーバを再起動する
 
    | コマンド | 内容 |
    |---|---|
-   | `end-ship-gateway mod add survival sodium lithium` | 必須 MOD を追加する（Modrinth の slug・URL・ID） |
-   | `end-ship-gateway mod add survival xaeros-minimap --optional` | 任意 MOD を追加する |
-   | `end-ship-gateway mod upload survival ./my-mod.jar` | Modrinth に無い MOD を追加する |
+   | `end-gateway mod add survival sodium lithium` | 必須 MOD を追加する（Modrinth の slug・URL・ID） |
+   | `end-gateway mod add survival xaeros-minimap --optional` | 任意 MOD を追加する |
+   | `end-gateway mod upload survival ./my-mod.jar` | Modrinth に無い MOD を追加する |
 
 5. 公開 API を外に出す
 
@@ -101,11 +101,26 @@ GUI と同じ操作をコマンドでもできます（引数なしで実行す�
    | `127.0.0.1:25590` | 公開 API（End Ship が接続する） | 任意の方法で公開する（例: リバースプロキシ（HTTPS）、Tailscale Serve / Funnel、ポート開放） |
    | `127.0.0.1:25591` | 管理画面 | **公開しない** |
 
-6. 常駐させる: `sudo end-ship-gateway service install --run-as <minecraft-user>`
+6. 常駐させる: `sudo end-gateway service install --run-as <minecraft-user>`
 
-- 画面で操作する: `end-ship-gateway gui` の URL をブラウザで開く
-- すべてのコマンド: `end-ship-gateway --help`
+- 画面で操作する: `end-gateway gui` の URL をブラウザで開く
+- すべてのコマンド: `end-gateway --help`
 - Docker で動かす: [`docker/server-example/`](docker/server-example/)
+
+### 0.1 から上げるとき
+
+0.2 で実行ファイルの名前が `end-ship-gateway` から `end-gateway` に変わり、サービス名、データディレクトリ、環境変数の名前もあわせて変わりました。次の順に移してください。
+
+1. 常駐させているなら、古い実行ファイルで止めて外す: `sudo end-ship-gateway service uninstall`（入れたときに `sudo` を付けなかったなら外す）
+2. データディレクトリの名前を変える
+
+   | 場所 | 古い名前 | 新しい名前 |
+   |---|---|---|
+   | Linux のシステムのサービス | `/var/lib/end-ship-gateway` | `/var/lib/end-gateway` |
+   | それ以外 | OS のアプリケーションデータの場所の下の `end-ship-gateway`（Linux では `~/.local/share/end-ship-gateway`） | 同じ場所の下の `end-gateway` |
+
+3. 環境変数 `END_SHIP_GATEWAY_DATA_DIR` を使っているなら、`END_GATEWAY_DATA_DIR` に変える
+4. 新しい実行ファイルで常駐させ直す: `sudo end-gateway service install --run-as <minecraft-user>`
 
 ## ライセンス
 

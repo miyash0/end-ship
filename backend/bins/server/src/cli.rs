@@ -9,7 +9,7 @@ pub fn command() -> clap::Command {
 
 // 説明文は実行時に今の言語で引く（backend/locales/help.json）
 #[derive(Parser)]
-#[command(name = "end-ship-gateway", about = tr!("help.server.about"))]
+#[command(name = "end-gateway", about = tr!("help.server.about"))]
 pub struct Cli {
     #[command(flatten)]
     pub g: Global,

@@ -33,9 +33,9 @@ stage への push と、main へのプルリクエストで、`scripts/check.sh`
 
    | 成果物 | ビルドの方法 |
    |---|---|
-   | `end-ship-gateway-<version>-linux-x86_64`、`-linux-aarch64` | musl で静的リンク |
-   | `end-ship-gateway-<version>-windows-x86_64.exe` | |
-   | `end-ship-gateway-<version>-macos-universal` | Apple Silicon 用と Intel 用をまとめる |
+   | `end-gateway-<version>-linux-x86_64`、`-linux-aarch64` | musl で静的リンク |
+   | `end-gateway-<version>-windows-x86_64.exe` | |
+   | `end-gateway-<version>-macos-universal` | Apple Silicon 用と Intel 用をまとめる |
    | `end-ship-<version>-windows-x86_64.exe` | `tauri build --no-bundle` |
    | `end-ship-<version>-macos-universal.app.zip` | `tauri build --target universal-apple-darwin` |
    | `end-ship-<version>-linux-x86_64.AppImage` | `tauri build --bundles appimage`（Ubuntu 22.04 でビルドする） |

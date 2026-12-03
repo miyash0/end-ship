@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "end-ship-gateway"
+name = "end-gateway"
 path = "src/main.rs"
 
 [dependencies]

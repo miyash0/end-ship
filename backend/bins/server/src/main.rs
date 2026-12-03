@@ -1,4 +1,4 @@
-//! end-ship-gateway: `serve` で常駐し、その他のサブコマンドは管理 API を呼ぶ。
+//! end-gateway: `serve` で常駐し、その他のサブコマンドは管理 API を呼ぶ。
 
 /// 今の言語で翻訳を引き、clap の説明文に使える String にする
 macro_rules! tr {

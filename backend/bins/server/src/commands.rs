@@ -28,7 +28,7 @@ pub async fn run(cli: Cli) -> CmdResult {
             clap_complete::generate(
                 shell,
                 &mut crate::cli::command(),
-                "end-ship-gateway",
+                "end-gateway",
                 &mut std::io::stdout(),
             );
             Ok(())

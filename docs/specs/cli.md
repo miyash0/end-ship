@@ -65,7 +65,7 @@
 
 `<item>` は項目の ID、Modrinth の project ID、項目の名前で指定する。
 
-## Gateway（`end-ship-gateway`）
+## Gateway（`end-gateway`）
 
 | コマンド | 内容 |
 |---|---|

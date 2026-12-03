@@ -3,7 +3,7 @@ use assert_cmd::Command;
 #[test]
 fn service_install_print_shows_a_systemd_unit() {
     let t = tempfile::tempdir().unwrap();
-    let out = Command::cargo_bin("end-ship-gateway")
+    let out = Command::cargo_bin("end-gateway")
         .unwrap()
         .args(["--data-dir"])
         .arg(t.path().join("my data"))
@@ -38,7 +38,7 @@ fn service_install_print_shows_a_systemd_unit() {
 
 #[test]
 fn service_install_print_for_launchd_and_windows() {
-    let out = Command::cargo_bin("end-ship-gateway")
+    let out = Command::cargo_bin("end-gateway")
         .unwrap()
         .args([
             "--data-dir",
@@ -58,7 +58,7 @@ fn service_install_print_for_launchd_and_windows() {
             && s.contains("<string>/d</string>"),
         "{s}"
     );
-    let out = Command::cargo_bin("end-ship-gateway")
+    let out = Command::cargo_bin("end-gateway")
         .unwrap()
         .args([
             "--data-dir",
@@ -77,7 +77,7 @@ fn service_install_print_for_launchd_and_windows() {
 
 #[test]
 fn system_unit_pins_the_data_dir_and_escapes_dollars() {
-    let out = Command::cargo_bin("end-ship-gateway")
+    let out = Command::cargo_bin("end-gateway")
         .unwrap()
         .args([
             "--data-dir",
@@ -94,7 +94,7 @@ fn system_unit_pins_the_data_dir_and_escapes_dollars() {
         .unwrap();
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(
-        s.contains("Environment=\"END_SHIP_GATEWAY_DATA_DIR=/srv/$$gw\""),
+        s.contains("Environment=\"END_GATEWAY_DATA_DIR=/srv/$$gw\""),
         "{s}"
     );
     assert!(s.contains("--data-dir \"/srv/$$gw\""), "{s}");
@@ -102,7 +102,7 @@ fn system_unit_pins_the_data_dir_and_escapes_dollars() {
 
 #[test]
 fn windows_task_has_no_time_limit_and_restarts() {
-    let out = Command::cargo_bin("end-ship-gateway")
+    let out = Command::cargo_bin("end-gateway")
         .unwrap()
         .args([
             "--data-dir",
@@ -130,7 +130,7 @@ fn windows_task_has_no_time_limit_and_restarts() {
 
 #[test]
 fn macos_system_install_is_a_launch_daemon_with_a_user() {
-    let out = Command::cargo_bin("end-ship-gateway")
+    let out = Command::cargo_bin("end-gateway")
         .unwrap()
         .args([
             "--data-dir",

@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub const ENV_DATA_DIR: &str = "END_SHIP_GATEWAY_DATA_DIR";
+pub const ENV_DATA_DIR: &str = "END_GATEWAY_DATA_DIR";
 
 /// Gateway のデータディレクトリ。
 #[derive(Debug, Clone)]
@@ -22,7 +22,7 @@ impl DataDir {
                 directories::BaseDirs::new()
                     .map(|b| b.data_dir().to_path_buf())
                     .unwrap_or_else(|| PathBuf::from("."))
-                    .join("end-ship-gateway")
+                    .join("end-gateway")
             });
         let root = std::path::absolute(&root).unwrap_or(root);
         DataDir { root }

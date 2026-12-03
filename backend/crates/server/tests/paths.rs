@@ -6,11 +6,11 @@ fn flag_wins_over_env() {
     let a = tempfile::tempdir().unwrap();
     let b = tempfile::tempdir().unwrap();
     // 環境変数はこのテストの中でだけ使う
-    unsafe { std::env::set_var("END_SHIP_GATEWAY_DATA_DIR", b.path()) };
+    unsafe { std::env::set_var("END_GATEWAY_DATA_DIR", b.path()) };
     assert_eq!(DataDir::resolve(Some(a.path().into())).root(), a.path());
     assert_eq!(DataDir::resolve(None).root(), b.path());
-    unsafe { std::env::remove_var("END_SHIP_GATEWAY_DATA_DIR") };
-    assert!(DataDir::resolve(None).root().ends_with("end-ship-gateway"));
+    unsafe { std::env::remove_var("END_GATEWAY_DATA_DIR") };
+    assert!(DataDir::resolve(None).root().ends_with("end-gateway"));
 }
 
 #[test]
