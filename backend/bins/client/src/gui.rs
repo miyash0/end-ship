@@ -724,18 +724,7 @@ async fn open_folder(g: tauri::State<'_, Arc<Gui>>, key: String, user: bool) -> 
         es_client::state::game_dir(&inst)
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let opener = if cfg!(windows) {
-        "explorer"
-    } else if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    std::process::Command::new(opener)
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
+    es_client::host::open_folder(&dir).map_err(|e| e.to_string())
 }
 
 pub fn run(data_dir: Option<std::path::PathBuf>) {

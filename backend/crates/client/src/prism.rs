@@ -2,7 +2,7 @@
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use es_core::{Loader, Target};
 use futures::StreamExt;
@@ -282,7 +282,7 @@ impl PrismBackend {
 
 impl LaunchBackend for PrismBackend {
     fn launch(&self, instance_id: &str, server: Option<&str>) -> Result<()> {
-        let mut c = Command::new(&self.install.exe);
+        let mut c = crate::host::command(&self.install.exe);
         c.arg("--dir")
             .arg(&self.install.dir)
             .arg("--launch")

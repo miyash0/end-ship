@@ -440,14 +440,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             let p = c.find(gw.as_deref()).await.ex()?;
             let dir = es_client::state::game_dir(&c.data().instance(&p.instance_id));
             std::fs::create_dir_all(&dir)?;
-            let opener = if cfg!(windows) {
-                "explorer"
-            } else if cfg!(target_os = "macos") {
-                "open"
-            } else {
-                "xdg-open"
-            };
-            std::process::Command::new(opener).arg(&dir).spawn()?;
+            es_client::host::open_folder(&dir)?;
             if !g.quiet {
                 println!("{}", dir.display());
             }
