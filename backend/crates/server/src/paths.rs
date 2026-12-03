@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 pub const ENV_DATA_DIR: &str = "END_SHIP_GATEWAY_DATA_DIR";
 
-/// Gateway のデータディレクトリ（data-model 10.3）。
+/// Gateway のデータディレクトリ。
 #[derive(Debug, Clone)]
 pub struct DataDir {
     root: PathBuf,

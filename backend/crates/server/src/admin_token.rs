@@ -1,4 +1,4 @@
-//! 管理用トークン（gateway-admin-ui 4.3）。データディレクトリに 0600 で保存する。
+//! 管理用トークン。データディレクトリに 0600 で保存する。
 use std::io::{self, Write};
 
 use base64::Engine;
@@ -37,7 +37,7 @@ pub fn load_or_create(data: &DataDir) -> io::Result<String> {
     Ok(token)
 }
 
-/// 既にあるトークンを読むだけ（CLI 用）。
+/// 既にあるトークンを読むだけ。
 pub fn read(data: &DataDir) -> io::Result<String> {
     Ok(std::fs::read_to_string(data.admin_token())?
         .trim()

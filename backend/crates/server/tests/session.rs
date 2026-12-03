@@ -41,7 +41,6 @@ async fn exchange(r: &axum::Router, token: &str) -> (StatusCode, Option<String>)
 async fn gui_token_is_one_time_and_gives_a_cookie() {
     let env = setup().await;
     let r = es_server::http::admin_router(env.app.clone());
-    // 一時トークンの発行には管理用トークンが要る
     let (s, _, _) = send(
         &r,
         req("POST", "/admin/api/v1/gui-token")

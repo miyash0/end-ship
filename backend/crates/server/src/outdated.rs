@@ -1,4 +1,4 @@
-//! MOD の更新の確認（config-change 3.2）
+//! MOD の更新の確認
 use es_api::admin::OutdatedItem;
 use es_core::{ModSource, query_loaders};
 

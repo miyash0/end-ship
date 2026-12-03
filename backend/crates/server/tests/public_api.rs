@@ -138,7 +138,6 @@ async fn profile_manifest_and_disabled() {
     assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "gateway_disabled");
     assert_eq!(body["message"], "maintenance");
-    // token が違えば無効であることも分からない
     assert_eq!(
         get(&r, "/api/v1/gateways/a/manifest", Some("es_x")).await.0,
         StatusCode::UNAUTHORIZED

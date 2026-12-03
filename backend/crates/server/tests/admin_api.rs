@@ -253,7 +253,6 @@ async fn connection_code_follows_listen_override() {
         .set_listen_override("127.0.0.1:25600".parse().unwrap());
     let code = register(&env, "a").await;
     assert!(code.starts_with("endship://127.0.0.1:25600/a?"), "{code}");
-    // 設定ファイルの値は変えない
     assert_eq!(env.app.config_response().listen, "127.0.0.1:25590");
 }
 

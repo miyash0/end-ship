@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::DbResult;
 
-/// アップロードされた jar やファイルの実体（data-model 7 章）
+/// アップロードされた jar やファイルの実体
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomFileRow {
     pub sha512: String,

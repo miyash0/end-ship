@@ -49,7 +49,6 @@ async fn outdated_lists_newer_versions_and_update_applies_only_selected() {
         vec![("beta", "2.0.0", "2.1.0"), ("delta", "4.0.0", "5.0.0")]
     );
 
-    // 何か別の変更をしても、勝手には上がらない
     env.app
         .change(
             "s",

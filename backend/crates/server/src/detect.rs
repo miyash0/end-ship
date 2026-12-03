@@ -1,4 +1,4 @@
-//! サーバのディレクトリから MC と Loader のバージョンを検出する（version-detection 3.1）。
+//! サーバのディレクトリから MC と Loader のバージョンを検出する。
 use std::cmp::Ordering;
 use std::path::Path;
 
