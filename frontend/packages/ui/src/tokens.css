@@ -1,17 +1,17 @@
-/* 色と文字サイズのトークン */
+/* 色と文字サイズのトークン。色はジ・エンド（エンドストーン、プルパー、エンドの空）から取る */
 :root {
   --fs-l: 20px;
   --fs-m: 14px;
   --fs-s: 12px;
-  --bg: #ffffff;
-  --bg2: #f6f6f5;
-  --text: #1c1c1e;
-  --muted: #6b6b70;
-  --faint: #a3a3a8;
-  --line: #e2e2e0;
-  --accent: #2f6bd8;
+  --bg: #fbf9f0;
+  --bg2: #f3f0df;
+  --text: #21172a;
+  --muted: #6b6075;
+  --faint: #a59cad;
+  --line: #e3dfcb;
+  --accent: #7e4f8a;
   --accent-text: #ffffff;
-  --accent-soft: #eaf0fc;
+  --accent-soft: #f1e7f3;
   --warn: #a15c00;
   --danger: #c0392b;
   --ok: #1f7a45;
@@ -20,15 +20,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1b1b1d;
-    --bg2: #232326;
-    --text: #ececee;
-    --muted: #9a9aa2;
-    --faint: #66666d;
-    --line: #3a3a3e;
-    --accent: #7ea2ff;
-    --accent-text: #0f1530;
-    --accent-soft: #232c45;
+    --bg: #17111d;
+    --bg2: #211a29;
+    --text: #eee8f2;
+    --muted: #a69cb1;
+    --faint: #6c6277;
+    --line: #382e43;
+    --accent: #cfa6d6;
+    --accent-text: #1b1222;
+    --accent-soft: #33263b;
     --warn: #f0b35a;
     --danger: #ff7b6b;
     --ok: #6fd39b;
@@ -37,15 +37,15 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #1b1b1d;
-  --bg2: #232326;
-  --text: #ececee;
-  --muted: #9a9aa2;
-  --faint: #66666d;
-  --line: #3a3a3e;
-  --accent: #7ea2ff;
-  --accent-text: #0f1530;
-  --accent-soft: #232c45;
+  --bg: #17111d;
+  --bg2: #211a29;
+  --text: #eee8f2;
+  --muted: #a69cb1;
+  --faint: #6c6277;
+  --line: #382e43;
+  --accent: #cfa6d6;
+  --accent-text: #1b1222;
+  --accent-soft: #33263b;
   --warn: #f0b35a;
   --danger: #ff7b6b;
   --ok: #6fd39b;
