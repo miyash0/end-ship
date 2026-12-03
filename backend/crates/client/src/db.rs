@@ -1,4 +1,4 @@
-//! プロファイルの DB（data-model 9.1）
+//! プロファイルの DB
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -294,7 +294,7 @@ pub mod settings {
         )
     }
 
-    /// DB を開かずに 1 つの設定を読む（CLI の引数を解釈する前に言語を決めるため）。
+    /// DB を開かずに 1 つの設定を読む。
     /// DB が無い・読めないときは None
     pub fn read(path: &Path, key: &str) -> Option<String> {
         if !path.exists() {

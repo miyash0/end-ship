@@ -73,7 +73,6 @@ async fn download_verifies_hash_and_keeps_token_off_cdn() {
         "no temp files left"
     );
 
-    // Gateway が配るファイルには token を付ける
     g.state
         .lock()
         .unwrap()

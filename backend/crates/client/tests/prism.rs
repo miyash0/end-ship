@@ -110,7 +110,6 @@ async fn fetch_verify_and_reuse() {
         "same version is not fetched again"
     );
 
-    // 版が変わると取り直し、インスタンスは残す
     let newer = pin(&format!("{base}/prism.tar.gz"), &sha256(&archive), "2");
     prism::ensure_prism(&data, &http, &newer, &|_, _| {})
         .await

@@ -1,4 +1,4 @@
-//! token の保存先（gateway-api-and-auth 4.4）。OS の資格情報ストア、使えなければ 0600 のファイル。
+//! token の保存先。OS の資格情報ストア、使えなければ 0600 のファイル。
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;

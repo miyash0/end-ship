@@ -1,4 +1,4 @@
-//! ユーザ MOD の干渉・依存チェック（mod-source-and-launch 5.6）
+//! ユーザ MOD の干渉・依存チェック
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 

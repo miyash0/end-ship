@@ -1,4 +1,4 @@
-# End Ship が自動取得する Prism Launcher（mod-source-and-launch 5.1）。
+# End Ship が自動取得する Prism Launcher。
 # 版を上げるときは https://github.com/PrismLauncher/PrismLauncher/releases の sha256 と合わせて更新する。
 version = "11.1.1"
 

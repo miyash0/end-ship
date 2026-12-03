@@ -1,4 +1,4 @@
-//! MOD の同期（mod-source-and-launch 5.5、5.7）
+//! MOD の同期
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -26,7 +26,7 @@ pub struct SyncPlan {
     /// 同期後の Gateway 管理の MOD の合計サイズ
     pub total_bytes: u64,
     pub changes: Changes,
-    /// 配布ファイルの扱い（file-sync 4.3）
+    /// 配布ファイルの扱い
     pub files: Vec<(es_core::Item, FileAction)>,
 }
 
@@ -55,7 +55,7 @@ impl FileAction {
     }
 }
 
-/// file-sync 4.3 の判定
+/// 配布ファイルの扱いを決める
 fn decide(i: &es_core::Item, st: &State, instance: &Path) -> FileAction {
     let abs = state::game_dir(instance).join(&i.path);
     // フォルダなどファイルでないものがあれば触らない
@@ -283,7 +283,7 @@ fn sha512_of(path: &Path) -> std::io::Result<String> {
 }
 
 /// 取得 → user/ への移動 → 不要分の削除 → mods/ の組み立て → state.json の保存
-#[allow(clippy::too_many_arguments)] // 同期に要る入力をそのまま受け取る（まとめる型を作るほどではない）
+#[allow(clippy::too_many_arguments)]
 pub async fn apply(
     plan: &SyncPlan,
     m: &Manifest,
@@ -581,7 +581,7 @@ pub fn assemble(
     Ok(st)
 }
 
-/// 前回同期したリビジョンからの変更の数（config-change 3.6）。何も取らずに数える。
+/// 前回同期したリビジョンからの変更の数。何も取らずに数える。
 pub fn changes_since(
     m: &Manifest,
     selected: &BTreeSet<ItemId>,

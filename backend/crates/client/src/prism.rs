@@ -1,4 +1,4 @@
-//! Prism Launcher の取得とインスタンス（mod-source-and-launch 5.1）
+//! Prism Launcher の取得とインスタンス
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -264,10 +264,9 @@ pub fn write_instance(instance: &Path, name: &str, target: &Target) -> Result<()
     Ok(())
 }
 
-/// 起動方式（将来、既存の Prism / MultiMC を使う方式を足せるようにする）
+/// 起動方式
 pub trait LaunchBackend: Send + Sync {
     fn launch(&self, instance_id: &str, server: Option<&str>) -> Result<()>;
-    /// そのインスタンスのゲームが動いているか
     fn is_running(&self, instance_dir: &Path) -> bool;
 }
 

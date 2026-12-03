@@ -1,4 +1,4 @@
-//! launch の流れ（mod-source-and-launch 5.7）
+//! launch の流れ
 use std::collections::{BTreeMap, BTreeSet};
 
 use es_api::public::GatewayProfile;
@@ -20,7 +20,6 @@ pub struct LaunchOptions {
     pub no_sync: bool,
 }
 
-/// 状態の確認で Gateway から取ったもの
 /// ユーザ MOD の照合結果の 1 件（`.end-ship/modrinth-lookup.json`）
 #[derive(serde::Serialize, serde::Deserialize)]
 struct LookupEntry {
@@ -255,7 +254,7 @@ impl Client {
                     synced: true,
                 })
             }
-            // 接続できないときだけ前回の状態で起動する。無効・token 無効では起動しない（data-model 8.1）
+            // 接続できないときだけ前回の状態で起動する。無効・token 無効では起動しない
             Err(Error::Gateway(GatewayError::Unreachable(_))) => {
                 self.start(&profile, backend).await?;
                 Ok(LaunchOutcome {
@@ -373,10 +372,10 @@ impl Client {
             return Err(Error::GameRunning);
         }
         let Some(m) = sync::load_manifest(&inst)? else {
-            // まだ同期していない: 一覧に出せるよう記録だけ合わせる（確認は同期のときに行う）
+            // まだ同期していない: 一覧に出せるよう記録だけ合わせる
             let mut st = State::load(&inst)?;
             sync::refresh_user(&mut st, &crate::state::user_dir(&inst))?;
-            // 自分で無効にした印だけは、一覧の数にすぐ反映する（自動の判定は同期のときに行う）
+            // 自分で無効にした印だけは、一覧の数にすぐ反映する
             for u in st.user.values_mut() {
                 u.enabled = !u.disabled_by_user;
             }
@@ -447,7 +446,7 @@ impl Client {
     }
 }
 
-/// 構成の変更の 1 件（GUI の「構成の変更」に出す）
+/// 構成の変更の 1 件
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ChangeEntry {
     /// added / updated / removed
@@ -577,7 +576,7 @@ impl Client {
         Ok(out)
     }
 
-    /// 選んだ内容で書き、base を Gateway の新しい版にする（file-sync 4.4）
+    /// 選んだ内容で書き、base を Gateway の新しい版にする
     pub async fn resolve(&self, key: &str, item_id: &es_core::ItemId, r: Resolution) -> Result<()> {
         let p = self.find(Some(key)).await?;
         let inst = self.data().instance(&p.instance_id);

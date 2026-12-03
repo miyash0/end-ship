@@ -89,7 +89,6 @@ async fn disabled_gateway_does_not_launch_even_offline_fallback() {
 async fn unreachable_gateway_launches_last_synced_state() {
     let (g, _t, c, key) = setup().await;
     let r = Recorder::default();
-    // 一度も同期していなければ起動できない
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()
@@ -184,7 +183,6 @@ async fn offline_launch_is_refused_after_the_gateway_said_disabled() {
         matches!(e, Error::Gateway(es_client::gateway::GatewayError::Disabled(m)) if m == "停止中")
     );
     assert_eq!(r.launched.lock().unwrap().len(), 1);
-    // 有効に戻れば、また起動できる
     g.state.lock().unwrap().disabled = None;
     c.launch(&key, LaunchOptions::default(), &r, &|_| {})
         .await

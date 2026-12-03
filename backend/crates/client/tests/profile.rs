@@ -231,7 +231,6 @@ async fn update_rejects_unreachable_unless_unverified() {
     assert_eq!(c.find(Some(&key)).await.unwrap().base_url, g.base);
     c.update_profile(&key, url(&dead), false).await.unwrap();
     assert_eq!(c.find(Some(&key)).await.unwrap().base_url, dead);
-    // token は元のまま。URL を戻せばそのまま使える
     c.update_profile(&key, url(&g.base), false).await.unwrap();
     assert!(works(&c, &key).await);
 }
@@ -250,7 +249,6 @@ async fn update_rejects_wrong_token_and_keeps_old() {
         Err(Error::Gateway(GatewayError::Unauthorized))
     ));
     assert!(works(&c, &key).await);
-    // 空白だけの token は「変えない」
     let blank = ProfileUpdate {
         token: Some("  ".into()),
         ..Default::default()
@@ -387,7 +385,6 @@ async fn unchanged_url_with_a_new_name_does_not_need_the_gateway() {
     let (c, key) = added(&g, &t).await;
     let dead = dead_url();
     c.update_profile(&key, url(&dead), false).await.unwrap();
-    // GUI は URL も一緒に送る。URL が変わっていなければ確かめない
     let u = ProfileUpdate {
         base_url: Some(format!("{dead}/")),
         name: Some("自分の名前".into()),
