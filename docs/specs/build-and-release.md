@@ -28,7 +28,7 @@ stage への push と、main へのプルリクエストで、`scripts/check.sh`
 
 `v` で始まるタグの push、または手動の実行（公開するタグを指定）で動く。
 
-1. タグ（`v` を除いたもの）と `backend/Cargo.toml` の `workspace.package.version` が一致するか確かめる
+1. タグ（`v` を除いたもの）と `backend/Cargo.toml` の `workspace.package.version` が一致するか確かめる。あわせて、そのタグのリリースが公開済みなら止める（成果物が差し替わり、中身とハッシュが変わるため）。前のランが公開の前に失敗して残した draft は、そのまま使い直す
 2. Gateway と End Ship を OS ごとにビルドする
 
    | 成果物 | ビルドの方法 |
