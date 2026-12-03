@@ -63,14 +63,12 @@ fn locale_is_saved_in_config_without_a_running_gateway() {
         String::from_utf8_lossy(&o.stdout),
         "Language: auto (using en)\n"
     );
-    // Gateway が止まっていても設定ファイルに書く
     let o = gateway(d, "en_US.UTF-8", &["locale", "ja"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let config = std::fs::read_to_string(d.join("config.toml")).unwrap();
     assert!(config.contains("locale = \"ja\""), "{config}");
     let help = gateway(d, "en_US.UTF-8", &["--help"]);
     assert!(String::from_utf8_lossy(&help.stdout).contains("使い方:"));
-    // config set でも変えられる
     let o = gateway(d, "ja_JP.UTF-8", &["config", "set", "locale", "en"]);
     assert!(o.status.success());
     let help = gateway(d, "ja_JP.UTF-8", &["--help"]);

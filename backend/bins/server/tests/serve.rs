@@ -128,7 +128,6 @@ async fn register_add_and_list_through_the_admin_api() {
     assert_eq!(code, 0, "{stdout}{stderr}");
     assert!(stdout.contains("endship://127.0.0.1:"), "{stdout}");
 
-    // 端末が無く -y も無ければ、確認できないので 3
     let (code, _, stderr) = out(cli(&g).args(["mod", "add", "s", "delta"]));
     assert_eq!(code, 3, "{stderr}");
     assert!(!server.join("mods/DDDD-4.0.0.jar").exists());
@@ -167,7 +166,6 @@ async fn register_add_and_list_through_the_admin_api() {
         serde_json::from_str::<serde_json::Value>(&stdout).unwrap()["files"][0]["file"],
         "hand.jar"
     );
-    // 見つからないファイルの扱いを決めなければ取り込まず 3
     let (code, _, _) = out(cli(&g).args(["untracked", "import", "s", "-y"]));
     assert_eq!(code, 3);
     let (code, _, stderr) =
