@@ -132,7 +132,7 @@ impl Client {
         Ok(())
     }
 
-    /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない（data-model 8.1）
+    /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない
     async fn remember(&self, key: &str, r: &std::result::Result<(), GatewayError>) -> Result<()> {
         let v = match r {
             Ok(()) => "ok".to_string(),
