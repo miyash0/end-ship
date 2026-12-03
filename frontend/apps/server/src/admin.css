@@ -141,7 +141,7 @@ button.link {
   border: none;
   background: none;
   padding: 0;
-  color: var(--accent);
+  color: var(--toggle-on);
   font: inherit;
   cursor: pointer;
 }
