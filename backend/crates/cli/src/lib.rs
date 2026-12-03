@@ -9,8 +9,7 @@ use rust_i18n::t;
 
 rust_i18n::i18n!("../../locales", fallback = "en");
 
-/// 実行環境の言語タグ。POSIX の慣習どおり LC_ALL ＞ LC_MESSAGES ＞ LANG の順に見て、
-/// どれも無ければ OS の設定（Windows と macOS では環境変数が無いことが多い）
+/// 実行環境の言語タグ。LC_ALL、LC_MESSAGES、LANG の順に見て、どれも無ければ OS の設定
 pub fn detect() -> Option<String> {
     for k in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(v) = std::env::var(k)
@@ -29,7 +28,7 @@ pub fn apply(pref: Locale) -> Language {
     lang
 }
 
-/// 引数を解釈する前に `--data-dir` の値を取り出す（言語の設定がデータディレクトリにあるため）
+/// 引数を解釈する前に `--data-dir` の値を取り出す
 pub fn data_dir_arg(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf> {
     let mut it = args.into_iter().skip(1);
     while let Some(a) = it.next() {
@@ -205,7 +204,6 @@ mod tests {
         );
         assert_eq!(data_dir_arg(args(&["x", "list"])), None);
         assert_eq!(data_dir_arg(args(&["x", "--", "--data-dir", "/d"])), None);
-        // 値に使われた文字列は見ない
         assert_eq!(data_dir_arg(args(&["--data-dir"])), None);
     }
 
@@ -241,7 +239,6 @@ mod tests {
         assert!(root.contains("コマンド:"), "{root}");
         assert!(root.contains("ヘルプを表示する"), "{root}");
         assert!(!root.contains("Print"), "{root}");
-        // 定義したコマンドでは、共通のオプションも普通のオプションとして並べる
         assert!(!root.contains("共通のオプション"), "{root}");
         let add = help(&mut cmd, &["add"]);
         assert!(add.contains("引数:"), "{add}");
@@ -282,7 +279,6 @@ mod locale_files {
             .collect()
     }
 
-    /// すべてのキーに en と ja があり、差し込む値が同じ
     #[test]
     fn every_key_has_both_languages() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
