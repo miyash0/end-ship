@@ -1,3 +1,22 @@
+/* 管理画面の強調色は、エンドゲートウェイのポータルの青緑 */
+:root {
+  --accent: #14726e;
+  --accent-text: #ffffff;
+  --accent-soft: #e2f2ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: #5ed6cb;
+    --accent-text: #0c1f1e;
+    --accent-soft: #173331;
+  }
+}
+:root[data-theme="dark"] {
+  --accent: #5ed6cb;
+  --accent-text: #0c1f1e;
+  --accent-soft: #173331;
+}
+
 /* 管理画面の配置 */
 .wrap {
   min-height: 100vh;
