@@ -52,7 +52,7 @@ End Ship と Gateway は、ビルド時に埋め込んだリリースの API（`
 | 場所 | 知らせ方 |
 |---|---|
 | End Ship の GUI | 一覧の上に版と URL を表示する |
-| `end-ship version`、`end-ship-gateway version` | 版のあとに表示する |
+| `end-ship version`、`end-gateway version` | 版のあとに表示する |
 | 管理画面 | `serve` の起動時に確認した結果を表示する |
 
 問い合わせに失敗しても、それぞれの操作はそのまま続ける。
