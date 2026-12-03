@@ -27,6 +27,8 @@ pub struct FakeState {
     pub display_name: Option<String>,
     /// プロファイルが返す Gateway ID（None なら「survival」）
     pub profile_gateway_id: Option<String>,
+    /// プロファイルが返す MC サーバのアドレス（None なら「mc.example.com」）
+    pub server_address: Option<Option<String>>,
 }
 
 pub struct FakeGateway {
@@ -107,7 +109,8 @@ impl FakeGateway {
                     let rev = s.manifest.as_ref().map(|m| m.revision).unwrap_or(1);
                     let name = s.display_name.clone().unwrap_or_else(|| "みんなのサバイバル".into());
                     let gid = s.profile_gateway_id.clone().unwrap_or_else(|| "survival".into());
-                    Json(serde_json::json!({"gateway_id":gid,"display_name":name,"target":target(),"server_address":"mc.example.com","revision":rev}))
+                    let addr = s.server_address.clone().unwrap_or_else(|| Some("mc.example.com".into()));
+                    Json(serde_json::json!({"gateway_id":gid,"display_name":name,"target":target(),"server_address":addr,"revision":rev}))
                         .into_response()
                 }),
             )
