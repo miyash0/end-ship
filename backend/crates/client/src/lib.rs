@@ -5,6 +5,7 @@ pub mod db;
 pub mod diff;
 pub mod error;
 pub mod gateway;
+pub mod host;
 pub mod launch;
 pub mod mods;
 pub mod paths;
