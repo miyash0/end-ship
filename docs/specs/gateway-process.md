@@ -62,7 +62,7 @@
 2. 一時トークンは 300 秒有効で、1 回だけセッションに交換できる
 3. セッションは cookie（`HttpOnly`、`SameSite=Strict`）で持つ
 
-ログインすると、画面の右上のプルダウンで表示の言語（自動・日本語・English）を選べる。設定は `config.toml` の `locale` に保存する。その右のボタンでカラーテーマを切り替える（[end-ship-ui.md](end-ship-ui.md#カラーテーマ)。ブラウザごとに保存する）。
+画面は [gateway-ui.md](gateway-ui.md)。表示の言語は設定のモーダルで選び、`config.toml` の `locale` に保存する。カラーテーマはブラウザごとに保存する（[ui.md](ui.md#設定)）。
 
 ## 管理 API の受け付け条件
 

@@ -17,7 +17,7 @@
 
 ## 管理外のファイル
 
-`end-gateway untracked list <ID>`（管理画面では MOD の一覧の上に表示する）
+`end-gateway untracked list <ID>`（管理画面では MOD のモーダルの一覧の上に件数を出す。[gateway-ui.md](gateway-ui.md#mod)）
 
 `mods/` の中の `.jar` で終わるファイル（`.` で始まる名前を除く）を、記録と比べて次のように分ける。
 
