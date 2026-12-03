@@ -30,6 +30,9 @@ tracing-appender.workspace = true
 rust-embed = "8"
 directories.workspace = true
 
+[build-dependencies]
+winresource = "0.1.34"
+
 [dev-dependencies]
 assert_cmd.workspace = true
 axum.workspace = true

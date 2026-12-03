@@ -1,4 +1,4 @@
-# End Ship
+# <img src="assets/icons/end-ship/icon.svg" width="40" alt="" align="top"> End Ship
 
 [![CI](https://github.com/miyash0/end-ship/actions/workflows/ci.yml/badge.svg?branch=stage)](https://github.com/miyash0/end-ship/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/miyash0/end-ship?include_prereleases&label=release)](https://github.com/miyash0/end-ship/releases)

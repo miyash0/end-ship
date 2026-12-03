@@ -24,6 +24,7 @@ scripts/dev.sh scripts/check.sh    # CI と同じ確認（lint、型、テスト
   ```
   成果物は `backend/target/release/end-ship` です（`--no-bundle` を外すと AppImage も `backend/target/release/bundle/appimage/` に作ります）
 - 利用者に見せる文は翻訳ファイルに英語と日本語で書きます。バックエンドは `backend/locales/*.json`（1 つのキーに `en` と `ja` を並べる）、フロントエンドは `frontend/packages/i18n/locales/{en,ja}/`。英語の文を正とし、日本語は同じ意味にします（[0010](specs/decisions/0010-languages.md)）
+- アイコンは `assets/icons/` に置きます。元画像は `end-ship/icon.svg`（End Ship）と `end-gateway/icon.svg`（管理画面の favicon と Windows の `end-gateway.exe`）で、変えたら `scripts/dev.sh scripts/icons.sh` で各大きさと形式を作り直し、生成物もコミットしてください
 - `backend/crates/api` の型を変えたら `cargo xtask gen-types`（`backend/` で）を実行し、生成物もコミットしてください
 
 ## 画面の確認（Playwright）
