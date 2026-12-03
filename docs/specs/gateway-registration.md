@@ -2,7 +2,7 @@
 
 ## 登録する
 
-`end-gateway register <gateway-id> --dir <server-dir>`（管理画面では「サーバを登録」）
+`end-gateway register <gateway-id> --dir <server-dir>`（管理画面では「サーバの登録」。[gateway-ui.md](gateway-ui.md#サーバの登録)）
 
 | 入力 | 必須 | 意味 |
 |---|---|---|
