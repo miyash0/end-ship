@@ -203,7 +203,7 @@ async fn offline_launch_is_refused_after_the_gateway_said_disabled() {
 }
 
 #[tokio::test]
-async fn status_refreshes_server_name_only() {
+async fn status_refreshes_server_name_and_address() {
     let g = FakeGateway::start().await;
     g.set_manifest(1, vec![]);
     let t = tempfile::tempdir().unwrap();
@@ -217,10 +217,15 @@ async fn status_refreshes_server_name_only() {
         .unwrap()
         .profile
         .key;
-    g.state.lock().unwrap().display_name = Some("新しい名前".into());
+    {
+        let mut s = g.state.lock().unwrap();
+        s.display_name = Some("新しい名前".into());
+        s.server_address = Some(Some("new.example.com".into()));
+    }
     c.status(&key).await.unwrap();
     let p = c.find(Some(&key)).await.unwrap();
     assert_eq!(p.server_name, "新しい名前");
+    assert_eq!(p.server_address.as_deref(), Some("new.example.com"));
     assert_eq!(p.custom_name.as_deref(), Some("自分の名前"));
     assert_eq!(p.name(), "自分の名前");
 }
@@ -238,13 +243,87 @@ async fn edits_during_a_sync_are_kept() {
         ..Default::default()
     };
     c.update_profile(&key, edit, false).await.unwrap();
-    g.state.lock().unwrap().display_name = Some("新しい名前".into());
-    let prepared = es_client::launch::Prepared {
-        remote: c.gateway(&p).await.unwrap().profile().await.unwrap(),
-        ..prepared
-    };
     c.apply(&prepared, &|_| {}).await.unwrap();
     let p = c.find(Some(&key)).await.unwrap();
     assert_eq!(p.custom_name.as_deref(), Some("自分の名前"));
+}
+
+#[tokio::test]
+async fn prepare_refreshes_server_address_without_sync() {
+    let (g, _t, c, key) = setup().await;
+    let r = Recorder::default();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    {
+        let mut s = g.state.lock().unwrap();
+        s.server_address = Some(Some("new.example.com".into()));
+        s.display_name = Some("新しい名前".into());
+    }
+    let p = c.find(Some(&key)).await.unwrap();
+    let prepared = c.prepare(&p, &r).await.unwrap();
+    assert!(prepared.plan.download.is_empty());
+    assert_eq!(
+        prepared.profile.server_address.as_deref(),
+        Some("new.example.com")
+    );
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.server_address.as_deref(), Some("new.example.com"));
     assert_eq!(p.server_name, "新しい名前");
+    c.start(&p, &r).await.unwrap();
+    assert_eq!(
+        r.launched.lock().unwrap()[1].1.as_deref(),
+        Some("new.example.com")
+    );
+}
+
+#[tokio::test]
+async fn prepare_clears_removed_server_address() {
+    let (g, _t, c, key) = setup().await;
+    g.state.lock().unwrap().server_address = Some(None);
+    let p = c.find(Some(&key)).await.unwrap();
+    c.prepare(&p, &Recorder::default()).await.unwrap();
+    assert_eq!(c.find(Some(&key)).await.unwrap().server_address, None);
+}
+
+#[tokio::test]
+async fn unreachable_gateway_keeps_recorded_address() {
+    let (g, _t, c, key) = setup().await;
+    let r = Recorder::default();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    c.update_profile(&key, url(&format!("http://127.0.0.1:{port}")), false)
+        .await
+        .unwrap();
+    g.state.lock().unwrap().server_address = Some(Some("new.example.com".into()));
+    let out = c
+        .launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    assert!(out.offline_fallback);
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.server_address.as_deref(), Some("mc.example.com"));
+    assert_eq!(
+        r.launched.lock().unwrap()[1].1.as_deref(),
+        Some("mc.example.com")
+    );
+}
+
+#[tokio::test]
+async fn apply_keeps_newer_server_address() {
+    let (g, _t, c, key) = setup().await;
+    let r = Recorder::default();
+    let p = c.find(Some(&key)).await.unwrap();
+    let prepared = c.prepare(&p, &r).await.unwrap();
+    g.state.lock().unwrap().server_address = Some(Some("new.example.com".into()));
+    c.status(&key).await.unwrap();
+    c.apply(&prepared, &|_| {}).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.server_address.as_deref(), Some("new.example.com"));
 }

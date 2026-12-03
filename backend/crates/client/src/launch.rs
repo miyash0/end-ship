@@ -91,21 +91,7 @@ impl Client {
         let choices = self.choices(&profile.key).await?;
         let remote = match remote {
             Ok((p, m)) => {
-                // Gateway で表示名が変わっていたら、既定の名前として覚え直す（利用者が付けた名前は変えない）
-                if p.display_name != profile.server_name {
-                    profile.server_name = p.display_name.clone();
-                    let (k, name, target, addr) = (
-                        profile.key.clone(),
-                        profile.server_name.clone(),
-                        profile.target.clone(),
-                        profile.server_address.clone(),
-                    );
-                    self.db
-                        .call(move |c| {
-                            db::profiles::update_remote(c, &k, &name, &target, addr.as_deref())
-                        })
-                        .await?;
-                }
+                self.refresh_remote(&mut profile, &p).await?;
                 let sel = sync::selected(&m, &choices);
                 let changes = sync::changes_since(&m, &sel, &state, &inst)?;
                 Ok(RemoteStatus {
@@ -121,6 +107,30 @@ impl Client {
             remote,
             local_revision: state.revision,
         })
+    }
+
+    /// Gateway の表示名と MC サーバのアドレスを記録し直す
+    async fn refresh_remote(
+        &self,
+        profile: &mut ProfileRow,
+        remote: &GatewayProfile,
+    ) -> Result<()> {
+        if remote.display_name == profile.server_name
+            && remote.server_address == profile.server_address
+        {
+            return Ok(());
+        }
+        profile.server_name = remote.display_name.clone();
+        profile.server_address = remote.server_address.clone();
+        let (k, name, addr) = (
+            profile.key.clone(),
+            profile.server_name.clone(),
+            profile.server_address.clone(),
+        );
+        self.db
+            .call(move |c| db::profiles::update_name_and_address(c, &k, &name, addr.as_deref()))
+            .await?;
+        Ok(())
     }
 
     /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない（data-model 8.1）
@@ -148,7 +158,7 @@ impl Client {
         }
     }
 
-    /// マニフェストを取り、同期の計画を立てる（何も書かない）
+    /// マニフェストを取り、同期の計画を立てる
     pub async fn prepare(
         &self,
         profile: &ProfileRow,
@@ -168,13 +178,15 @@ impl Client {
         )
         .await?;
         let (remote, manifest) = fetched?;
+        let mut profile = profile.clone();
+        self.refresh_remote(&mut profile, &remote).await?;
         let choices = self.choices(&profile.key).await?;
         let selected = sync::selected(&manifest, &choices);
         let kept = sync::kept(&manifest, &choices);
         let state = State::load(&inst)?;
         let plan = sync::plan(&manifest, &selected, &kept, &state, &inst)?;
         Ok(Prepared {
-            profile: profile.clone(),
+            profile,
             gateway,
             remote,
             manifest,
@@ -203,14 +215,9 @@ impl Client {
             progress,
         )
         .await?;
-        let (k, name, target, addr) = (
-            p.profile.key.clone(),
-            p.remote.display_name.clone(),
-            p.manifest.target.clone(),
-            p.remote.server_address.clone(),
-        );
+        let (k, target) = (p.profile.key.clone(), p.manifest.target.clone());
         self.db
-            .call(move |c| db::profiles::update_remote(c, &k, &name, &target, addr.as_deref()))
+            .call(move |c| db::profiles::update_target(c, &k, &target))
             .await?;
         // 同期の間に利用者が名前を変えていることがあるので、読み直してから書く
         let profile = self.find(Some(&p.profile.key)).await?;

@@ -228,17 +228,23 @@ pub mod profiles {
         Ok(())
     }
 
-    /// Gateway から受け取る値だけを書く（同期の間に利用者が変えた名前や接続先を上書きしない）
-    pub fn update_remote(
+    pub fn update_target(c: &Connection, key: &str, target: &Target) -> DbResult<()> {
+        c.execute(
+            "UPDATE profiles SET target_json = ?2, updated_at = ?3 WHERE key = ?1",
+            params![key, serde_json::to_string(target)?, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    pub fn update_name_and_address(
         c: &Connection,
         key: &str,
         server_name: &str,
-        target: &Target,
         server_address: Option<&str>,
     ) -> DbResult<()> {
         c.execute(
-            "UPDATE profiles SET server_name = ?2, target_json = ?3, server_address = ?4, updated_at = ?5 WHERE key = ?1",
-            params![key, server_name, serde_json::to_string(target)?, server_address, now_ms()],
+            "UPDATE profiles SET server_name = ?2, server_address = ?3, updated_at = ?4 WHERE key = ?1",
+            params![key, server_name, server_address, now_ms()],
         )?;
         Ok(())
     }
