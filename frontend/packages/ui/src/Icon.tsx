@@ -61,6 +61,15 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
+  circle: <circle cx="12" cy="12" r="8" />,
+  pause: <path d="M8 5v14M16 5v14" />,
+  down: <path d="m19 12-7 7-7-7M12 5v14" />,
+  unplug: (
+    <>
+      <path d="m19 5 3-3M2 22l3-3M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
+      <path d="m7.5 13.5 2.5-2.5M10.5 16.5 13 14M12 6l6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z" />
+    </>
+  ),
   key: (
     <>
       <circle cx="7.5" cy="15.5" r="5.5" />
