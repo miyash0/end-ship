@@ -1,5 +1,5 @@
 // @end-ship/ui のトークンと部品を実ブラウザで確かめる（docs/specs/ui.md の「色」「アクセシビリティ」）。
-//   node scripts/ui-check.mjs
+//   scripts/dev.sh scripts/check.sh ui
 // 製品（purple・teal）× テーマ（ライト・ダーク）の 4 通りで、文字 4.5:1、部品の枠・状態のアイコン・フォーカスの輪 3:1 を確かめる。
 // 視差効果を減らすと transform が止まることも確かめる。
 import { readFileSync } from "node:fs";
@@ -70,9 +70,7 @@ const pairs = [
   ...["ok", "warn", "stop", "info", "idle"].map((k) => [k, "color", k, 3, `状態のアイコン（${k}）`]),
 ];
 
-const browser = await chromium.launch(
-  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: ["--no-sandbox"] } : {},
-);
+const browser = await chromium.launch();
 let failed = 0;
 const fail = (msg) => {
   failed += 1;
