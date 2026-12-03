@@ -13,6 +13,7 @@ End Ship と End Gateway の現在の仕様をまとめる。用語は [glossary
 - [gateway-registration.md](gateway-registration.md): サーバの登録、配布の停止、登録の削除、バージョンの検出
 - [gateway-mod-config.md](gateway-mod-config.md): 構成の変更、リビジョン、公開
 - [gateway-server-mods.md](gateway-server-mods.md): MC サーバの `mods/` への書き込み、管理外のファイル
+- [gateway-ui.md](gateway-ui.md): 管理画面
 
 ## End Ship と Gateway の間
 
@@ -28,6 +29,7 @@ End Ship と End Gateway の現在の仕様をまとめる。用語は [glossary
 
 ## 共通
 
+- [ui.md](ui.md): 画面の規則
 - [cli.md](cli.md): コマンドライン
 - [data.md](data.md): 保存するデータと形式
 - [build-and-release.md](build-and-release.md): ビルドとリリース
@@ -49,3 +51,4 @@ End Ship と End Gateway の現在の仕様をまとめる。用語は [glossary
 | [0009](decisions/0009-naming.md) | 呼び方を End Ship / Gateway と client / server で混ぜない |
 | [0010](decisions/0010-languages.md) | 表示の言語を日本語と英語にし、英語の文を正とする |
 | [0011](decisions/0011-versioning.md) | バージョンは SemVer に従い、プレリリースの目印を付けない |
+| [0012](decisions/0012-separate-sync-and-launch.md) | GUI では同期と起動を別の操作にする |
