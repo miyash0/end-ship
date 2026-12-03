@@ -1,4 +1,4 @@
-/** 表示の言語のプルダウン（画面の右上に置く） */
+/** 表示の言語のプルダウン */
 export function LanguageSelect<T extends string>(props: {
   value: T;
   options: { value: T; label: string }[];

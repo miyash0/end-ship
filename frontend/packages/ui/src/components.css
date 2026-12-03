@@ -459,7 +459,7 @@ button.theme-toggle:not([data-auto]) .theme-auto {
   opacity: 0;
   transform: scale(0.4);
 }
-/* テーマを切り替えた瞬間だけ、画面全体の色を滑らかに変える（ボタンのアイコンは上の動きを使う） */
+/* テーマを切り替えた瞬間だけ、画面全体の色を滑らかに変える */
 :root.theme-switching,
 :root.theme-switching *:not(.theme-toggle, .theme-toggle *),
 :root.theme-switching *::before,

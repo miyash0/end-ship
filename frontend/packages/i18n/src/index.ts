@@ -66,7 +66,6 @@ export function initI18n(lng: Language = languageOf(globalThis.navigator?.langua
   return i18next;
 }
 
-/** 表示の言語を変える */
 export async function setLanguage(lng: Language): Promise<void> {
   if (i18next.language !== lng) await i18next.changeLanguage(lng);
   setDocumentLang(lng);

@@ -71,7 +71,6 @@ export function Modal(props: {
   );
 }
 
-/** 2 状態の切り替え */
 export function Toggle(props: {
   checked: boolean;
   onChange: (checked: boolean) => void;
