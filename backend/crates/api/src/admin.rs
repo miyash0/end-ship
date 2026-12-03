@@ -137,7 +137,7 @@ pub enum ChangeOp {
         #[serde(default)]
         item_ids: Option<Vec<ItemId>>,
     },
-    /// アップロード済みのファイルを配布する（file-sync 4.1）
+    /// アップロード済みのファイルを配布する
     AddFile {
         sha512: String,
         /// config/ などの許可したフォルダの中のパス
@@ -191,9 +191,7 @@ pub struct ItemBrief {
     pub version: String,
     pub reason: InstallReason,
     pub requirement: Requirement,
-    /// サーバに置くか
     pub server: bool,
-    /// クライアントに配るか
     pub client: bool,
 }
 
@@ -303,7 +301,7 @@ pub struct UploadResponse {
     pub meta: Option<JarMetaView>,
 }
 
-/// 管理外のファイルの取り込み方（server-mod-apply 3.3）
+/// 管理外のファイルの取り込み方
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportAs {

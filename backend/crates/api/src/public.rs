@@ -13,7 +13,6 @@ pub struct GatewayProfile {
     pub revision: u64,
 }
 
-/// API のエラー応答
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct ApiError {
     pub code: String,
