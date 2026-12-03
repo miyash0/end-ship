@@ -1,13 +1,13 @@
 # End Ship 仕様書
 
-End Ship と End Ship Gateway の現在の仕様をまとめる。用語は [glossary.md](glossary.md) で定義したものを使う。
+End Ship と End Gateway の現在の仕様をまとめる。用語は [glossary.md](glossary.md) で定義したものを使う。
 
 ## 全体
 
 - [glossary.md](glossary.md): 用語
 - [overview.md](overview.md): 構成要素と全体の流れ
 
-## End Ship Gateway
+## End Gateway
 
 - [gateway-process.md](gateway-process.md): データディレクトリ、設定、常駐、管理画面へのログイン
 - [gateway-registration.md](gateway-registration.md): サーバの登録、配布の停止、登録の削除、バージョンの検出

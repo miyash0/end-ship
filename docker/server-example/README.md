@@ -1,6 +1,6 @@
 # Docker での運用例
 
-`itzg/minecraft-server` で動かしている MC サーバの横に End Ship Gateway を置く例です。公式のイメージではありません。
+`itzg/minecraft-server` で動かしている MC サーバの横に End Gateway を置く例です。公式のイメージではありません。
 
 ## 使い方
 

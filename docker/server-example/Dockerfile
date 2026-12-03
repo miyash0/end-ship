@@ -1,4 +1,4 @@
-# End Ship Gateway の運用例（公式イメージではない）。
+# End Gateway の運用例（公式イメージではない）。
 # GitHub Releases から指定した版のバイナリを取り、SHA256SUMS で検証して置く。
 #   docker build --build-arg REPO=<owner>/<repo> --build-arg VERSION=0.2.0 -t end-gateway .
 FROM debian:bookworm-slim
