@@ -148,7 +148,7 @@ pub struct UpdateOut {
     url: String,
 }
 
-/// 新しい版があれば知らせる（自動では更新しない）
+/// 新しい版があれば知らせる
 #[tauri::command]
 async fn update_available() -> Res<Option<UpdateOut>> {
     Ok(crate::update::check()
@@ -397,7 +397,7 @@ async fn update_gateway(
         .update_profile(&key, u, verify)
         .await
         .map_err(err)?;
-    // 「平文 http の警告を表示しない」を選んでいれば出さない（CLI と同じ）
+    // 「平文 http の警告を表示しない」を選んでいれば出さない
     let hidden = g
         .client
         .setting("hide_plain_http_warning")
@@ -497,7 +497,6 @@ async fn set_optional(
         .map_err(err)
 }
 
-/// MOD インスペクタの中身
 #[tauri::command]
 async fn mod_inspector(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Inspector> {
     g.client.inspector(&key).await.map_err(err)

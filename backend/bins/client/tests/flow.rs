@@ -144,7 +144,6 @@ async fn add_sync_launch_remove() {
     assert_eq!(v[0]["item_id"], "modrinth:X");
     assert_eq!(v[0]["enabled"], false);
 
-    // 確認が要るのに端末が無ければ 3
     let (c, _, _) = run(&data, &["sync"]);
     assert_eq!(c, 3);
 
@@ -167,7 +166,6 @@ async fn add_sync_launch_remove() {
     let v: serde_json::Value = serde_json::from_str(&so).unwrap();
     assert_eq!(v["local_revision"], 5);
 
-    // 偽の Prism で起動する
     use sha2::Digest;
     let pin = t.path().join("pin.toml");
     let key = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
@@ -210,7 +208,6 @@ async fn add_sync_launch_remove() {
     assert!(std::fs::read_dir(&instances).unwrap().next().is_none());
 }
 
-/// 標準入力に `input` を渡して実行する
 fn run_in(data: &std::path::Path, args: &[&str], input: &str) -> (i32, String, String) {
     use std::io::Write;
     let mut child = Command::cargo_bin("end-ship")
