@@ -6,7 +6,7 @@
 
 ## CI（`.github/workflows/ci.yml`）
 
-push と pull request で、`scripts/check.sh` を次の 3 つに分けて動かす。
+stage への push と、main へのプルリクエストで、`scripts/check.sh` を次の 3 つに分けて動かす。作業ブランチは手元で `scripts/check.sh` を通してから stage にマージする。
 
 | ジョブ | 内容 |
 |---|---|
