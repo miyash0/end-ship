@@ -13,7 +13,7 @@ function size(n: number): string {
       : `${(n / 1048576).toFixed(1)} MB`;
 }
 
-/** 配布するファイル（file-sync 4.1） */
+/** 配布するファイル */
 export function FilesTab({
   items,
   onChange,

@@ -6,7 +6,7 @@ import { errorText } from "./util";
 
 type Choice = ImportAs | "skip" | "";
 
-/** 管理外のファイル（server-mod-apply 3.3）。Modrinth で見つかったものは既定で取り込む */
+/** 管理外のファイル。Modrinth で見つかったものは既定で取り込む */
 export function Untracked(props: {
   id: string;
   onImport: (ops: ChangeOp[]) => void;
