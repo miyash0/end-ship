@@ -19,6 +19,13 @@ RUN apt-get update \
 
 RUN corepack enable
 
+# frontend/package.json の @playwright/test と同じ版にする
+ARG PLAYWRIGHT_VERSION=1.65.1
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx -y playwright@${PLAYWRIGHT_VERSION} install --with-deps chromium \
+ && rm -rf /var/lib/apt/lists/* /root/.npm \
+ && chmod -R a+rX /ms-playwright
+
 RUN groupadd -g ${GID} dev || true \
  && useradd -m -u ${UID} -g ${GID} -s /bin/bash dev \
  && mkdir -p /work && chown ${UID}:${GID} /work
