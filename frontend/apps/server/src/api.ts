@@ -6,6 +6,7 @@ import type {
   GatewayDetail,
   GatewaySummary,
   OutdatedItem,
+  Preview,
   RegisterRequest,
   RegisterResponse,
   RevisionResponse,
@@ -64,6 +65,7 @@ export const api = {
     request<unknown>("DELETE", `/gateways/${id}?purge_files=${purge}`),
   change: (id: string, r: ChangeRequest) =>
     request<ChangeResponse>("POST", `/gateways/${id}/changes`, r),
+  pending: (id: string) => request<Preview>("GET", `/gateways/${id}/pending`),
   publish: (id: string) => request<RevisionResponse>("POST", `/gateways/${id}/publish`),
   discard: (id: string) => request<RevisionResponse>("POST", `/gateways/${id}/discard`),
   rotateToken: (id: string) => request<TokenResponse>("POST", `/gateways/${id}/token`),
