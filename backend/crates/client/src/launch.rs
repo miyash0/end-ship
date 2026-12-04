@@ -255,7 +255,21 @@ impl Client {
         // 同期の間に利用者が名前を変えていることがあるので、読み直してから書く
         let profile = self.find(Some(&p.profile.key)).await?;
         prism::write_instance(&inst, profile.name(), &profile.target)?;
+        prism::write_jvm_args(&inst, profile.effective_jvm_args())?;
         Ok(st)
+    }
+
+    /// 保存した Java の引数を `instance.cfg` に書き直す。未同期のインスタンスには何も書かない
+    pub async fn sync_instance_config(&self, key: &str) -> Result<()> {
+        let profile = self.find(Some(key)).await?;
+        let inst = self.data().instance(&profile.instance_id);
+        if prism::is_game_running(&inst) {
+            return Err(Error::GameRunning);
+        }
+        if State::load(&inst)?.revision == 0 {
+            return Ok(());
+        }
+        prism::write_jvm_args(&inst, profile.effective_jvm_args())
     }
 
     /// 前回同期した状態のまま起動する

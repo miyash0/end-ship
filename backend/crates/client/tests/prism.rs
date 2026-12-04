@@ -256,3 +256,86 @@ fn running_detection_uses_the_game_directory() {
     child.wait().unwrap();
     assert!(!b.is_running(&inst));
 }
+
+fn cfg_of(dir: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    std::fs::read_to_string(dir.join("instance.cfg"))
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+fn instance_with(cfg: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("i");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("instance.cfg"), cfg).unwrap();
+    (t, dir)
+}
+
+#[test]
+fn jvm_args_write_memory_and_arguments() {
+    let (_t, dir) = instance_with("JavaPath=/usr/bin/java\nname=x\n");
+    prism::write_jvm_args(&dir, "-Xms1G -Xmx4G -XX:+UseG1GC").unwrap();
+    let c = cfg_of(&dir);
+    assert_eq!(c["OverrideJavaArgs"], "true");
+    assert_eq!(c["JvmArgs"], "-Xms1G -Xmx4G -XX:+UseG1GC");
+    assert_eq!(c["OverrideMemory"], "true");
+    assert_eq!(c["MinMemAlloc"], "1024");
+    assert_eq!(c["MaxMemAlloc"], "4096");
+    assert_eq!(c["JavaPath"], "/usr/bin/java");
+}
+
+#[test]
+fn jvm_args_write_only_the_memory_key_that_exists() {
+    let (_t, dir) = instance_with("MinMemAlloc=512\nMaxMemAlloc=1024\n");
+    prism::write_jvm_args(&dir, "-Xmx6G").unwrap();
+    let c = cfg_of(&dir);
+    assert_eq!(c["MaxMemAlloc"], "6144");
+    assert!(!c.contains_key("MinMemAlloc"));
+    prism::write_jvm_args(&dir, "-Xms2G -A").unwrap();
+    let c = cfg_of(&dir);
+    assert_eq!(c["MinMemAlloc"], "2048");
+    assert!(!c.contains_key("MaxMemAlloc"));
+    prism::write_jvm_args(&dir, "-A").unwrap();
+    let c = cfg_of(&dir);
+    assert!(!c.contains_key("OverrideMemory"));
+    assert_eq!(c["JvmArgs"], "-A");
+}
+
+#[test]
+fn jvm_args_empty_removes_the_keys_and_keeps_others() {
+    let (_t, dir) = instance_with(
+        "JavaPath=/j\nOverrideJavaArgs=true\nJvmArgs=-A\nOverrideMemory=true\nMinMemAlloc=1\nMaxMemAlloc=2\n",
+    );
+    prism::write_jvm_args(&dir, "").unwrap();
+    let c = cfg_of(&dir);
+    for k in [
+        "OverrideJavaArgs",
+        "JvmArgs",
+        "OverrideMemory",
+        "MinMemAlloc",
+        "MaxMemAlloc",
+    ] {
+        assert!(!c.contains_key(k), "{k}");
+    }
+    assert_eq!(c["JavaPath"], "/j");
+}
+
+#[test]
+fn write_instance_keeps_the_jvm_keys() {
+    let (_t, dir) = instance_with("");
+    prism::write_jvm_args(&dir, "-Xmx4G").unwrap();
+    prism::write_instance(
+        &dir,
+        "n",
+        &Target {
+            mc_version: "1.21.1".into(),
+            loader: Loader::Fabric,
+            loader_version: "0.16.5".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(cfg_of(&dir)["JvmArgs"], "-Xmx4G");
+}

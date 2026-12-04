@@ -380,3 +380,88 @@ async fn jvm_args_override_is_saved_and_survives_a_sync() {
         "-Xmx4G"
     );
 }
+
+fn cfg(c: &Client, key: &str) -> std::collections::BTreeMap<String, String> {
+    let p = futures_lite_block(c.find(Some(key)));
+    let inst = c.data().instance(&p.instance_id);
+    std::fs::read_to_string(inst.join("instance.cfg"))
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+fn futures_lite_block<T>(f: impl std::future::Future<Output = es_client::error::Result<T>>) -> T {
+    tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(f)).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sync_writes_the_recommendation_and_the_override_wins() {
+    let (g, _t, c, key) = setup().await;
+    g.state.lock().unwrap().jvm_args = Some("-Xms1G -Xmx4G -XX:+UseG1GC".into());
+    let r = Recorder::default();
+    let p = c.find(Some(&key)).await.unwrap();
+    let prepared = c.prepare(&p, &r).await.unwrap();
+    c.apply(&prepared, &|_| {}).await.unwrap();
+    let v = cfg(&c, &key);
+    assert_eq!(v["JvmArgs"], "-Xms1G -Xmx4G -XX:+UseG1GC");
+    assert_eq!(v["MaxMemAlloc"], "4096");
+
+    c.set_jvm_args_override(&key, Some("-Xmx6G")).await.unwrap();
+    c.sync_instance_config(&key).await.unwrap();
+    let v = cfg(&c, &key);
+    assert_eq!(v["JvmArgs"], "-Xmx6G");
+    assert!(!v.contains_key("MinMemAlloc"));
+
+    c.set_jvm_args_override(&key, Some("")).await.unwrap();
+    c.sync_instance_config(&key).await.unwrap();
+    assert!(!cfg(&c, &key).contains_key("JvmArgs"));
+    assert!(!cfg(&c, &key).contains_key("OverrideJavaArgs"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn start_does_not_touch_the_jvm_keys_and_unsynced_writes_nothing() {
+    let (g, _t, c, key) = setup().await;
+    g.state.lock().unwrap().jvm_args = Some("-Xmx4G".into());
+    c.set_jvm_args_override(&key, Some("-A")).await.unwrap();
+    c.sync_instance_config(&key).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    assert!(
+        !c.data()
+            .instance(&p.instance_id)
+            .join("instance.cfg")
+            .exists()
+    );
+
+    let r = Recorder::default();
+    c.launch(&key, LaunchOptions::default(), &r, &|_| {})
+        .await
+        .unwrap();
+    assert_eq!(cfg(&c, &key)["JvmArgs"], "-A");
+    c.set_jvm_args_override(&key, Some("-B")).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    c.start(&p, &r).await.unwrap();
+    assert_eq!(cfg(&c, &key)["JvmArgs"], "-A");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_with_the_gateway_gone_uses_the_stored_recommendation() {
+    let (g, _t, c, key) = setup().await;
+    g.state.lock().unwrap().jvm_args = Some("-Xmx4G".into());
+    c.launch(
+        &key,
+        LaunchOptions::default(),
+        &Recorder::default(),
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    c.set_jvm_args_override(&key, Some("-A")).await.unwrap();
+    c.sync_instance_config(&key).await.unwrap();
+    assert_eq!(cfg(&c, &key)["JvmArgs"], "-A");
+    drop(g);
+    c.set_jvm_args_override(&key, None).await.unwrap();
+    c.sync_instance_config(&key).await.unwrap();
+    assert_eq!(cfg(&c, &key)["JvmArgs"], "-Xmx4G");
+}
