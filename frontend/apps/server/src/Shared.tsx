@@ -107,7 +107,9 @@ export function ChangePreview(props: {
       {empty && <p className="muted">{t("preview.noChanges")}</p>}
       {p && !empty && (
         <>
-          <p className="s muted">{t("preview.serverNote", { count: serverWrites })}</p>
+          {serverWrites > 0 && (
+            <p className="s muted">{t("preview.serverNote", { count: serverWrites })}</p>
+          )}
           <div className="stack-sm">
             <Toggle
               label={t("preview.publishNow")}
