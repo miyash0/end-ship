@@ -1,4 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Icon, type IconName } from "./Icon";
 import { Tooltip } from "./Tooltip";
 import { useDelayedFlag } from "./motion";
@@ -84,8 +92,8 @@ export function Button(props: {
       </span>
     </button>
   );
-  return props.disabled && props.reason ? (
-    <Tooltip label={props.reason} describe>
+  return props.reason ? (
+    <Tooltip label={props.reason} describe active={props.disabled}>
       {button}
     </Tooltip>
   ) : (
@@ -114,6 +122,8 @@ export function Modal(props: {
   lead?: ReactNode;
   actions?: ReactNode;
   wide?: boolean;
+  /** 表を載せるときの広い幅 */
+  xl?: boolean;
   /** 見出しの左に置く操作（戻るなど） */
   before?: ReactNode;
 }) {
@@ -190,7 +200,7 @@ export function Modal(props: {
     <div className="scrim" data-leaving={leaving ? "" : undefined}>
       <dialog
         open
-        className={props.wide ? "dialog wide" : "dialog"}
+        className={props.xl ? "dialog xl" : props.wide ? "dialog wide" : "dialog"}
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
@@ -216,7 +226,25 @@ export function Modal(props: {
 /** モーダルの中の段階。進むときは右から、戻るときは左から入る */
 export function Step(props: { id: string; back?: boolean; children: ReactNode }) {
   return (
-    <div key={props.id} className={props.back ? "step back" : "step"}>
+    <StepBody key={props.id} back={props.back}>
+      {props.children}
+    </StepBody>
+  );
+}
+
+/** 段階が替わって押したものが消えたら、新しい段階の最初の操作にフォーカスを移す */
+function StepBody(props: { back?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const dialog = el?.closest("dialog");
+    if (!el || !dialog || dialog.contains(document.activeElement)) return;
+    el.querySelector<HTMLElement>(
+      '[data-autofocus], input:not([type="hidden"]):not([disabled]), select, textarea, button:not([disabled])',
+    )?.focus();
+  }, []);
+  return (
+    <div ref={ref} className={props.back ? "step back" : "step"}>
       {props.children}
     </div>
   );
@@ -227,18 +255,26 @@ export function Toggle(props: {
   onChange: (checked: boolean) => void;
   label: string;
   disabled?: boolean;
+  /** 横に出す文。押すと切り替わる */
+  text?: string;
 }) {
-  return (
-    <input
-      type="checkbox"
-      role="switch"
-      className="toggle"
-      aria-label={props.label}
-      aria-checked={props.checked}
-      checked={props.checked}
-      disabled={props.disabled}
-      onChange={(e) => props.onChange(e.currentTarget.checked)}
-    />
+  const attrs = {
+    type: "checkbox",
+    role: "switch",
+    className: "toggle",
+    "aria-label": props.label,
+    "aria-checked": props.checked,
+    checked: props.checked,
+    disabled: props.disabled,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => props.onChange(e.currentTarget.checked),
+  } as const;
+  return props.text ? (
+    <label className="toggle-row">
+      <input {...attrs} />
+      {props.text}
+    </label>
+  ) : (
+    <input {...attrs} />
   );
 }
 

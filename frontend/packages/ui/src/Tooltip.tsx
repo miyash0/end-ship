@@ -10,10 +10,13 @@ export function Tooltip(props: {
   /** 子を含む行の右端に置くときは end（はみ出しを防ぐ） */
   align?: "center" | "end";
   describe?: boolean;
+  /** false の間は説明を出さない（子の構造は変えない） */
+  active?: boolean;
 }) {
   const id = useId();
+  const active = props.active ?? true;
   const child =
-    props.describe && isValidElement(props.children)
+    active && props.describe && isValidElement(props.children)
       ? cloneElement(props.children as ReactElement<{ "aria-describedby"?: string }>, {
           "aria-describedby": id,
         })
@@ -21,14 +24,16 @@ export function Tooltip(props: {
   return (
     <span className="tip-host" data-align={props.align ?? "center"}>
       {child}
-      <span
-        className="tip"
-        id={id}
-        role={props.describe ? "tooltip" : undefined}
-        aria-hidden={props.describe ? undefined : true}
-      >
-        {props.label}
-      </span>
+      {active && (
+        <span
+          className="tip"
+          id={id}
+          role={props.describe ? "tooltip" : undefined}
+          aria-hidden={props.describe ? undefined : true}
+        >
+          {props.label}
+        </span>
+      )}
     </span>
   );
 }

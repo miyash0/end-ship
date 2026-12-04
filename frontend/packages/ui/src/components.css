@@ -589,6 +589,9 @@ button.empty-add .i {
 .dialog.wide {
   width: min(720px, 100%);
 }
+.dialog.xl {
+  width: min(960px, 100%);
+}
 .dialog .dhead {
   display: flex;
   justify-content: space-between;
