@@ -23,14 +23,17 @@
 .srv td.name {
   font-weight: 600;
 }
-.srv th.state,
-.srv td.state {
+.srv th,
+.srv td {
   width: 1%;
+}
+.srv th:first-child,
+.srv td.name {
+  width: auto;
 }
 .srv th.act,
 .srv td.act {
   text-align: right;
-  width: 1%;
 }
 .srv td > .tip-host,
 .srv td .pop-host {

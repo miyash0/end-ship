@@ -173,7 +173,6 @@ export function ModsModal(props: {
   const row = (i: Item, dep: boolean) => (
     <tr key={i.item_id} className={dep ? "dep" : undefined}>
       <td>
-        {dep && <Icon name="chevron-right" />}
         {i.title}
         {i.tags.length > 0 && <span className="s muted"> {i.tags.join(", ")}</span>}
       </td>
