@@ -317,16 +317,16 @@
     "ja": "%{by} が使っているため有効"
   },
   "client.jvm.recommended": {
-    "en": "Recommended: {value}",
-    "ja": "推奨: {value}"
+    "en": "Recommended: %{value}",
+    "ja": "推奨: %{value}"
   },
   "client.jvm.override": {
-    "en": "Override: {value}",
-    "ja": "上書き: {value}"
+    "en": "Override: %{value}",
+    "ja": "上書き: %{value}"
   },
   "client.jvm.effective": {
-    "en": "Written: {value}",
-    "ja": "書く値: {value}"
+    "en": "Written: %{value}",
+    "ja": "書く値: %{value}"
   },
   "client.jvm.none": {
     "en": "(none)",

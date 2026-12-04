@@ -435,6 +435,12 @@ async fn jvm_set_show_reset() {
     let (c, so, se) = run(&data, &["jvm", "show"]);
     assert_eq!(c, 0, "{so}{se}");
     assert!(so.contains("+ -Xmx6G") && so.contains("- -Xmx4G"), "{so}");
+    assert!(
+        so.contains("推奨: -Xms1G -Xmx4G -XX:+UseG1GC")
+            && !so.contains("{value}")
+            && !so.contains("%{"),
+        "{so}"
+    );
     let (c, so, se) = run(&data, &["jvm", "show", "--json"]);
     assert_eq!(c, 0, "{so}{se}");
     let v: serde_json::Value = serde_json::from_str(&so).unwrap();
