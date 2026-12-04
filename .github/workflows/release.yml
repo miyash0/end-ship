@@ -299,10 +299,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      # stage へのマージコミットの件名のパッチノートを集める（直前のタグから）
+      - name: Release notes
+        run: scripts/release-notes.sh "$TAG" > release-notes.md && cat release-notes.md
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
@@ -313,5 +320,6 @@ jobs:
           name: End Ship ${{ needs.version.outputs.version }}
           # v0.2.0-rc.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
           prerelease: ${{ contains(env.TAG, '-') }}
+          body_path: release-notes.md
           files: dist/*
           fail_on_unmatched_files: true
