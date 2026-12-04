@@ -28,6 +28,8 @@ pub struct FakeState {
     pub profile_gateway_id: Option<String>,
     /// プロファイルが返す MC サーバのアドレス（None なら「mc.example.com」）
     pub server_address: Option<Option<String>>,
+    /// プロファイルが返す Java の引数の推奨（None なら返さない）
+    pub jvm_args: Option<String>,
 }
 
 pub struct FakeGateway {
@@ -109,8 +111,11 @@ impl FakeGateway {
                     let name = s.display_name.clone().unwrap_or_else(|| "みんなのサバイバル".into());
                     let gid = s.profile_gateway_id.clone().unwrap_or_else(|| "survival".into());
                     let addr = s.server_address.clone().unwrap_or_else(|| Some("mc.example.com".into()));
-                    Json(serde_json::json!({"gateway_id":gid,"display_name":name,"target":target(),"server_address":addr,"revision":rev}))
-                        .into_response()
+                    let mut body = serde_json::json!({"gateway_id":gid,"display_name":name,"target":target(),"server_address":addr,"revision":rev});
+                    if let Some(a) = &s.jvm_args {
+                        body["jvm_args"] = serde_json::json!(a);
+                    }
+                    Json(body).into_response()
                 }),
             )
             .route(

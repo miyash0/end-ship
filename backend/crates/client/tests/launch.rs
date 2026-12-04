@@ -325,3 +325,58 @@ async fn apply_keeps_newer_server_address() {
     let p = c.find(Some(&key)).await.unwrap();
     assert_eq!(p.server_address.as_deref(), Some("new.example.com"));
 }
+
+#[tokio::test]
+async fn add_records_the_recommended_java_arguments() {
+    let g = FakeGateway::start().await;
+    g.set_manifest(1, vec![]);
+    g.state.lock().unwrap().jvm_args = Some("-Xmx4G".into());
+    let t = tempfile::tempdir().unwrap();
+    unsafe { std::env::set_var("END_SHIP_TOKEN_STORE", "file") };
+    let c = Client::open(DataDir::resolve(Some(t.path().into())))
+        .await
+        .unwrap();
+    let p = c.add_gateway(g.code(), None).await.unwrap().profile;
+    assert_eq!(p.jvm_args_recommended.as_deref(), Some("-Xmx4G"));
+    assert_eq!(p.jvm_args_override, None);
+}
+
+#[tokio::test]
+async fn prepare_reports_a_changed_recommendation_once() {
+    let (g, _t, c, key) = setup().await;
+    let r = Recorder::default();
+    let p = c.find(Some(&key)).await.unwrap();
+    assert!(c.prepare(&p, &r).await.unwrap().jvm_args_change.is_none());
+
+    g.state.lock().unwrap().jvm_args = Some("-Xmx4G -A".into());
+    c.status(&key).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    let ch = c.prepare(&p, &r).await.unwrap().jvm_args_change.unwrap();
+    assert_eq!((ch.from.as_str(), ch.to.as_str()), ("", "-Xmx4G -A"));
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.jvm_args_recommended.as_deref(), Some("-Xmx4G -A"));
+    assert!(c.prepare(&p, &r).await.unwrap().jvm_args_change.is_none());
+
+    g.state.lock().unwrap().jvm_args = None;
+    let p = c.find(Some(&key)).await.unwrap();
+    let ch = c.prepare(&p, &r).await.unwrap().jvm_args_change.unwrap();
+    assert_eq!((ch.from.as_str(), ch.to.as_str()), ("-Xmx4G -A", ""));
+    assert_eq!(c.find(Some(&key)).await.unwrap().jvm_args_recommended, None);
+}
+
+#[tokio::test]
+async fn jvm_args_override_is_saved_and_survives_a_sync() {
+    let (g, _t, c, key) = setup().await;
+    c.set_jvm_args_override(&key, Some("-Xmx6G")).await.unwrap();
+    g.state.lock().unwrap().jvm_args = Some("-Xmx4G".into());
+    let p = c.find(Some(&key)).await.unwrap();
+    c.prepare(&p, &Recorder::default()).await.unwrap();
+    let p = c.find(Some(&key)).await.unwrap();
+    assert_eq!(p.jvm_args_override.as_deref(), Some("-Xmx6G"));
+    assert_eq!(p.effective_jvm_args(), "-Xmx6G");
+    c.set_jvm_args_override(&key, None).await.unwrap();
+    assert_eq!(
+        c.find(Some(&key)).await.unwrap().effective_jvm_args(),
+        "-Xmx4G"
+    );
+}

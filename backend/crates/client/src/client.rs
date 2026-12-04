@@ -149,6 +149,8 @@ impl Client {
             server_address: profile.server_address,
             created_at: now,
             updated_at: now,
+            jvm_args_recommended: profile.jvm_args.filter(|a| !a.is_empty()),
+            jvm_args_override: None,
         };
         self.tokens.set(&row.key, &code.token)?;
         let r = row.clone();

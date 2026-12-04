@@ -29,6 +29,13 @@ struct LookupEntry {
     version: Option<es_core::Version>,
 }
 
+/// 同期で取得した Java の引数の推奨が、前回から変わったこと（空は「推奨なし」）
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct JvmArgsChange {
+    pub from: String,
+    pub to: String,
+}
+
 pub struct RemoteStatus {
     pub profile: GatewayProfile,
     pub changes: Changes,
@@ -53,6 +60,7 @@ pub struct Prepared {
     pub kept: BTreeSet<ItemId>,
     pub plan: SyncPlan,
     pub state: State,
+    pub jvm_args_change: Option<JvmArgsChange>,
 }
 
 #[derive(Debug, Default)]
@@ -90,7 +98,7 @@ impl Client {
         let choices = self.choices(&profile.key).await?;
         let remote = match remote {
             Ok((p, m)) => {
-                self.refresh_remote(&mut profile, &p).await?;
+                self.refresh_remote(&mut profile, &p, false).await?;
                 let sel = sync::selected(&m, &choices);
                 let changes = sync::changes_since(&m, &sel, &state, &inst)?;
                 Ok(RemoteStatus {
@@ -113,11 +121,27 @@ impl Client {
         &self,
         profile: &mut ProfileRow,
         remote: &GatewayProfile,
-    ) -> Result<()> {
+        record_jvm_args: bool,
+    ) -> Result<Option<JvmArgsChange>> {
+        let mut change = None;
+        if record_jvm_args {
+            let to = remote.jvm_args.clone().filter(|a| !a.is_empty());
+            if to != profile.jvm_args_recommended {
+                change = Some(JvmArgsChange {
+                    from: profile.jvm_args_recommended.clone().unwrap_or_default(),
+                    to: to.clone().unwrap_or_default(),
+                });
+                profile.jvm_args_recommended = to.clone();
+                let k = profile.key.clone();
+                self.db
+                    .call(move |c| db::profiles::set_jvm_args_recommended(c, &k, to.as_deref()))
+                    .await?;
+            }
+        }
         if remote.display_name == profile.server_name
             && remote.server_address == profile.server_address
         {
-            return Ok(());
+            return Ok(change);
         }
         profile.server_name = remote.display_name.clone();
         profile.server_address = remote.server_address.clone();
@@ -129,7 +153,16 @@ impl Client {
         self.db
             .call(move |c| db::profiles::update_name_and_address(c, &k, &name, addr.as_deref()))
             .await?;
-        Ok(())
+        Ok(change)
+    }
+
+    /// Java の引数の上書きを保存する（`None` で外す）。インスタンスへの書き込みは `sync_instance_config`
+    pub async fn set_jvm_args_override(&self, key: &str, value: Option<&str>) -> Result<()> {
+        let (k, v) = (key.to_string(), value.map(str::to_string));
+        Ok(self
+            .db
+            .call(move |c| db::profiles::set_jvm_args_override(c, &k, v.as_deref()))
+            .await?)
     }
 
     /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない
@@ -178,7 +211,7 @@ impl Client {
         .await?;
         let (remote, manifest) = fetched?;
         let mut profile = profile.clone();
-        self.refresh_remote(&mut profile, &remote).await?;
+        let jvm_args_change = self.refresh_remote(&mut profile, &remote, true).await?;
         let choices = self.choices(&profile.key).await?;
         let selected = sync::selected(&manifest, &choices);
         let kept = sync::kept(&manifest, &choices);
@@ -193,6 +226,7 @@ impl Client {
             kept,
             plan,
             state,
+            jvm_args_change,
         })
     }
 
