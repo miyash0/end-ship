@@ -9,6 +9,8 @@ export function IconButton(props: {
   label: string;
   onClick?: () => void;
   danger?: boolean;
+  /** 次の 1 手（塗りにする） */
+  primary?: boolean;
   disabled?: boolean;
   /** 押せない理由。ツールチップに出す */
   reason?: string;
@@ -19,7 +21,7 @@ export function IconButton(props: {
   const button = (
     <button
       type="button"
-      className={props.danger ? "icon danger" : "icon"}
+      className={props.primary ? "icon primary" : props.danger ? "icon danger" : "icon"}
       aria-label={props.label}
       aria-busy={props.busy || undefined}
       aria-disabled={props.busy || undefined}

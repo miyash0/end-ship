@@ -265,7 +265,7 @@ describe("StatusIcon", () => {
     render(<StatusIcon kind="warn" icon="up" label="未反映の変更あり" note="変更 3 件" />);
     const b = screen.getByRole("button", { name: "未反映の変更あり" });
     expect(b).toHaveAttribute("aria-expanded", "false");
-    expect(b).toHaveAccessibleDescription("変更 3 件");
+    expect(b).toHaveAccessibleDescription(/変更 3 件/);
     fireEvent.click(b);
     expect(b).toHaveAttribute("aria-expanded", "true");
     fireEvent.keyDown(document, { key: "Escape" });

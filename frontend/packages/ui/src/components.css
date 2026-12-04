@@ -196,6 +196,18 @@ a.icon.danger,
 button.icon.danger {
   color: var(--danger);
 }
+button.icon.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+button.icon.primary:hover {
+  background: var(--accent-hover);
+  color: var(--accent-text);
+}
+button.icon.primary:disabled {
+  background: none;
+  color: var(--disabled-text);
+}
 button.danger:not(.icon) {
   color: var(--danger);
 }
@@ -410,6 +422,19 @@ fieldset.seg {
   color: var(--idle);
   font-size: var(--fs-s);
   line-height: 20px;
+}
+
+button.capsule.has-note {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-s);
+  line-height: 20px;
+  padding: 0 var(--sp-2);
+  gap: var(--sp-1);
+}
+button.capsule.has-note:hover {
+  background: color-mix(in srgb, var(--idle) 15%, var(--idle-bg));
 }
 
 /* 進み具合のバー（<progress> を使う所の見た目） */
