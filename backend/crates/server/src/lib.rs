@@ -10,6 +10,7 @@ pub mod detect;
 pub mod error;
 pub mod http;
 pub mod install;
+mod jvm_args;
 mod outdated;
 pub mod paths;
 pub mod session;
