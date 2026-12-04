@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "./Icon";
 import { Tooltip } from "./Tooltip";
 import { useDelayedFlag } from "./motion";
@@ -99,10 +99,12 @@ const FOCUSABLE =
 /** 開いているモーダルの重なり。Esc は一番上だけが受ける */
 const stack: symbol[] = [];
 
+const LEAVE_MS = 100;
+
 /**
  * モーダル。画面の上寄りに置き、見出しの位置を動かさない。
  * 開くと最初の入力欄（なければ最初の操作）にフォーカスを置き、中に閉じ込める。
- * Esc と閉じるボタンで閉じ、閉じたら開いたボタンにフォーカスを戻す
+ * Esc と閉じるボタンで閉じ（出の動き 100ms のあとに onClose を呼ぶ）、閉じたら開いたボタンにフォーカスを戻す
  */
 export function Modal(props: {
   title: string;
@@ -120,6 +122,16 @@ export function Modal(props: {
   const { onClose } = props;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const requestClose = useCallback(() => {
+    if (leaveTimer.current !== undefined) return;
+    setLeaving(true);
+    leaveTimer.current = setTimeout(() => closeRef.current(), LEAVE_MS);
+  }, []);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -139,7 +151,7 @@ export function Modal(props: {
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== me) return;
       if (e.key === "Escape") {
-        closeRef.current();
+        requestCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !dialog) return;
@@ -175,7 +187,7 @@ export function Modal(props: {
   }, []);
 
   return (
-    <div className="scrim">
+    <div className="scrim" data-leaving={leaving ? "" : undefined}>
       <dialog
         open
         className={props.wide ? "dialog wide" : "dialog"}
@@ -189,7 +201,7 @@ export function Modal(props: {
             {props.before}
             <h2 id={id}>{props.title}</h2>
           </span>
-          <IconButton icon="x" label={props.closeLabel} onClick={props.onClose} align="end" />
+          <IconButton icon="x" label={props.closeLabel} onClick={requestClose} align="end" />
         </div>
         <div className="dbody">
           {props.lead && <p className="lead">{props.lead}</p>}
