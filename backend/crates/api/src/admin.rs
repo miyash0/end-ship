@@ -18,6 +18,8 @@ pub struct GatewaySummary {
     #[ts(type = "number | null")]
     pub written_revision: Option<u64>,
     pub mod_count: u32,
+    /// 配布ファイルの数
+    pub file_count: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

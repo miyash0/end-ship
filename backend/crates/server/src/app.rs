@@ -223,15 +223,13 @@ impl<S: ModSource + 'static> App<S> {
             .as_ref()
             .filter(|r| r.state == "written")
             .map(|r| r.revision);
-        let mod_count = latest
-            .map(|r| {
-                r.lock
-                    .items
-                    .iter()
-                    .filter(|i| i.kind == ItemKind::Mod)
-                    .count() as u32
-            })
-            .unwrap_or(0);
+        let count = |kind: ItemKind| {
+            latest
+                .as_ref()
+                .map(|r| r.lock.items.iter().filter(|i| i.kind == kind).count() as u32)
+                .unwrap_or(0)
+        };
+        let (mod_count, file_count) = (count(ItemKind::Mod), count(ItemKind::File));
         Ok(GatewaySummary {
             gateway_id: s.gateway_id,
             display_name: s.display_name,
@@ -243,6 +241,7 @@ impl<S: ModSource + 'static> App<S> {
             published_revision: published.map(|r| r.revision),
             written_revision: written,
             mod_count,
+            file_count,
         })
     }
 
@@ -328,6 +327,7 @@ impl<S: ModSource + 'static> App<S> {
     }
 
     pub async fn rotate_token(&self, id: &str) -> Result<TokenResponse> {
+        let _g = self.change_lock.lock().await;
         self.server(id).await?;
         let tok = token::generate();
         let hash = token::hash(&tok);

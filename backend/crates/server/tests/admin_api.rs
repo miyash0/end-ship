@@ -153,6 +153,7 @@ async fn register_list_detail_update_delete() {
 
     let (_, d) = a.call("GET", "/admin/api/v1/gateways/s", None).await;
     assert_eq!(d["summary"]["mod_count"], 1);
+    assert_eq!(d["summary"]["file_count"], 0);
     assert_eq!(d["revisions"].as_array().unwrap().len(), 2);
 
     let (s, u) = a
