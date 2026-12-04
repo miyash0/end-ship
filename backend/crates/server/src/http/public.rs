@@ -98,6 +98,7 @@ async fn profile<S: ModSource + 'static>(
         target: rev.lock.target,
         server_address: s.server_address,
         revision: rev.revision,
+        jvm_args: None,
     }))
 }
 

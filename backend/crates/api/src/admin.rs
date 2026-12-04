@@ -360,3 +360,15 @@ pub struct UpdateInfo {
     pub version: String,
     pub url: String,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct JvmArgsResponse {
+    pub raw: String,
+    pub effective: Option<String>,
+    pub warning: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SetJvmArgsRequest {
+    pub raw: String,
+}
