@@ -567,5 +567,21 @@
   "help.server.config.set.value": {
     "en": "Value (empty resets public_url to unset)",
     "ja": "値（public_url は空にすると未設定に戻る）"
+  },
+  "help.server.jvm_args": {
+    "en": "Manage the recommended Java arguments",
+    "ja": "推奨する Java の引数を管理する"
+  },
+  "help.server.jvm_args.show": {
+    "en": "Show the recommended Java arguments file",
+    "ja": "推奨する Java の引数のファイルを表示する"
+  },
+  "help.server.jvm_args.set": {
+    "en": "Write the recommended Java arguments file (\"\" empties it)",
+    "ja": "推奨する Java の引数のファイルを書く（\"\" で空にする）"
+  },
+  "help.server.jvm_args.set.args": {
+    "en": "The file content, written as is",
+    "ja": "ファイルの内容（そのまま書く）"
   }
 }

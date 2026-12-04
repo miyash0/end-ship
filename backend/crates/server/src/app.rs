@@ -245,6 +245,17 @@ impl<S: ModSource + 'static> App<S> {
         })
     }
 
+    pub async fn jvm_args(&self, id: &str) -> Result<JvmArgsResponse> {
+        let s = self.server(id).await?;
+        Ok(crate::jvm_args::read(&s.dir).await)
+    }
+
+    pub async fn set_jvm_args(&self, id: &str, raw: &str) -> Result<JvmArgsResponse> {
+        let s = self.server(id).await?;
+        crate::jvm_args::write(&s.dir, raw).await?;
+        Ok(crate::jvm_args::read(&s.dir).await)
+    }
+
     pub async fn detail(&self, id: &str) -> Result<GatewayDetail> {
         let summary = self.summary(id).await?;
         let id2 = id.to_string();

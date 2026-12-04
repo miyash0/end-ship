@@ -283,5 +283,13 @@
   "server.config.saved": {
     "en": "Saved. Listen address changes take effect after the Gateway restarts.",
     "ja": "保存しました。待ち受けアドレスの変更は、Gateway を再起動すると有効になります。"
+  },
+  "server.jvm_args.empty": {
+    "en": "No recommended Java arguments.",
+    "ja": "推奨する Java の引数はありません。"
+  },
+  "server.jvm_args.warning": {
+    "en": "Warning: {warning}",
+    "ja": "警告: {warning}"
   }
 }
