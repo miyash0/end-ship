@@ -3,6 +3,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import type {
   ChangeEntry,
   Conflict,
+  Edit,
   GatewayDetails,
   GatewayRow,
   Inspector,
@@ -12,6 +13,18 @@ import type {
   Plan,
   Status,
 } from "../api";
+
+function diffTokens(from: string, to: string): Edit[] {
+  const a = from.split(/\s+/).filter(Boolean);
+  const b = to.split(/\s+/).filter(Boolean);
+  return [
+    ...a.filter((x) => !b.includes(x)).map((token) => ({ kind: "removed" as const, token })),
+    ...b.map((token) => ({
+      kind: a.includes(token) ? ("same" as const) : ("added" as const),
+      token,
+    })),
+  ];
+}
 
 /** ブラウザで開いた開発用の画面に、Tauri のコマンドの代わりに架空のデータを返す */
 export function installMockIPC() {
@@ -38,6 +51,19 @@ export function installMockIPC() {
   let locale: LocaleState = { setting: "auto", system: "ja" };
   const optional = new Map<string, boolean>(optionalItems.map((o) => [o.item_id, o.enabled]));
 
+  const jvmRecommended = "-Xms2G -Xmx4G -XX:+UseG1GC";
+  const jvmOverride = new Map<string, string | null>();
+  const jvmView = (key: string) => {
+    const o = jvmOverride.get(key) ?? null;
+    const effective = o ?? jvmRecommended;
+    return {
+      recommended: jvmRecommended,
+      override_value: o,
+      effective,
+      diff: diffTokens(jvmRecommended, effective),
+    };
+  };
+
   const get = (args: Record<string, unknown> | undefined) => {
     const r = rows.get(String(args?.key));
     if (!r) throw new Error(`unknown gateway ${String(args?.key)}`);
@@ -63,6 +89,11 @@ export function installMockIPC() {
       rows.delete(get(a).key);
     },
     gateway_details: (a) => details(get(a)),
+    get_jvm_args: (a) => jvmView(get(a).key),
+    set_jvm_args: (a) => {
+      jvmOverride.set(get(a).key, (a?.value as string | null) ?? null);
+      return jvmView(get(a).key);
+    },
     update_gateway: (a) => {
       const r = get(a);
       rows.set(r.key, { ...r, base_url: String(a?.url), custom_name: (a?.name as string) || null });
@@ -105,7 +136,7 @@ export function installMockIPC() {
       });
       await sleep(600);
       statuses[key] = { kind: "ready", count: 0, message: null };
-      return { conflicts: false };
+      return { conflicts: false, jvm_args_change: null, jvm_args_overridden: false };
     },
     launch: async (a) => {
       const key = get(a).key;
