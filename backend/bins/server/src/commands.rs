@@ -479,6 +479,30 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                 println!("{}\n{}", t!("server.connection_code"), r.connection_code);
             }
         }
+        Command::JvmArgs(cmd) => {
+            let r: JvmArgsResponse = match cmd {
+                JvmArgsCmd::Show { id } => c.get(&format!("/gateways/{id}/jvm-args")).await?,
+                JvmArgsCmd::Set { id, args } => {
+                    c.put(
+                        &format!("/gateways/{id}/jvm-args"),
+                        &SetJvmArgsRequest { raw: args },
+                    )
+                    .await?
+                }
+            };
+            if g.json {
+                json(&r);
+            } else {
+                if let Some(w) = &r.warning {
+                    eprintln!("{}", t!("server.jvm_args.warning", warning = w));
+                }
+                if r.raw.is_empty() {
+                    println!("{}", t!("server.jvm_args.empty"));
+                } else {
+                    println!("{}", r.raw.trim_end());
+                }
+            }
+        }
         Command::Token(TokenCmd::Show { id }) => {
             let r: TokenInfo = c.get(&format!("/gateways/{id}/token")).await?;
             if g.json {
