@@ -24,7 +24,7 @@ endship://<ホスト>[:<ポート>][/<パス>]/<Gateway ID>?token=<token>&tls=<0
 | メソッドとパス | 認証 | 返すもの |
 |---|---|---|
 | `GET /api/v1/info` | なし | Gateway の版、API の版（`1`）、対応する End Ship の最低の版 |
-| `GET /api/v1/gateways/{id}` | 要る | Gateway ID、表示名、対象バージョン、MC サーバのアドレス、公開済みの最新のリビジョン番号 |
+| `GET /api/v1/gateways/{id}` | 要る | Gateway ID、表示名、対象バージョン、MC サーバのアドレス、Java の実行時引数の推奨（[jvm-args.md](jvm-args.md)）、公開済みの最新のリビジョン番号 |
 | `GET /api/v1/gateways/{id}/manifest` | 要る | 公開済みの最新のリビジョンのマニフェスト |
 | `GET /api/v1/gateways/{id}/files/{sha512}` | 要る | カスタム MOD と配布ファイルの中身（公開済みの最新のリビジョンに含まれ、End Ship に配る項目だけ） |
 

@@ -24,6 +24,7 @@ End Ship と End Gateway の現在の仕様をまとめる。用語は [glossary
 - [end-ship-gateways.md](end-ship-gateways.md): Gateway の追加と設定
 - [end-ship-sync.md](end-ship-sync.md): 同期と MOD の状態
 - [end-ship-files.md](end-ship-files.md): 配布ファイルと設定ファイルの差分
+- [jvm-args.md](jvm-args.md): Java の実行時引数の推奨と上書き
 - [end-ship-launch.md](end-ship-launch.md): 起動と Prism Launcher
 - [end-ship-ui.md](end-ship-ui.md): 画面
 

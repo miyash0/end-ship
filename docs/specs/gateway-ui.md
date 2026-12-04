@@ -121,6 +121,7 @@
 | 部分 | 内容 |
 |---|---|
 | 登録の情報 | Gateway ID、MC サーバのディレクトリ、対象バージョン |
+| Java の引数 | 推奨のテキスト欄。保存すると MC サーバの `end-gateway/jvm-args.txt` に書く。ファイルを直接編集した場合は開き直すと反映する（[jvm-args.md](jvm-args.md)） |
 | 配布 | 有効・無効のトグルと、停止のメッセージ（[gateway-registration.md](gateway-registration.md#登録を変える)） |
 | 登録の削除 | 「登録を削除」 |
 

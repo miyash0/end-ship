@@ -59,6 +59,7 @@
 | `usermod enable / disable [<gw>] <file>` | 自分で無効にした印を外す・付ける |
 | `usermod force [<gw>] <file> [--off]` | 「それでも使う」を付ける・外す |
 | `mods <gw>` | 必須・任意・ユーザ MOD の一覧（版、状態、依存先、使っている MOD） |
+| `jvm show / set / reset <gw> [<args>]` | Java の実行時引数（[jvm-args.md](jvm-args.md)）。`show` は推奨・上書き・実際に書く値と差分、`set` は上書きを保存（`""` で空）、`reset` は上書きを外す。どちらも保存したらインスタンスに書く |
 | `open <gw>` | インスタンスのフォルダを開く |
 | `doctor` | Prism、OS の資格情報ストア、各 Gateway への接続を確かめる |
 | `locale [<value>]` | 表示の言語を表示・変更する |
@@ -77,6 +78,7 @@
 | `list` / `show <ID>` | 登録の一覧・詳細 |
 | `register` / `set` / `enable` / `disable` / `unregister` / `detect` / `retarget` | 登録の操作（[gateway-registration.md](gateway-registration.md)） |
 | `token rotate / show <ID>` | token |
+| `jvm-args show / set <ID> [<args>]` | Java の実行時引数の推奨（[jvm-args.md](jvm-args.md)）。`set` は `end-gateway/jvm-args.txt` に書く（`""` で消す） |
 | `mod list / add / upload / remove / set / outdated / update` | MOD（[gateway-mod-config.md](gateway-mod-config.md)） |
 | `file list / add / remove` | 配布ファイル |
 | `publish <ID>` / `discard <ID>` | 書き込み済みのリビジョンを公開・破棄する |
