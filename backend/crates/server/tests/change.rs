@@ -181,6 +181,9 @@ async fn write_only_then_publish_or_discard() {
     );
     assert_eq!(env.app.manifest("s").await.unwrap().revision, 1);
     assert_eq!(mods(&env.server_dir), vec!["DDDD-4.0.0.jar"]);
+    let p = env.app.pending("s").await.unwrap();
+    assert_eq!(p.from_revision, Some(1));
+    assert_eq!(p.added.len(), 1);
     let r = env
         .app
         .change(
@@ -198,6 +201,7 @@ async fn write_only_then_publish_or_discard() {
     env.app.discard("s").await.unwrap();
     assert!(mods(&env.server_dir).is_empty());
     assert_eq!(env.app.summary("s").await.unwrap().written_revision, None);
+    assert!(env.app.pending("s").await.unwrap().is_empty());
     env.app
         .change(
             "s",

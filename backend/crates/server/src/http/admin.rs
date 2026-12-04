@@ -46,6 +46,7 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
             get(token_info::<S>).post(rotate::<S>),
         )
         .route("/gateways/{id}/changes", post(change::<S>))
+        .route("/gateways/{id}/pending", get(pending::<S>))
         .route("/gateways/{id}/publish", post(publish::<S>))
         .route("/gateways/{id}/discard", post(discard::<S>))
         .route("/gateways/{id}/revisions", get(revisions::<S>))
@@ -296,6 +297,12 @@ async fn revisions<S: ModSource + 'static>(
     Path(id): Path<String>,
 ) -> Result<Json<Vec<RevisionInfo>>> {
     Ok(Json(app.revisions(&id).await?))
+}
+async fn pending<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+) -> Result<Json<Preview>> {
+    Ok(Json(app.pending(&id).await?))
 }
 async fn detect(Json(r): Json<DetectRequest>) -> Result<Json<DetectResponse>> {
     let dir = std::path::PathBuf::from(&r.dir);
