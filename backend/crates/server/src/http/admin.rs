@@ -45,6 +45,10 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
             "/gateways/{id}/token",
             get(token_info::<S>).post(rotate::<S>),
         )
+        .route(
+            "/gateways/{id}/jvm-args",
+            get(jvm_args::<S>).put(set_jvm_args::<S>),
+        )
         .route("/gateways/{id}/changes", post(change::<S>))
         .route("/gateways/{id}/pending", get(pending::<S>))
         .route("/gateways/{id}/publish", post(publish::<S>))
@@ -262,6 +266,19 @@ async fn token_info<S: ModSource + 'static>(
     Path(id): Path<String>,
 ) -> Result<Json<TokenInfo>> {
     Ok(Json(app.token_info(&id).await?))
+}
+async fn jvm_args<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+) -> Result<Json<JvmArgsResponse>> {
+    Ok(Json(app.jvm_args(&id).await?))
+}
+async fn set_jvm_args<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+    Json(req): Json<SetJvmArgsRequest>,
+) -> Result<Json<JvmArgsResponse>> {
+    Ok(Json(app.set_jvm_args(&id, &req.raw).await?))
 }
 async fn rotate<S: ModSource + 'static>(
     State(app): St<S>,
