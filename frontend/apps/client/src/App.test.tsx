@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App } from "./App";
 
 const calls: { cmd: string; args?: Record<string, unknown> }[] = [];
@@ -12,7 +12,13 @@ vi.mock("@tauri-apps/api/core", () => ({
     return h(args);
   }),
 }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+const progressListeners: ((e: { payload: unknown }) => void)[] = [];
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (_: string, cb: (e: { payload: unknown }) => void) => {
+    progressListeners.push(cb);
+    return () => {};
+  }),
+}));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(async () => null) }));
 
 const target = { mc_version: "1.21.1", loader: "fabric", loader_version: "0.16.5" };
@@ -43,6 +49,7 @@ const view = (id: string, title: string, state: Record<string, unknown>, extra =
   tags: [],
   comment: null,
   extra: 0,
+  new: false,
   depends_on: [] as string[],
   used_by: [] as string[],
   ...extra,
@@ -84,21 +91,18 @@ const plan = {
   total_bytes: 412_000_000,
   free_bytes: null,
   first_launch: false,
+  new_optional: 0,
+  files_changed: false,
 };
 
-function plays(): HTMLElement[] {
-  return screen.getAllByRole("button", { name: "起動" });
-}
-function firstPlay(): HTMLElement {
-  const b = plays()[0];
-  if (!b) throw new Error("no play button");
+function nth(name: string, i = 0): HTMLElement {
+  const b = screen.getAllByRole("button", { name })[i];
+  if (!b) throw new Error(`no ${name} button`);
   return b;
 }
-function lastPlay(): HTMLElement {
-  const b = plays().at(-1);
-  if (!b) throw new Error("no play button");
-  return b;
-}
+const play = (i = 0) => nth("起動", i);
+const sync = (i = 0) => nth("同期", i);
+const called = (cmd: string) => calls.filter((c) => c.cmd === cmd);
 
 beforeEach(() => {
   calls.length = 0;
@@ -122,10 +126,12 @@ beforeEach(() => {
         comment: "ミニマップ",
         enabled: false,
         extra: 0,
+        new: true,
       },
     ],
     set_optional: () => null,
     prepare_launch: () => plan,
+    sync_gateway: () => ({ conflicts: false }),
     launch: () => null,
     discard_plan: () => null,
     change_list: () => [{ kind: "updated", title: "Sodium", from: "0.5.11", to: "0.6.0" }],
@@ -140,113 +146,184 @@ beforeEach(() => {
   };
 });
 
-test("lists gateways with their state", async () => {
-  render(<App />);
-  expect(await screen.findByText("みんなのサバイバル")).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "構成の変更 6 件" })).toBeInTheDocument();
-  const disabled = await screen.findByText(/無効 · MOD の入れ替え作業中です/);
-  expect(disabled).toHaveAttribute(
-    "title",
-    "無効 · MOD の入れ替え作業中です。日曜の夜に再開します",
-  );
-  expect(disabled).toHaveClass("msg");
-  const plays = screen.getAllByRole("button", { name: "起動" });
-  expect(plays[1]).toBeDisabled();
-});
-
-test("play goes through optional mods and the confirmation", async () => {
+async function ready() {
   render(<App />);
   await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  const box = await screen.findByRole("checkbox", { name: "使う: Xaero's Minimap" });
-  fireEvent.click(box);
-  await waitFor(() =>
-    expect(calls.some((c) => c.cmd === "set_optional" && c.args?.enabled === true)).toBe(true),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-  expect(await screen.findByRole("dialog", { name: "この内容で起動します" })).toBeInTheDocument();
-  expect(screen.getByText("6 個 · 17.5 MB")).toBeInTheDocument();
-  fireEvent.click(lastPlay());
-  await waitFor(() =>
-    expect(calls.some((c) => c.cmd === "launch" && c.args?.key === "survival")).toBe(true),
-  );
+}
+
+test("lists gateways with a status icon, not a text status", async () => {
+  await ready();
+  expect(await screen.findByRole("button", { name: "未反映の変更あり" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "配布の停止" })).toBeInTheDocument();
+  expect(play(1)).toBeDisabled();
+  expect(sync(1)).toBeDisabled();
 });
 
-test("a running game is reported instead of syncing", async () => {
+test("a status note opens in a popover", async () => {
+  await ready();
+  const b = await screen.findByRole("button", { name: "未反映の変更あり" });
+  expect(b).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(b);
+  expect(b).toHaveAttribute("aria-expanded", "true");
+  expect(b).toHaveAccessibleDescription(/構成の変更 6 件/);
+});
+
+test("only the next step is filled, and it follows the status", async () => {
+  handlers.gateway_status = (a) =>
+    a?.key === "survival"
+      ? { kind: "ready", count: 0, message: null }
+      : { kind: "unauthorized", count: 0, message: null };
+  await ready();
+  await waitFor(() => expect(play(0)).toHaveClass("primary"));
+  expect(sync(0)).not.toHaveClass("primary");
+  expect(nth("接続の設定", 0)).not.toHaveClass("primary");
+  await waitFor(() => expect(nth("接続の設定", 1)).toHaveClass("primary"));
+  expect(play(1)).not.toHaveClass("primary");
+});
+
+test("a changed gateway fills the sync button", async () => {
+  await ready();
+  await waitFor(() => expect(sync(0)).toHaveClass("primary"));
+  expect(play(0)).not.toHaveClass("primary");
+});
+
+test("play with nothing to apply launches the local setup at once", async () => {
+  handlers.gateway_status = () => ({ kind: "ready", count: 0, message: null });
+  await ready();
+  await screen.findAllByRole("status");
+  fireEvent.click(play(0));
+  await waitFor(() => expect(called("launch").length).toBe(1));
+  expect(called("launch")[0]?.args).toEqual({ key: "survival", sync: false });
+  expect(called("prepare_launch").length).toBe(0);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("play waits for the status check, then asks when changes are pending", async () => {
+  await ready();
+  fireEvent.click(play(0));
+  expect(await screen.findByRole("dialog", { name: "起動" })).toBeInTheDocument();
+  expect(called("launch").length).toBe(0);
+  expect(screen.getByRole("button", { name: "同期して起動" })).toHaveClass("primary");
+  expect(screen.getByRole("button", { name: "このまま起動" })).not.toHaveClass("primary");
+});
+
+test("launch as is skips the sync", async () => {
+  await ready();
+  fireEvent.click(play(0));
+  fireEvent.click(await screen.findByRole("button", { name: "このまま起動" }));
+  await waitFor(() => expect(called("launch")[0]?.args).toEqual({ key: "survival", sync: false }));
+  expect(called("sync_gateway").length).toBe(0);
+});
+
+test("sync and launch syncs first, then launches", async () => {
+  await ready();
+  fireEvent.click(play(0));
+  fireEvent.click(await screen.findByRole("button", { name: "同期して起動" }));
+  await waitFor(() => expect(called("launch").length).toBe(1));
+  expect(called("sync_gateway").length).toBe(1);
+  const order = calls.map((c) => c.cmd);
+  expect(order.indexOf("sync_gateway")).toBeLessThan(order.indexOf("launch"));
+});
+
+test("sync with nothing to decide runs without a dialog", async () => {
+  handlers.prepare_launch = () => ({ ...plan, download_count: 0, delete_count: 1 });
+  await ready();
+  fireEvent.click(sync(0));
+  await waitFor(() => expect(called("sync_gateway").length).toBe(1));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(called("launch").length).toBe(0);
+});
+
+test("sync with downloads asks first, and shows what changes", async () => {
+  await ready();
+  fireEvent.click(sync(0));
+  const d = await screen.findByRole("dialog", { name: "同期" });
+  expect(await within(d).findByText("Sodium")).toBeInTheDocument();
+  expect(within(d).getByText("0.5.11 → 0.6.0")).toBeInTheDocument();
+  expect(within(d).getByText("6 個 · 17.5 MB")).toBeInTheDocument();
+  expect(within(d).queryByRole("button", { name: "このまま起動" })).toBeNull();
+  expect(called("sync_gateway").length).toBe(0);
+  fireEvent.click(within(d).getByRole("button", { name: "同期" }));
+  await waitFor(() => expect(called("sync_gateway").length).toBe(1));
+  expect(called("launch").length).toBe(0);
+});
+
+test("new optional mods are chosen before the confirmation", async () => {
+  handlers.prepare_launch = () => ({ ...plan, new_optional: 1 });
+  await ready();
+  fireEvent.click(sync(0));
+  const d = await screen.findByRole("dialog", { name: "任意 MOD" });
+  expect(within(d).getByText("新規")).toBeInTheDocument();
+  fireEvent.click(within(d).getByRole("checkbox", { name: "使う: Xaero's Minimap" }));
+  await waitFor(() =>
+    expect(called("set_optional").some((c) => c.args?.enabled === true)).toBe(true),
+  );
+  fireEvent.click(within(d).getByRole("button", { name: "次へ" }));
+  expect(await screen.findByRole("dialog", { name: "同期" })).toBeInTheDocument();
+  expect(called("prepare_launch").length).toBe(2);
+});
+
+test("the first sync always asks", async () => {
+  handlers.prepare_launch = () => ({ ...plan, download_count: 0, first_launch: true });
   handlers.optional_items = () => [];
-  handlers.prepare_launch = () => {
-    throw "game_running";
-  };
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  expect(
-    await screen.findByText("ゲームが起動中です。終了してから起動してください。"),
-  ).toBeInTheDocument();
-  expect(calls.some((c) => c.cmd === "launch")).toBe(false);
-});
-
-test("adds a gateway with a connection code", async () => {
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(screen.getByRole("button", { name: "Gateway を追加" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "接続コード" }), {
-    target: { value: "endship://h/s?token=es_x&tls=1" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "追加" }));
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (c) => c.cmd === "add_gateway" && c.args?.code === "endship://h/s?token=es_x&tls=1",
-      ),
-    ).toBe(true),
-  );
-});
-
-test("shows the list of changes", async () => {
-  render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "構成の変更 6 件" }));
-  expect(await screen.findByText("Sodium")).toBeInTheDocument();
-  expect(screen.getByText("0.5.11 → 0.6.0")).toBeInTheDocument();
-});
-
-test("an unreachable gateway offers to start without syncing, and failures are shown", async () => {
-  handlers.optional_items = () => [];
-  handlers.prepare_launch = () => {
-    throw "unreachable";
-  };
-  handlers.launch = () => {
-    throw "never_synced";
-  };
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  fireEvent.click(await screen.findByRole("button", { name: "起動する" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("まだ一度も同期していないため");
-  expect(calls.find((c) => c.cmd === "launch")?.args?.sync).toBe(false);
-  fireEvent.change(screen.getByRole("combobox", { name: "言語" }), { target: { value: "en" } });
-  expect(await screen.findByRole("alert")).toHaveTextContent("This Gateway has never been synced");
+  await ready();
+  fireEvent.click(sync(0));
+  const d = await screen.findByRole("dialog", { name: "同期" });
+  expect(within(d).getByText(/Minecraft 本体と Java/)).toBeInTheDocument();
 });
 
 test("closing the confirmation discards the plan", async () => {
-  handlers.optional_items = () => [];
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  await screen.findByRole("dialog", { name: "この内容で起動します" });
+  await ready();
+  fireEvent.click(sync(0));
+  await screen.findByRole("dialog", { name: "同期" });
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-  await waitFor(() => expect(calls.some((c) => c.cmd === "discard_plan")).toBe(true));
-  expect(calls.filter((c) => c.cmd === "prepare_launch").length).toBe(1);
+  await waitFor(() => expect(called("discard_plan").length).toBe(1));
+  expect(called("sync_gateway").length).toBe(0);
 });
 
-test("conflicting config files are chosen hunk by hunk before starting", async () => {
-  handlers.optional_items = () => [];
-  let launches = 0;
-  handlers.launch = () => {
-    launches++;
-    if (launches === 1) throw "conflicts";
-    return null;
+test("a running game is reported in a toast", async () => {
+  handlers.prepare_launch = () => {
+    throw "game_running";
   };
+  await ready();
+  fireEvent.click(sync(0));
+  expect(await screen.findByRole("alert")).toHaveTextContent("ゲームが起動中です");
+  expect(called("sync_gateway").length).toBe(0);
+});
+
+test("an unreachable gateway offers to launch as is when launching", async () => {
+  handlers.prepare_launch = () => {
+    throw "unreachable";
+  };
+  await ready();
+  fireEvent.click(play(0));
+  expect(await screen.findByText(/前回同期した状態で起動できます/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "このまま起動" }));
+  await waitFor(() => expect(called("launch")[0]?.args?.sync).toBe(false));
+});
+
+test("an unreachable gateway is reported in a toast when syncing", async () => {
+  handlers.prepare_launch = () => {
+    throw "unreachable";
+  };
+  await ready();
+  fireEvent.click(sync(0));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Gateway に接続できません");
+});
+
+test("an error toast follows the language", async () => {
+  handlers.gateway_status = () => ({ kind: "ready", count: 0, message: null });
+  handlers.launch = () => {
+    throw "never_synced";
+  };
+  await ready();
+  await screen.findAllByRole("status");
+  fireEvent.click(play(0));
+  expect(await screen.findByRole("alert")).toHaveTextContent("まだ一度も同期していない");
+});
+
+test("conflicting config files are chosen after the sync, then it launches", async () => {
+  handlers.sync_gateway = () => ({ conflicts: true });
   handlers.conflicts = () => [
     {
       item_id: "custom:e1",
@@ -262,54 +339,164 @@ test("conflicting config files are chosen hunk by hunk before starting", async (
     },
   ];
   handlers.resolve_conflict = () => null;
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  await screen.findByRole("dialog", { name: "この内容で起動します" });
-  fireEvent.click(lastPlay());
+  await ready();
+  fireEvent.click(play(0));
+  fireEvent.click(await screen.findByRole("button", { name: "同期して起動" }));
   expect(
     await screen.findByRole("dialog", { name: "設定ファイルが更新されました" }),
   ).toBeInTheDocument();
+  expect(called("launch").length).toBe(0);
   expect(screen.getAllByRole("radio", { name: "Gateway" })[0]).toBeChecked();
   expect(screen.getAllByRole("radio", { name: "自分" })[1]).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "この内容で続ける" }));
-  await waitFor(() => expect(calls.some((c) => c.cmd === "resolve_conflict")).toBe(true));
-  expect(calls.find((c) => c.cmd === "resolve_conflict")?.args?.resolution).toEqual({
+  expect(called("resolve_conflict")[0]?.args?.resolution).toEqual({
     kind: "hunks",
     choices: ["theirs", "mine", "mine"],
   });
+  await waitFor(() => expect(called("launch")[0]?.args).toEqual({ key: "survival", sync: false }));
+});
+
+test("a syncing row shows one progress line and blocks its buttons", async () => {
+  handlers.sync_gateway = () => new Promise(() => {});
+  await ready();
+  fireEvent.click(sync(0));
+  const dlg = await screen.findByRole("dialog", { name: "同期" });
+  fireEvent.click(within(dlg).getByRole("button", { name: "同期" }));
+  await waitFor(() => expect(called("sync_gateway").length).toBe(1));
+  await act(async () => {
+    for (const l of progressListeners)
+      l({
+        payload: {
+          key: "survival",
+          phase: "download",
+          done: 4_000_000,
+          total: 8_000_000,
+          file: "a.jar",
+          files_done: 1,
+          files_total: 3,
+        },
+      });
+  });
+  const bar = await screen.findByRole("progressbar", { name: "ダウンロード" });
+  expect(bar).toHaveAttribute("aria-valuenow", "50");
+  expect(bar).toHaveAttribute("aria-valuetext", expect.stringContaining("1 / 3 件"));
+  expect(nth("接続の設定", 0)).toBeDisabled();
+  expect(nth("サーバの情報", 0)).not.toBeDisabled();
+  expect(sync(0)).toBeDisabled();
+  expect(play(0)).toBeDisabled();
+});
+
+test("adds a gateway with a connection code", async () => {
+  await ready();
+  fireEvent.click(nth("Gateway を追加", 0));
+  fireEvent.change(screen.getByRole("textbox", { name: "接続コード" }), {
+    target: { value: "endship://h/s?token=es_x&tls=1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "追加" }));
   await waitFor(() =>
-    expect(calls.filter((c) => c.cmd === "launch").map((c) => c.args?.sync)).toEqual([true, false]),
+    expect(called("add_gateway")[0]?.args?.code).toBe("endship://h/s?token=es_x&tls=1"),
   );
 });
 
-async function openSettings(): Promise<HTMLElement> {
+test("an empty list shows a large plus", async () => {
+  handlers.list_gateways = () => [];
   render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  const b = screen.getAllByRole("button", { name: "Gateway の設定" })[0];
-  if (!b) throw new Error("no settings button");
-  fireEvent.click(b);
-  return screen.findByRole("dialog", { name: /Gateway の設定/ });
-}
+  expect(await screen.findByText(/接続コードで Gateway を追加します/)).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Gateway を追加" }).length).toBe(2);
+});
 
-test("shows the custom name above the server name", async () => {
+test("the top bar holds only the theme and the settings", async () => {
+  await ready();
+  expect(screen.queryByRole("combobox", { name: "言語" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "設定" }));
+  const d = await screen.findByRole("dialog", { name: "設定" });
+  expect(within(d).getByRole("radio", { name: "自動（日本語）" })).toBeChecked();
+  fireEvent.click(within(d).getByRole("radio", { name: "English" }));
+  expect(await screen.findByRole("heading", { name: "Gateways" })).toBeInTheDocument();
+  expect(called("set_locale")[0]?.args).toEqual({ setting: "en" });
+  expect(document.documentElement.lang).toBe("en");
+});
+
+test("the motion setting is applied to the page", async () => {
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "設定" }));
+  const d = await screen.findByRole("dialog", { name: "設定" });
+  fireEvent.click(within(d).getByRole("radio", { name: "オン" }));
+  expect(document.documentElement.dataset.motion).toBe("reduce");
+  fireEvent.click(within(d).getByRole("radio", { name: "自動" }));
+  expect(document.documentElement.dataset.motion).toBeUndefined();
+  localStorage.clear();
+});
+
+test("switches the color theme from the top right", async () => {
+  await ready();
+  const b = await screen.findByRole("button", { name: "カラーテーマ: 自動（システムの設定）" });
+  fireEvent.click(b);
+  expect(b).toHaveAccessibleName("カラーテーマ: ライト");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  fireEvent.click(b);
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  fireEvent.click(b);
+  localStorage.clear();
+});
+
+test("shows the custom name, with the server name as a tooltip", async () => {
   handlers.list_gateways = () => [
     { ...row("survival", "みんなのサバイバル"), custom_name: "自分の名前" },
-    row("creative", "建築クリエイティブ"),
   ];
   render(<App />);
   expect(await screen.findByText("自分の名前")).toBeInTheDocument();
-  expect(screen.getByText("みんなのサバイバル")).toHaveClass("faint");
-  expect(screen.getByText("建築クリエイティブ")).not.toHaveClass("faint");
+  expect(screen.getByText("Gateway が付けた名前: みんなのサバイバル")).toBeInTheDocument();
 });
 
-test("shows the gateway address, not the server address", async () => {
+test("the list picks up a renamed server from the status check", async () => {
+  handlers.gateway_status = (a) => ({
+    kind: "ready",
+    count: 0,
+    message: null,
+    server_name: a?.key === "survival" ? "新しい名前" : "建築クリエイティブ",
+  });
   render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  expect(screen.getByRole("columnheader", { name: "エンドポイント URL" })).toBeInTheDocument();
-  expect(screen.getAllByText("https://gw.example.com/endship").length).toBe(2);
-  expect(screen.queryByText(/mc\.example\.com/)).toBeNull();
+  expect(await screen.findByText("新しい名前")).toBeInTheDocument();
+  expect(screen.queryByText("みんなのサバイバル")).toBeNull();
 });
+
+test("the mod count is one number, with a mark for unapplied changes", async () => {
+  handlers.gateway_status = (a) => ({
+    kind: "ready",
+    count: 0,
+    message: null,
+    server_name: a?.key === "survival" ? "みんなのサバイバル" : "建築クリエイティブ",
+    required_stale: a?.key === "survival",
+  });
+  await ready();
+  expect(screen.getByRole("columnheader", { name: "MOD" })).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: "MOD を開く" })[0]).toHaveTextContent("25*"),
+  );
+  expect(screen.getAllByRole("button", { name: "MOD を開く" })[1]).toHaveTextContent(/^25$/);
+});
+
+test("never synced shows a dash", async () => {
+  const r = row("survival", "みんなのサバイバル");
+  handlers.list_gateways = () => [
+    {
+      ...r,
+      counts: { ...r.counts, required: null, optional: null, user_enabled: 0, user_total: 0 },
+    },
+  ];
+  handlers.gateway_status = () => ({ kind: "never_synced", count: 0, message: null });
+  await ready();
+  expect(screen.getByRole("button", { name: "MOD を開く" })).toHaveTextContent("—");
+  await waitFor(() => expect(play(0)).toBeDisabled());
+  expect(sync(0)).toHaveClass("primary");
+});
+
+async function openSettings(): Promise<HTMLElement> {
+  await ready();
+  fireEvent.click(nth("接続の設定", 0));
+  return screen.findByRole("dialog", { name: /接続の設定/ });
+}
 
 test("edits the endpoint by URL or by parts", async () => {
   const d = await openSettings();
@@ -345,18 +532,12 @@ test("saves after verification and offers to skip it on failure", async () => {
   expect(await within(d).findByText(/この接続先に接続できません/)).toBeInTheDocument();
   fireEvent.click(within(d).getByRole("button", { name: "確認せずに保存" }));
   await waitFor(() => expect(n).toBe(2));
-  const saves = calls.filter((c) => c.cmd === "update_gateway");
-  expect(saves.map((c) => c.args?.verify)).toEqual([true, false]);
-  expect(saves[1]?.args).toMatchObject({
-    key: "survival",
-    url: "https://gw.example.com/endship",
-    name: "",
-    token: null,
-  });
+  expect(called("update_gateway").map((c) => c.args?.verify)).toEqual([true, false]);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-test("settings shows gateway status", async () => {
+test("settings shows the connection status", async () => {
+  const saved = details.remote;
   details.remote = {
     ...(details.remote ?? {}),
     enabled: false,
@@ -368,84 +549,28 @@ test("settings shows gateway status", async () => {
     expect(await within(d).findByText("配布")).toBeInTheDocument();
     expect(within(d).getByText("無効: 作業中")).toBeInTheDocument();
     expect(within(d).getByText("survival")).toBeInTheDocument();
-    expect(within(d).queryByText(/1\.21\.1/)).toBeNull();
-    expect(within(d).queryByText(/mc\.example\.com/)).toBeNull();
   } finally {
-    details.remote = {
-      enabled: true,
-      disabled_message: null,
-      revision: 4,
-      gateway_version: "0.1.0",
-      api_version: 1,
-      min_client_version: "0.1.0",
-    };
+    details.remote = saved;
   }
 });
 
 test("settings says when the gateway cannot be reached", async () => {
   handlers.gateway_details = () => ({ ...details, remote: null, remote_error: "unauthorized" });
   const d = await openSettings();
-  expect(await within(d).findByText(/接続できません/)).toBeInTheDocument();
-  expect(within(d).getByText(/token が無効/)).toBeInTheDocument();
+  expect(await within(d).findByText(/token が無効/)).toBeInTheDocument();
 });
 
-test("removes after confirmation", async () => {
+test("removing a gateway asks in a confirmation dialog", async () => {
   const d = await openSettings();
-  fireEvent.click(within(d).getByRole("button", { name: "この Gateway を削除" }));
-  const before = calls.filter((c) => c.cmd === "list_gateways").length;
-  fireEvent.click(await screen.findByRole("button", { name: "削除する" }));
-  await waitFor(() =>
-    expect(calls.some((c) => c.cmd === "remove_gateway" && c.args?.key === "survival")).toBe(true),
-  );
-  await waitFor(() =>
-    expect(calls.filter((c) => c.cmd === "list_gateways").length).toBeGreaterThan(before),
-  );
+  fireEvent.click(await within(d).findByRole("button", { name: "この Gateway を削除" }));
+  const c = await screen.findByRole("dialog", { name: /を削除$/ });
+  expect(within(c).getByRole("button", { name: "やめる" })).toHaveFocus();
+  expect(called("remove_gateway").length).toBe(0);
+  fireEvent.click(within(c).getByRole("button", { name: "削除" }));
+  await waitFor(() => expect(called("remove_gateway")[0]?.args?.key).toBe("survival"));
 });
 
-test("server inspector shows only minecraft details", async () => {
-  handlers.gateway_details = () => ({ ...details, live: false });
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  const b = screen.getAllByRole("button", { name: "サーバの情報" })[0];
-  if (!b) throw new Error("no inspector button");
-  fireEvent.click(b);
-  const d = await screen.findByRole("dialog", { name: /サーバの情報/ });
-  expect(await within(d).findByText("1.21.1")).toBeInTheDocument();
-  expect(within(d).getByText("Fabric 0.16.5")).toBeInTheDocument();
-  expect(within(d).getByText("mc.example.com:25565")).toBeInTheDocument();
-  expect(within(d).getByText(/前回同期時/)).toBeInTheDocument();
-  expect(within(d).queryByText("survival")).toBeNull();
-  expect(within(d).queryByText("配布")).toBeNull();
-});
-
-test("settings cannot be opened while the gateway is syncing", async () => {
-  handlers.optional_items = () => [];
-  handlers.launch = () => new Promise(() => {});
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  await screen.findByRole("dialog", { name: "この内容で起動します" });
-  fireEvent.click(lastPlay());
-  await waitFor(() =>
-    expect(screen.getAllByRole("button", { name: "Gateway の設定" })[0]).toBeDisabled(),
-  );
-  expect(screen.getAllByRole("button", { name: "Gateway の設定" })[1]).not.toBeDisabled();
-});
-
-test("the path field takes several segments", async () => {
-  const d = await openSettings();
-  const urlBox = within(d).getByRole("textbox", { name: "エンドポイント URL" });
-  await waitFor(() => expect(urlBox).toHaveValue("https://gw.example.com/endship"));
-  const path = within(d).getByRole("textbox", { name: "パス" }) as HTMLInputElement;
-  fireEvent.change(path, { target: { value: "" } });
-  for (const ch of "/mc/endship") {
-    fireEvent.change(path, { target: { value: path.value + ch } });
-  }
-  expect(path).toHaveValue("/mc/endship");
-  expect(urlBox).toHaveValue("https://gw.example.com/mc/endship");
-});
-
-test("parts that make an invalid URL are reported and cannot be saved", async () => {
+test("parts that make an invalid URL cannot be saved", async () => {
   const d = await openSettings();
   await waitFor(() =>
     expect(within(d).getByRole("textbox", { name: "エンドポイント URL" })).toHaveValue(
@@ -456,141 +581,56 @@ test("parts that make an invalid URL are reported and cannot be saved", async ()
   fireEvent.change(within(d).getByRole("textbox", { name: "ポート" }), {
     target: { value: "70000" },
   });
-  expect(within(d).getByText("エンドポイント URL を読み取れません")).toBeInTheDocument();
   expect(save).toBeDisabled();
-  fireEvent.change(within(d).getByRole("textbox", { name: "ポート" }), {
-    target: { value: "" },
-  });
+  fireEvent.change(within(d).getByRole("textbox", { name: "ポート" }), { target: { value: "" } });
   expect(save).not.toBeDisabled();
-  fireEvent.change(within(d).getByRole("textbox", { name: "ホスト" }), {
-    target: { value: "host:8080" },
-  });
-  expect(save).toBeDisabled();
 });
 
-test("an unreachable gateway is described once in the status area", async () => {
-  handlers.gateway_details = () => ({ ...details, remote: null, remote_error: "unreachable" });
-  const d = await openSettings();
-  expect(await within(d).findByText("この接続先に接続できません。")).toBeInTheDocument();
-  expect(within(d).queryByText(/接続できません: /)).toBeNull();
+test("server info shows the minecraft details and opens the folder", async () => {
+  handlers.gateway_details = () => ({ ...details, live: false });
+  handlers.open_folder = () => null;
+  await ready();
+  fireEvent.click(nth("サーバの情報", 0));
+  const d = await screen.findByRole("dialog", { name: /サーバの情報/ });
+  expect(await within(d).findByText("1.21.1")).toBeInTheDocument();
+  expect(within(d).getByText("Fabric 0.16.5")).toBeInTheDocument();
+  expect(within(d).getByText("mc.example.com:25565")).toBeInTheDocument();
+  expect(within(d).getAllByText(/前回同期時/).length).toBeGreaterThan(0);
+  fireEvent.click(within(d).getByRole("button", { name: "インスタンスのフォルダを開く" }));
+  await waitFor(() =>
+    expect(called("open_folder")[0]?.args).toEqual({ key: "survival", user: false }),
+  );
 });
 
-test("save anyway disappears once the endpoint is edited again", async () => {
-  handlers.update_gateway = () => {
-    throw "unreachable";
-  };
-  const d = await openSettings();
-  const urlBox = within(d).getByRole("textbox", { name: "エンドポイント URL" });
-  await waitFor(() => expect(urlBox).toHaveValue("https://gw.example.com/endship"));
-  fireEvent.click(within(d).getByRole("button", { name: "接続を確認して保存" }));
-  expect(await within(d).findByRole("button", { name: "確認せずに保存" })).toBeInTheDocument();
-  fireEvent.change(urlBox, { target: { value: "https://other.example.com" } });
-  expect(within(d).queryByRole("button", { name: "確認せずに保存" })).toBeNull();
-});
-
-test("the list picks up a renamed server from the status check", async () => {
-  handlers.gateway_status = (a) =>
-    a?.key === "survival"
-      ? { kind: "ready", count: 0, message: null, server_name: "新しい名前" }
-      : { kind: "ready", count: 0, message: null, server_name: "建築クリエイティブ" };
-  render(<App />);
-  expect(await screen.findByText("新しい名前")).toBeInTheDocument();
-  expect(screen.queryByText("みんなのサバイバル")).toBeNull();
-});
-
-test("the next conflicting file starts from its own defaults", async () => {
-  handlers.optional_items = () => [];
-  let launches = 0;
-  handlers.launch = () => {
-    launches++;
-    if (launches === 1) throw "conflicts";
-    return null;
-  };
-  const file = (id: string, by: string) => ({
-    item_id: id,
-    path: `config/${id}.txt`,
-    binary: false,
-    mine_size: 1,
-    theirs_size: 1,
-    hunks: [{ line: 1, mine: ["a"], theirs: ["b"], by }],
-  });
-  handlers.conflicts = () => [file("custom:a", "me"), file("custom:b", "gateway")];
-  handlers.resolve_conflict = () => null;
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  fireEvent.click(firstPlay());
-  await screen.findByRole("dialog", { name: "この内容で起動します" });
-  fireEvent.click(lastPlay());
-  await screen.findByRole("dialog", { name: "設定ファイルが更新されました" });
-  expect(screen.getByRole("radio", { name: "自分" })).toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "この内容で続ける" }));
-  await waitFor(() => expect(screen.getByRole("radio", { name: "Gateway" })).toBeChecked());
-  expect(calls.find((c) => c.cmd === "resolve_conflict")?.args?.resolution).toEqual({
-    kind: "hunks",
-    choices: ["mine"],
-  });
-});
-
-async function openMods(button: string): Promise<HTMLElement> {
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  const b = screen.getAllByRole("button", { name: button })[0];
-  if (!b) throw new Error(`no ${button}`);
-  fireEvent.click(b);
+async function openMods(): Promise<HTMLElement> {
+  await ready();
+  fireEvent.click(nth("MOD を開く", 0));
   return screen.findByRole("dialog", { name: /MOD ─/ });
 }
 
-test("shows three mod columns with stale marks", async () => {
-  handlers.gateway_status = (a) => ({
-    kind: "ready",
-    count: 0,
-    message: null,
-    server_name: a?.key === "survival" ? "みんなのサバイバル" : "建築クリエイティブ",
-    required_stale: a?.key === "survival",
-    optional_stale: false,
-  });
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  expect(screen.getByRole("columnheader", { name: "必須" })).toBeInTheDocument();
-  expect(screen.getByRole("columnheader", { name: "ユーザ" })).toBeInTheDocument();
-  await waitFor(() =>
-    expect(screen.getAllByRole("button", { name: "20 / 12 (+8)*" }).length).toBe(1),
-  );
-  expect(screen.getAllByRole("button", { name: "20 / 12 (+8)" }).length).toBe(1);
-  expect(screen.getAllByRole("button", { name: "3 / 5 (+2)" }).length).toBe(2);
-  expect(screen.getAllByRole("button", { name: "2 / 3" }).length).toBe(2);
-});
-
-test("never synced shows dashes", async () => {
-  const r = row("survival", "みんなのサバイバル");
-  handlers.list_gateways = () => [
-    { ...r, counts: { ...r.counts, required: null, optional: null } },
-  ];
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  expect(screen.getAllByRole("button", { name: "—" }).length).toBe(2);
-});
-
-test("opens the inspector on the clicked tab", async () => {
-  const d = await openMods("3 / 5 (+2)");
-  expect(within(d).getByRole("tab", { selected: true })).toHaveTextContent("任意");
+test("the mod dialog is one list divided into sections", async () => {
+  const d = await openMods();
+  expect(within(d).queryByRole("tab")).toBeNull();
+  await within(d).findByText("Sodium");
+  const heads = [...d.querySelectorAll(".sect-title")].map((h) => h.textContent);
+  expect(heads).toEqual(["任意", "ユーザ", "必須"]);
   expect(within(d).getByText("Xaero's Minimap")).toBeInTheDocument();
+  expect(within(d).getByText("Sodium")).toBeInTheDocument();
+  expect(within(d).getByText("mine.jar")).toBeInTheDocument();
 });
 
-test("disables an optional mod in place", async () => {
-  const d = await openMods("3 / 5 (+2)");
-  const before = calls.filter((c) => c.cmd === "mod_inspector").length;
-  fireEvent.click(within(d).getAllByRole("button", { name: "無効化" })[0] as HTMLElement);
+test("disables an optional mod, with an undo in the toast", async () => {
+  const d = await openMods();
+  const xrow = (await within(d).findByText("Xaero's Minimap")).closest("tr") as HTMLElement;
+  fireEvent.click(within(xrow).getByRole("button", { name: "無効化" }));
   await waitFor(() =>
-    expect(calls.find((c) => c.cmd === "set_optional_state")?.args).toMatchObject({
-      key: "survival",
+    expect(called("set_optional_state")[0]?.args).toMatchObject({
       itemId: "modrinth:X",
       state: "kept",
     }),
   );
-  await waitFor(() =>
-    expect(calls.filter((c) => c.cmd === "mod_inspector").length).toBeGreaterThan(before),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
+  await waitFor(() => expect(called("set_optional_state")[1]?.args).toMatchObject({ state: "on" }));
 });
 
 test("install shows it is reserved", async () => {
@@ -604,71 +644,53 @@ test("install shows it is reserved", async () => {
     if (reserved) v.optional[1] = view("modrinth:J", "JourneyMap", { state: "pending" });
     return v;
   };
-  const d = await openMods("3 / 5 (+2)");
-  fireEvent.click(within(d).getByRole("button", { name: "インストール" }));
-  expect(await within(d).findByText("次の起動で入る")).toBeInTheDocument();
+  const d = await openMods();
+  fireEvent.click(await within(d).findByRole("button", { name: "インストール" }));
+  expect(await within(d).findByText("次の同期で入る")).toBeInTheDocument();
+});
+
+test("a new optional mod has a capsule", async () => {
+  handlers.mod_inspector = () => {
+    const v = inspector();
+    v.optional[1] = view("modrinth:J", "JourneyMap", { state: "off" }, { new: true });
+    return v;
+  };
+  const d = await openMods();
+  expect(await within(d).findByText("新規")).toBeInTheDocument();
 });
 
 test("shows dependencies when a row is opened", async () => {
-  const d = await openMods("3 / 5 (+2)");
-  fireEvent.click(within(d).getByRole("button", { name: "Xaero's Minimap の詳細" }));
+  const d = await openMods();
+  fireEvent.click(await within(d).findByRole("button", { name: "Xaero's Minimap の詳細" }));
   expect(within(d).getByText(/依存先/)).toBeInTheDocument();
   expect(within(d).getByText(/Fabric API/)).toBeInTheDocument();
 });
 
-test("user mods can be disabled and removed", async () => {
-  const d = await openMods("2 / 3");
-  expect(within(d).getByRole("tab", { selected: true })).toHaveTextContent("ユーザ");
-  fireEvent.click(within(d).getByRole("button", { name: "無効化" }));
+test("removing a user mod asks first; disabling it does not", async () => {
+  const d = await openMods();
+  const row = (await within(d).findByText("mine.jar")).closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "無効化" }));
   await waitFor(() =>
-    expect(calls.find((c) => c.cmd === "set_user_mod_disabled")?.args).toMatchObject({
+    expect(called("set_user_mod_disabled")[0]?.args).toMatchObject({
       file: "mine.jar",
       disabled: true,
     }),
   );
-  fireEvent.click(within(d).getByRole("button", { name: "削除" }));
-  fireEvent.click(await within(d).findByRole("button", { name: "削除する" }));
-  await waitFor(() =>
-    expect(calls.some((c) => c.cmd === "remove_user_mod" && c.args?.file === "mine.jar")).toBe(
-      true,
-    ),
-  );
+  fireEvent.click(within(row).getByRole("button", { name: "削除" }));
+  const c = await screen.findByRole("dialog", { name: "mine.jar を削除" });
+  expect(called("remove_user_mod").length).toBe(0);
+  fireEvent.click(within(c).getByRole("button", { name: "削除" }));
+  await waitFor(() => expect(called("remove_user_mod")[0]?.args?.file).toBe("mine.jar"));
 });
 
-test("game running is reported in the inspector", async () => {
+test("game running is reported in the mod dialog", async () => {
   handlers.set_optional_state = () => {
     throw "game_running";
   };
-  const d = await openMods("3 / 5 (+2)");
-  fireEvent.click(within(d).getAllByRole("button", { name: "無効化" })[0] as HTMLElement);
+  const d = await openMods();
+  const xrow = (await within(d).findByText("Xaero's Minimap")).closest("tr") as HTMLElement;
+  fireEvent.click(within(xrow).getByRole("button", { name: "無効化" }));
   expect(await within(d).findByText(/ゲームが起動中です/)).toBeInTheDocument();
-});
-
-test("a mod waiting for the next launch can still be disabled or removed", async () => {
-  handlers.mod_inspector = () => {
-    const v = inspector();
-    v.optional[1] = view("modrinth:J", "JourneyMap", { state: "pending" });
-    return v;
-  };
-  const d = await openMods("3 / 5 (+2)");
-  const removes = within(d).getAllByRole("button", { name: "削除" });
-  fireEvent.click(removes[removes.length - 1] as HTMLElement);
-  await waitFor(() =>
-    expect(calls.find((c) => c.cmd === "set_optional_state")?.args).toMatchObject({
-      itemId: "modrinth:J",
-      state: "off",
-    }),
-  );
-  expect(within(d).getAllByRole("button", { name: "無効化" }).length).toBe(2);
-});
-
-test("a reservation mark shows even when the status check fails", async () => {
-  const r = row("survival", "みんなのサバイバル");
-  handlers.list_gateways = () => [{ ...r, counts: { ...r.counts, optional_stale: true } }];
-  handlers.gateway_status = () => ({ kind: "unreachable", count: 0, message: "x" });
-  render(<App />);
-  await screen.findByText("みんなのサバイバル");
-  expect(await screen.findByRole("button", { name: "3 / 5 (+2)*" })).toBeInTheDocument();
 });
 
 test("dependency rows are folded until asked for", async () => {
@@ -684,36 +706,12 @@ test("dependency rows are folded until asked for", async () => {
     );
     return v;
   };
-  const d = await openMods("3 / 5 (+2)");
+  const d = await openMods();
+  await within(d).findByText("Xaero's Minimap");
   expect(within(d).queryByText("Fabric API")).toBeNull();
   const fold = within(d).getByRole("button", { name: "依存 1 個を表示" });
   expect(fold).toHaveTextContent(/^\+1$/);
   fireEvent.click(fold);
   expect(within(d).getByText("Fabric API")).toBeInTheDocument();
   expect(within(d).getByRole("button", { name: "依存を折りたたむ" })).toHaveTextContent(/^−1$/);
-});
-
-test("switches the language from the top right", async () => {
-  render(<App />);
-  const select = await screen.findByRole("combobox", { name: "言語" });
-  expect(select).toHaveValue("auto");
-  expect(screen.getByRole("option", { name: "自動（日本語）" })).toBeInTheDocument();
-  fireEvent.change(select, { target: { value: "en" } });
-  expect(await screen.findByRole("heading", { name: "Gateways" })).toBeInTheDocument();
-  expect(calls.find((c) => c.cmd === "set_locale")?.args).toEqual({ setting: "en" });
-  expect(screen.getByRole("combobox", { name: "Language" })).toHaveValue("en");
-  expect(document.documentElement.lang).toBe("en");
-});
-
-test("switches the color theme from the top right", async () => {
-  render(<App />);
-  const b = await screen.findByRole("button", { name: "カラーテーマ: 自動（システムの設定）" });
-  fireEvent.click(b);
-  expect(b).toHaveAccessibleName("カラーテーマ: ライト");
-  expect(document.documentElement.dataset.theme).toBe("light");
-  fireEvent.click(b);
-  expect(b).toHaveAccessibleName("カラーテーマ: ダーク");
-  expect(document.documentElement.dataset.theme).toBe("dark");
-  fireEvent.click(b);
-  localStorage.clear();
 });

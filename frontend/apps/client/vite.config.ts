@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
+  publicDir: "../../../assets/icons/end-ship",
   server: {
     host: "0.0.0.0",
     port: 5173,

@@ -6,7 +6,8 @@
 scripts/dev.sh                     # コンテナでシェルを開く
 scripts/dev.sh <command>...        # コンテナでコマンドを実行する
 scripts/dev.sh --web               # 2 つの Vite を起動する（HMR）
-scripts/dev.sh scripts/check.sh    # CI と同じ確認（lint、型、テスト、ビルド、API の型の生成）
+scripts/dev.sh scripts/check.sh    # CI と同じ確認（lint、型、テスト、ビルド、API の型の生成）に加え、画面部品のコントラストとフォーカスの確認
+scripts/dev.sh scripts/check.sh ui # 画面部品（@end-ship/ui）のコントラスト・フォーカスの輪・視差効果の確認だけ（Playwright。CI では行わない）
 ```
 
 - `scripts/dev.sh` はホストの UID / GID でコンテナを動かし、作ったファイルの所有者をホストに合わせます（compose を直接使うときは `HOST_UID` / `HOST_GID` を渡してください。bash では `UID` が読み取り専用のため、この名前にしています）
