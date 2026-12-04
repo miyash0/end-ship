@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use es_client::db::{Choice, ProfileRow};
 use es_client::gateway::GatewayError;
-use es_client::launch::{ChangeEntry, ConflictView, JvmArgsChange, Prepared, Resolution};
+use es_client::launch::{
+    ChangeEntry, ConflictView, JvmArgsChange, JvmArgsView, Prepared, Resolution,
+};
 use es_client::mods::{self, Applied, Inspector, ModCounts};
 use es_client::paths::DataDir;
 use es_client::prism::{self, PrismBackend, PrismPin};
@@ -682,29 +684,10 @@ pub struct JvmArgsChangeOut {
     diff: Vec<jvm_args::Edit>,
 }
 
-#[derive(Serialize)]
-pub struct JvmArgsView {
-    recommended: String,
-    override_value: Option<String>,
-    effective: String,
-    diff: Vec<jvm_args::Edit>,
-}
-
-fn jvm_args_view(p: &ProfileRow) -> JvmArgsView {
-    let recommended = p.jvm_args_recommended.clone().unwrap_or_default();
-    let effective = p.effective_jvm_args().to_string();
-    JvmArgsView {
-        diff: jvm_args::diff(&recommended, &effective),
-        recommended,
-        override_value: p.jvm_args_override.clone(),
-        effective,
-    }
-}
-
 #[tauri::command]
 async fn get_jvm_args(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<JvmArgsView> {
     let p = g.client.find(Some(&key)).await.map_err(err)?;
-    Ok(jvm_args_view(&p))
+    Ok(JvmArgsView::from(&p))
 }
 
 /// 上書きを保存してインスタンスに書く（`None` で上書きを外す）。引数の中身は検証しない
@@ -722,7 +705,7 @@ async fn set_jvm_args(
         .map_err(err)?;
     g.client.sync_instance_config(&key).await.map_err(err)?;
     let p = g.client.find(Some(&key)).await.map_err(err)?;
-    Ok(jvm_args_view(&p))
+    Ok(JvmArgsView::from(&p))
 }
 
 /// 確認した計画で同期だけを行う（起動しない）

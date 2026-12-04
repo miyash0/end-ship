@@ -36,6 +36,28 @@ pub struct JvmArgsChange {
     pub to: String,
 }
 
+/// 推奨・上書き・実際に書く値と、推奨との差分
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct JvmArgsView {
+    pub recommended: String,
+    pub override_value: Option<String>,
+    pub effective: String,
+    pub diff: Vec<es_core::jvm_args::Edit>,
+}
+
+impl From<&ProfileRow> for JvmArgsView {
+    fn from(p: &ProfileRow) -> Self {
+        let recommended = p.jvm_args_recommended.clone().unwrap_or_default();
+        let effective = p.effective_jvm_args().to_string();
+        JvmArgsView {
+            diff: es_core::jvm_args::diff(&recommended, &effective),
+            recommended,
+            override_value: p.jvm_args_override.clone(),
+            effective,
+        }
+    }
+}
+
 pub struct RemoteStatus {
     pub profile: GatewayProfile,
     pub changes: Changes,

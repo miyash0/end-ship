@@ -583,5 +583,25 @@
   "help.server.jvm_args.set.args": {
     "en": "The file content, written as is",
     "ja": "ファイルの内容（そのまま書く）"
+  },
+  "help.client.jvm": {
+    "en": "Show and change the Java arguments",
+    "ja": "Java の引数を表示・変更する"
+  },
+  "help.client.jvm.show": {
+    "en": "Show the recommended, overridden and written Java arguments, and the difference",
+    "ja": "推奨・上書き・実際に書く値と、推奨との差分を表示する"
+  },
+  "help.client.jvm.set": {
+    "en": "Override the Java arguments as a whole (\"\" passes none)",
+    "ja": "Java の引数を全体で上書きする（\"\" で何も渡さない）"
+  },
+  "help.client.jvm.args": {
+    "en": "The whole Java arguments",
+    "ja": "Java の引数の全体"
+  },
+  "help.client.jvm.reset": {
+    "en": "Remove the override and follow the recommendation",
+    "ja": "上書きを外して推奨に従う"
   }
 }
