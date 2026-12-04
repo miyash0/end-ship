@@ -4,6 +4,7 @@ mod check;
 mod connection;
 mod hash;
 mod item;
+pub mod jvm_args;
 mod locale;
 mod lock;
 mod path;
