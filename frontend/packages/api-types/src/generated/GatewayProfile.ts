@@ -4,4 +4,4 @@ import type { Target } from "./Target";
 /**
  * `GET /api/v1/gateways/{id}` の応答（プロファイル情報）
  */
-export type GatewayProfile = { gateway_id: string, display_name: string, target: Target, server_address: string | null, revision: number, };
+export type GatewayProfile = { gateway_id: string, display_name: string, target: Target, server_address: string | null, revision: number, jvm_args?: string, };

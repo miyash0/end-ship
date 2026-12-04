@@ -11,6 +11,9 @@ pub struct GatewayProfile {
     pub server_address: Option<String>,
     #[ts(type = "number")]
     pub revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub jvm_args: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
