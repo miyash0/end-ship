@@ -78,7 +78,7 @@ jobs:
     # ふだんは 15 分以内に終わる。固まったときに既定の 6 時間待たないための上限
     timeout-minutes: 60
     env:
-      OUT:end-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
+      OUT: end-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -193,7 +193,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      VERSION:${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
