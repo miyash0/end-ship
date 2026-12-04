@@ -35,12 +35,39 @@ fn normalize_joins_with_one_space() {
 fn memory_reads_last_value() {
     assert_eq!(
         memory("-Xms512M -Xmx4g -Xmx6G"),
-        Memory { min_mb: Some(512), max_mb: Some(6144) }
+        Memory {
+            min_mb: Some(512),
+            max_mb: Some(6144)
+        }
     );
-    assert_eq!(memory("-Xmx"), Memory { min_mb: None, max_mb: None });
-    assert_eq!(memory("-Xmxabc -Xms2048k"), Memory { min_mb: Some(2), max_mb: None });
-    assert_eq!(memory("-Xmx1048576"), Memory { min_mb: None, max_mb: Some(1) });
-    assert_eq!(memory("-Xmx6G -Xmxbad"), Memory { min_mb: None, max_mb: Some(6144) });
+    assert_eq!(
+        memory("-Xmx"),
+        Memory {
+            min_mb: None,
+            max_mb: None
+        }
+    );
+    assert_eq!(
+        memory("-Xmxabc -Xms2048k"),
+        Memory {
+            min_mb: Some(2),
+            max_mb: None
+        }
+    );
+    assert_eq!(
+        memory("-Xmx1048576"),
+        Memory {
+            min_mb: None,
+            max_mb: Some(1)
+        }
+    );
+    assert_eq!(
+        memory("-Xmx6G -Xmxbad"),
+        Memory {
+            min_mb: None,
+            max_mb: Some(6144)
+        }
+    );
 }
 
 #[test]
