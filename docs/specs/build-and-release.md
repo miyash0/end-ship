@@ -41,7 +41,8 @@ stage への push と、main へのプルリクエストで、`scripts/check.sh`
    | `end-ship-<version>-linux-x86_64.AppImage` | `tauri build --bundles appimage`（Ubuntu 22.04 でビルドする） |
 
 3. Gateway の成果物は、ビルドしたマシンで `version` を実行して確かめる
-4. `SHA256SUMS` を作り、GitHub のリリースに成果物と一緒に公開する。タグに `-` を含む（`v0.2.0-rc.1` など）ときはプレリリースにする
+4. パッチノートを作る。直前のタグから今のタグまでの、stage へのマージコミットの件名（`Merge <branch> into stage (v0.2.0: パッチノート)`）の、パッチノートの部分を箇条書きにし（`scripts/release-notes.sh`）、末尾に直前のタグとの比較へのリンクを付ける。stage から main へのプルリクエストは、スカッシュせず通常のマージコミットで取り込む（件名が履歴に残らなくなるため）
+5. `SHA256SUMS` を作り、GitHub のリリースに成果物とパッチノートを付けて公開する。タグに `-` を含む（`v0.2.0-rc.1` など）ときはプレリリースにする
 
 ## ビルドに埋め込む値
 
