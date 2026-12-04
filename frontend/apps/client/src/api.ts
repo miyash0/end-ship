@@ -43,6 +43,8 @@ export type ModView = {
   tags: string[];
   comment: string | null;
   extra: number;
+  /** 前回の同期のあとに Gateway の構成へ加わった任意 MOD */
+  new: boolean;
   depends_on: string[];
   used_by: string[];
 };
@@ -101,6 +103,8 @@ export type OptionalItem = {
   comment: string | null;
   enabled: boolean;
   extra: number;
+  /** 前回の同期のあとに加わった */
+  new: boolean;
 };
 export type Plan = {
   download_count: number;
@@ -109,6 +113,10 @@ export type Plan = {
   total_bytes: number;
   free_bytes: number | null;
   first_launch: boolean;
+  /** 前回の同期のあとに加わった任意 MOD の数 */
+  new_optional: number;
+  /** 配布ファイルを置く・上書きする・差分が出るものがある */
+  files_changed: boolean;
 };
 export type Side = "mine" | "theirs";
 export type Hunk = {
@@ -132,7 +140,11 @@ export type ProgressEvent = {
   done: number;
   total: number;
   file: string | null;
+  /** 取り終えたファイルの数と、取るファイルの数 */
+  files_done: number;
+  files_total: number;
 };
+export type SyncOut = { conflicts: boolean };
 
 export const api = {
   list: () => invoke<GatewayRow[]>("list_gateways"),
@@ -152,6 +164,9 @@ export const api = {
   setOptional: (key: string, itemId: string, enabled: boolean) =>
     invoke<void>("set_optional", { key, itemId, enabled }),
   prepare: (key: string) => invoke<Plan>("prepare_launch", { key }),
+  /** 確認した計画で同期だけを行う（起動しない） */
+  syncGateway: (key: string) => invoke<SyncOut>("sync_gateway", { key }),
+  /** 手元の構成（sync = false）で起動する */
   launch: (key: string, sync: boolean) => invoke<void>("launch", { key, sync }),
   discardPlan: (key: string) => invoke<void>("discard_plan", { key }),
   conflicts: (key: string) => invoke<Conflict[]>("conflicts", { key }),
@@ -215,6 +230,17 @@ export function parseError(e: unknown): { kind: string; message: string } {
   return { kind: s, message: s };
 }
 
+/** 同期の確認を出すべきか（ui の「判断が要るとき」）。任意 MOD の選択が要るかは別に決める */
+export function needsConfirmation(plan: Plan): boolean {
+  return (
+    plan.first_launch ||
+    plan.new_optional > 0 ||
+    plan.download_count > 0 ||
+    plan.files_changed ||
+    (plan.free_bytes !== null && plan.free_bytes < plan.download_bytes)
+  );
+}
+
 const knownErrors = [
   "game_running",
   "never_synced",
@@ -223,6 +249,7 @@ const knownErrors = [
   "too_old",
   "busy",
   "unreachable",
+  "no_plan",
 ];
 
 /** エラーを利用者向けの文にする（t は client の名前空間） */
@@ -234,4 +261,26 @@ export function errorMessage(
   return knownErrors.includes(kind)
     ? t(`errors.${kind}`, { message, min: message })
     : t("errors.generic", { message });
+}
+
+/** Rust 側のエラー文字列（"too_old:0.2.0" など）を、接続先の確認結果の文にする */
+export function connectionError(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  e: unknown,
+): string {
+  const s = String(e);
+  const i = s.indexOf(":");
+  const kind = i > 0 ? s.slice(0, i) : s;
+  const detail = i > 0 ? s.slice(i + 1) : s;
+  const known = [
+    "unreachable",
+    "unauthorized",
+    "too_old",
+    "gateway_id_mismatch",
+    "invalid_url",
+    "disabled",
+  ];
+  return known.includes(kind)
+    ? t(`settings.errors.${kind}`, { detail })
+    : t("settings.errors.generic", { detail: s });
 }

@@ -136,6 +136,17 @@ impl GatewayClient {
         hashes: &Hashes,
         dest: &Path,
     ) -> Result<(), GatewayError> {
+        self.download_with(url, hashes, dest, &|_| {}).await
+    }
+
+    /// `download` に、取れたバイト数（このファイルの中での累計）を知らせる関数を渡す
+    pub async fn download_with(
+        &self,
+        url: &str,
+        hashes: &Hashes,
+        dest: &Path,
+        on_bytes: &(dyn Fn(u64) + Sync),
+    ) -> Result<(), GatewayError> {
         // Gateway が配るファイルの URL は、Gateway の公開 URL の設定によって待ち受けアドレスなどになるので、
         // このプロファイルの URL に付け替える
         let marker = format!("/api/v1/gateways/{}/files/", self.gateway_id);
@@ -165,10 +176,13 @@ impl GatewayClient {
             let mut f = tokio::fs::File::create(&tmp).await?;
             let mut h = Hasher::default();
             let mut s = r.bytes_stream();
+            let mut got_bytes = 0u64;
             while let Some(chunk) = s.next().await {
                 let chunk = chunk.map_err(send_err)?;
                 h.update(&chunk);
                 f.write_all(&chunk).await?;
+                got_bytes += chunk.len() as u64;
+                on_bytes(got_bytes);
             }
             f.flush().await?;
             drop(f);

@@ -9,18 +9,10 @@ export type StatusKind = "ok" | "warn" | "stop" | "info" | "idle";
  * 状態のアイコン。色の面にアイコンを載せて表す。
  * note があるときは `*` の印を付け、ホバーかクリックでポップオーバーに補足を出す
  */
-export function StatusIcon(props: {
-  kind: StatusKind;
-  /** spinner は確認中などの待ち */
-  icon: IconName | "spinner";
-  /** 状態の名前。読み上げに出す */
-  label: string;
-  note?: ReactNode;
-}) {
+function useNote() {
   const id = useId();
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLSpanElement>(null);
-
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -36,6 +28,18 @@ export function StatusIcon(props: {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+  return { id, open, setOpen, host };
+}
+
+export function StatusIcon(props: {
+  kind: StatusKind;
+  /** spinner は確認中などの待ち */
+  icon: IconName | "spinner";
+  /** 状態の名前。読み上げに出す */
+  label: string;
+  note?: ReactNode;
+}) {
+  const { id, open, setOpen, host } = useNote();
 
   const glyph =
     props.icon === "spinner" ? <span className="spinner" /> : <Icon name={props.icon} />;
@@ -51,7 +55,11 @@ export function StatusIcon(props: {
     </>
   );
   if (!props.note) {
-    return <output className={`status status-${props.kind}`}>{face}</output>;
+    return (
+      <Tooltip label={props.label}>
+        <output className={`status status-${props.kind}`}>{face}</output>
+      </Tooltip>
+    );
   }
   return (
     <span className="pop-host" ref={host} data-open={open ? "" : undefined}>
@@ -66,6 +74,32 @@ export function StatusIcon(props: {
           {face}
         </button>
       </output>
+      <div className="popover" id={id} role="note">
+        <strong>{props.label}</strong>
+        <div>{props.note}</div>
+      </div>
+    </span>
+  );
+}
+
+/**
+ * カプセル: 短い語を無彩色の面に載せたもの。note があるときは `*` の印を付け、ホバーかクリックでポップオーバーに補足を出す
+ */
+export function Capsule(props: { label: string; note?: ReactNode }) {
+  const { id, open, setOpen, host } = useNote();
+  if (!props.note) return <span className="capsule">{props.label}</span>;
+  return (
+    <span className="pop-host" ref={host} data-open={open ? "" : undefined}>
+      <button
+        type="button"
+        className="capsule has-note"
+        aria-expanded={open}
+        aria-describedby={id}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {props.label}
+        <span aria-hidden="true">*</span>
+      </button>
       <div className="popover" id={id} role="note">
         {props.note}
       </div>
@@ -86,9 +120,10 @@ export function ProgressLine(props: {
   /** 件数・量・速度を含む説明 */
   valueText: string;
 }) {
+  const text = [props.label, props.valueText].filter(Boolean).join(" ");
   const v = props.value === null ? null : Math.min(100, Math.max(0, Math.round(props.value)));
   return (
-    <Tooltip label={`${props.label} ${props.valueText}`}>
+    <Tooltip label={text}>
       <div
         className="pline"
         role="progressbar"
@@ -97,7 +132,7 @@ export function ProgressLine(props: {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={v ?? undefined}
-        aria-valuetext={`${props.label} ${props.valueText}`}
+        aria-valuetext={text}
       >
         <Icon name={props.icon} />
         <span className="pbar" data-indeterminate={v === null ? "" : undefined}>

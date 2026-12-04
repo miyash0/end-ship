@@ -21,6 +21,9 @@ export function installMockIPC() {
       row("creative", "Creative", { required: [12, 10, 2], optional: [0, 2, 0] }),
       row("event", "Event Server", { required: [8, 8, 0], optional: null }),
       row("fresh", "New World", null),
+      row("locked", "Locked Server", { required: [8, 8, 0], optional: null }),
+      row("old", "Old Gateway", { required: [8, 8, 0], optional: null }),
+      row("offline", "Offline Server", { required: [8, 8, 0], optional: null }),
     ].map((r) => [r.key, r]),
   );
   const statuses: Record<string, Status> = {
@@ -28,6 +31,9 @@ export function installMockIPC() {
     creative: { kind: "changes", count: 3, message: null, required_stale: true },
     event: { kind: "disabled", count: 0, message: "メンテナンス中です" },
     fresh: { kind: "never_synced", count: 0, message: null },
+    locked: { kind: "unauthorized", count: 0, message: null },
+    old: { kind: "too_old", count: 0, message: "0.3.0" },
+    offline: { kind: "unreachable", count: 0, message: "接続がタイムアウトしました" },
   };
   let locale: LocaleState = { setting: "auto", system: "ja" };
   const optional = new Map<string, boolean>(optionalItems.map((o) => [o.item_id, o.enabled]));
@@ -69,20 +75,50 @@ export function installMockIPC() {
       optional.set(String(a?.itemId), Boolean(a?.enabled));
     },
     prepare_launch: () => plan,
-    launch: async (a) => {
+    sync_gateway: async (a) => {
       const key = get(a).key;
-      for (const [phase, total] of [
-        ["download", 5],
-        ["assemble", 0],
-        ["prism", 0],
-        ["launching", 0],
-      ] as const) {
-        for (let done = 0; done <= total; done++) {
-          await emit("sync-progress", { key, phase, done, total, file: null });
-          await sleep(300);
+      const total = 84_000_000;
+      const files = 12;
+      for (let f = 0; f < files; f++) {
+        for (const part of [0.3, 0.7, 1]) {
+          const done = Math.round(((f + part) / files) * total);
+          await emit("sync-progress", {
+            key,
+            phase: "download",
+            done,
+            total,
+            file: `mod-${f}.jar`,
+            files_done: f,
+            files_total: files,
+          });
+          await sleep(120);
         }
       }
+      await emit("sync-progress", {
+        key,
+        phase: "assemble",
+        done: 0,
+        total: 0,
+        file: null,
+        files_done: 0,
+        files_total: 0,
+      });
+      await sleep(600);
       statuses[key] = { kind: "ready", count: 0, message: null };
+      return { conflicts: false };
+    },
+    launch: async (a) => {
+      const key = get(a).key;
+      await emit("sync-progress", {
+        key,
+        phase: "launching",
+        done: 0,
+        total: 0,
+        file: null,
+        files_done: 0,
+        files_total: 0,
+      });
+      await sleep(1500);
     },
     discard_plan: () => undefined,
     conflicts: () => conflicts,
@@ -173,6 +209,7 @@ const optionalItems: OptionalItem[] = [
     comment: null,
     enabled: true,
     extra: 0,
+    new: false,
   },
   {
     item_id: "xaero",
@@ -181,6 +218,7 @@ const optionalItems: OptionalItem[] = [
     comment: "サーバでも使える",
     enabled: false,
     extra: 1,
+    new: true,
   },
   {
     item_id: "shaders",
@@ -189,6 +227,7 @@ const optionalItems: OptionalItem[] = [
     comment: null,
     enabled: true,
     extra: 1,
+    new: false,
   },
 ];
 
@@ -199,6 +238,8 @@ const plan: Plan = {
   total_bytes: 512_000_000,
   free_bytes: 120_000_000_000,
   first_launch: false,
+  new_optional: 0,
+  files_changed: false,
 };
 
 const conflicts: Conflict[] = [
@@ -230,6 +271,7 @@ function mod(
     tags: [],
     comment: null,
     extra: 0,
+    new: false,
     depends_on: [],
     used_by: [],
     ...extra,
