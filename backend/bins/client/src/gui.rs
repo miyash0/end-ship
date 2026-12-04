@@ -429,6 +429,8 @@ pub struct OptionalOut {
     enabled: bool,
     /// これを選ぶと一緒に入る、まだ入らない MOD の数
     extra: usize,
+    /// 前回の同期のあとに加わった
+    new: bool,
 }
 
 #[tauri::command]
@@ -444,6 +446,8 @@ async fn optional_items(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<O
         .map_err(|e| err(e.into()))?;
     let choices = g.client.choices(&key).await.map_err(err)?;
     let base = sync::selected(&m, &choices);
+    let inst = g.client.data().instance(&p.instance_id);
+    let fresh = mods::new_optional(sync::load_manifest(&inst).ok().flatten().as_ref(), &m);
     Ok(m.items
         .iter()
         .filter(|i| {
@@ -463,6 +467,7 @@ async fn optional_items(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<Vec<O
                 comment: i.comment.clone(),
                 enabled: choices.get(&i.item_id) == Some(&Choice::On),
                 extra: if base.contains(&i.item_id) { 0 } else { extra },
+                new: fresh.contains(&i.item_id),
             }
         })
         .collect())
@@ -540,6 +545,10 @@ pub struct PlanOut {
     total_bytes: u64,
     free_bytes: Option<u64>,
     first_launch: bool,
+    /// 前回の同期のあとに加わった任意 MOD の数
+    new_optional: usize,
+    /// 配布ファイルを置く・上書きする・差分が出るものがある
+    files_changed: bool,
 }
 
 fn free_space(path: &std::path::Path) -> Option<u64> {
@@ -568,6 +577,18 @@ async fn prepare_launch(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<PlanO
         .prepare(&p, &backend(&g.client))
         .await
         .map_err(err)?;
+    let inst = g.client.data().instance(&p.instance_id);
+    let new_optional = mods::new_optional(
+        sync::load_manifest(&inst).ok().flatten().as_ref(),
+        &prep.manifest,
+    )
+    .len();
+    let files_changed = prep.plan.files.iter().any(|(_, a)| {
+        matches!(
+            a,
+            sync::FileAction::Place | sync::FileAction::Overwrite | sync::FileAction::Conflict
+        )
+    });
     let out = PlanOut {
         download_count: prep.plan.download.len(),
         download_bytes: prep.plan.download_bytes,
@@ -575,6 +596,8 @@ async fn prepare_launch(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<PlanO
         total_bytes: prep.plan.total_bytes,
         free_bytes: free_space(g.client.data().root()),
         first_launch: prep.state.revision == 0,
+        new_optional,
+        files_changed,
     };
     g.prepared.lock().await.insert(key, prep);
     Ok(out)
@@ -588,6 +611,9 @@ struct ProgressEvent {
     done: u64,
     total: u64,
     file: Option<String>,
+    /// 取り終えたファイルの数と、取るファイルの数
+    files_done: usize,
+    files_total: usize,
 }
 
 /// 確認の画面を閉じたときに、立てた計画を捨てる
@@ -595,6 +621,70 @@ struct ProgressEvent {
 async fn discard_plan(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
     g.prepared.lock().await.remove(&key);
     Ok(())
+}
+
+/// 確認した計画で同期する。進み具合は `sync-progress` で知らせる
+async fn apply_plan(app: &tauri::AppHandle, g: &Gui, key: &str) -> Res<()> {
+    let prep = g
+        .prepared
+        .lock()
+        .await
+        .remove(key)
+        .ok_or_else(|| "no_plan".to_string())?;
+    let (k, app2) = (key.to_string(), app.clone());
+    g.client
+        .apply(&prep, &move |pr| {
+            let ev = match pr {
+                Progress::Download {
+                    file,
+                    done,
+                    total,
+                    files_done,
+                    files_total,
+                } => ProgressEvent {
+                    key: k.clone(),
+                    phase: "download",
+                    done,
+                    total,
+                    file: Some(file),
+                    files_done,
+                    files_total,
+                },
+                Progress::Assemble => ProgressEvent {
+                    key: k.clone(),
+                    phase: "assemble",
+                    done: 0,
+                    total: 0,
+                    file: None,
+                    files_done: 0,
+                    files_total: 0,
+                },
+            };
+            let _ = app2.emit("sync-progress", ev);
+        })
+        .await
+        .map_err(err)?;
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct SyncOut {
+    /// 設定ファイルの差分が残っていて、選んでもらう必要がある
+    conflicts: bool,
+}
+
+/// 確認した計画で同期だけを行う（起動しない）
+#[tauri::command]
+async fn sync_gateway(
+    app: tauri::AppHandle,
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+) -> Res<SyncOut> {
+    let _busy = g.lock(&key)?;
+    apply_plan(&app, &g, &key).await?;
+    Ok(SyncOut {
+        conflicts: !g.client.conflicts(&key).await.map_err(err)?.is_empty(),
+    })
 }
 
 /// `sync = true` なら確認した計画で同期してから、`false` なら前回同期した状態のまま起動する
@@ -615,6 +705,8 @@ async fn launch(
                 done,
                 total,
                 file,
+                files_done: 0,
+                files_total: 0,
             },
         );
     };
@@ -631,33 +723,8 @@ async fn launch(
         }
     };
     let b = PrismBackend::new(install);
-    let prep = g.prepared.lock().await.remove(&key);
     if sync {
-        let prep = prep.ok_or_else(|| "no_plan".to_string())?;
-        let k = key.clone();
-        let app2 = app.clone();
-        g.client
-            .apply(&prep, &move |pr| {
-                let ev = match pr {
-                    Progress::Download { file, done, total } => ProgressEvent {
-                        key: k.clone(),
-                        phase: "download",
-                        done,
-                        total,
-                        file: Some(file),
-                    },
-                    Progress::Assemble => ProgressEvent {
-                        key: k.clone(),
-                        phase: "assemble",
-                        done: 0,
-                        total: 0,
-                        file: None,
-                    },
-                };
-                let _ = app2.emit("sync-progress", ev);
-            })
-            .await
-            .map_err(err)?;
+        apply_plan(&app, &g, &key).await?;
     }
     // 設定ファイルの差分が残っていれば、選んでもらってから起動する
     if sync && !g.client.conflicts(&key).await.map_err(err)?.is_empty() {
@@ -755,6 +822,7 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             prepare_launch,
             discard_plan,
             launch,
+            sync_gateway,
             conflicts,
             resolve_conflict,
             mod_inspector,

@@ -332,3 +332,32 @@ async fn optional_tab_lists_dependencies_too() {
     let v = c.inspector(&key).await.unwrap();
     assert_eq!(v.optional[1].state, ModState::Off);
 }
+
+#[tokio::test]
+async fn new_optional_marks_only_items_added_since_the_last_sync() {
+    let (g, _t, c, key) = setup().await;
+    sync_now(&c, &key).await;
+    let p = c.find(Some(&key)).await.unwrap();
+    let inst = c.data().instance(&p.instance_id);
+    let saved = sync::load_manifest(&inst).unwrap();
+    let gw = c.gateway(&p).await.unwrap();
+
+    assert!(mods::new_optional(saved.as_ref(), &gw.manifest().await.unwrap()).is_empty());
+
+    let mut more = items(&g, b"X1");
+    more.push(g.mod_item("Z", "z.jar", b"Z1", Requirement::Optional, &[]));
+    more.push(dep(g.mod_item(
+        "W",
+        "w.jar",
+        b"W1",
+        Requirement::Optional,
+        &[],
+    )));
+    g.set_manifest(2, more);
+    let latest = gw.manifest().await.unwrap();
+    let fresh = mods::new_optional(saved.as_ref(), &latest);
+    assert_eq!(fresh.len(), 1);
+    assert!(fresh.iter().all(|id| id.0.contains('Z')));
+
+    assert!(mods::new_optional(None, &latest).is_empty());
+}
