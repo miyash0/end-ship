@@ -1099,7 +1099,7 @@ dependencies = [
 
 [[package]]
 name = "es-api"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "es-core",
  "serde",
@@ -1109,7 +1109,7 @@ dependencies = [
 
 [[package]]
 name = "es-cli"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "clap",
  "es-core",
@@ -1120,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "es-client"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "axum",
  "chrono",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "es-client-bin"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "assert_cmd",
  "axum",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "es-core"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "hex",
  "serde",
@@ -1198,7 +1198,7 @@ dependencies = [
 
 [[package]]
 name = "es-e2e"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "axum",
  "es-api",
@@ -1213,7 +1213,7 @@ dependencies = [
 
 [[package]]
 name = "es-jar"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "es-core",
  "serde",
@@ -1225,7 +1225,7 @@ dependencies = [
 
 [[package]]
 name = "es-modrinth"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "axum",
  "es-core",
@@ -1238,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "es-resolver"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "es-core",
  "es-modrinth",
@@ -1248,7 +1248,7 @@ dependencies = [
 
 [[package]]
 name = "es-server"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -1281,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "es-server-bin"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "assert_cmd",
  "axum",
@@ -6451,7 +6451,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "clap",
  "es-api",
