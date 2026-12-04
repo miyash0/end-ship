@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
 import {
   Button,
@@ -31,7 +31,8 @@ test("IconButton has an accessible name and its own tooltip", () => {
   expect(onClick).toHaveBeenCalledOnce();
 });
 
-test("Modal closes on Escape and with the close button", () => {
+test("Modal closes on Escape and with the close button, after the 100ms exit", () => {
+  vi.useFakeTimers();
   const onClose = vi.fn();
   render(
     <Modal title="構成の変更" onClose={onClose} closeLabel="閉じる">
@@ -41,7 +42,11 @@ test("Modal closes on Escape and with the close button", () => {
   expect(screen.getByRole("dialog", { name: "構成の変更" })).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-  expect(onClose).toHaveBeenCalledTimes(2);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(document.querySelector(".scrim")).toHaveAttribute("data-leaving");
+  vi.advanceTimersByTime(100);
+  expect(onClose).toHaveBeenCalledOnce();
+  vi.useRealTimers();
 });
 
 test("Toggle is a switch", () => {
@@ -203,7 +208,7 @@ describe("Modal", () => {
     opener.remove();
   });
 
-  test("only the top modal handles Escape", () => {
+  test("only the top modal handles Escape", async () => {
     const outer = vi.fn();
     const inner = vi.fn();
     const { rerender } = render(
@@ -222,7 +227,7 @@ describe("Modal", () => {
       </>,
     );
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(inner).toHaveBeenCalledOnce();
+    await waitFor(() => expect(inner).toHaveBeenCalledOnce());
     expect(outer).not.toHaveBeenCalled();
   });
 });

@@ -1,150 +1,133 @@
-/* 管理画面の強調色は、エンドゲートウェイのポータルの青緑 */
-:root {
-  --accent: #14726e;
-  --accent-text: #ffffff;
-  --accent-soft: #e2f2ef;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --accent: #5ed6cb;
-    --accent-text: #0c1f1e;
-    --accent-soft: #173331;
-  }
-}
-:root[data-theme="dark"] {
-  --accent: #5ed6cb;
-  --accent-text: #0c1f1e;
-  --accent-soft: #173331;
-}
-
-/* 管理画面の配置 */
-.wrap {
+/* Gateway の管理画面の配置。色・部品・動きは @end-ship/ui のトークンに従う */
+.app {
   min-height: 100vh;
   background: var(--bg);
 }
-.top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 40px 14px;
-  border-bottom: 1px solid var(--line);
+.notice-row {
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--info-bg);
+  color: var(--text);
 }
-.top-end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.body {
-  padding: 32px 40px;
-  max-width: 1080px;
-}
-.row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+.body-note {
+  padding: var(--sp-2) var(--sp-4);
 }
 .tw {
   overflow-x: auto;
 }
-.back {
+.srv th,
+.srv td {
+  padding-left: var(--sp-4);
+  padding-right: var(--sp-4);
+  white-space: nowrap;
+}
+.srv td.name {
+  font-weight: 600;
+}
+.srv th,
+.srv td {
+  width: 1%;
+}
+.srv th:first-child,
+.srv td.name {
+  width: auto;
+}
+.srv th.act,
+.srv td.act {
+  text-align: right;
+}
+.srv td > .tip-host,
+.srv td .pop-host {
+  vertical-align: middle;
+}
+.rows td,
+.rows th {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.rows td.mark {
+  text-align: center;
+}
+.rows tr.dep td:first-child {
+  padding-left: var(--sp-5);
+}
+.row-actions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: -8px;
-}
-.tabs {
-  display: flex;
-  gap: 28px;
-  margin: 20px 0 16px;
-}
-.tabs a {
-  color: var(--muted);
-}
-.tabs a:hover {
-  color: var(--text);
-  text-decoration: none;
-}
-.tabs a[aria-current="page"] {
-  color: var(--text);
-  font-weight: 600;
+  gap: var(--sp-2);
+  justify-content: flex-end;
 }
 .toolbar {
   display: flex;
-  gap: 4px;
   align-items: center;
-  margin-bottom: 16px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
-.toolbar input[type="text"] {
-  width: min(360px, 100%);
-}
-.notice {
+.inline-row {
   display: flex;
-  gap: 12px;
   align-items: center;
-  flex-wrap: wrap;
-  margin-top: 16px;
-  padding: 12px 16px;
-  background: var(--bg2);
-  border-radius: 8px;
+  gap: var(--sp-3);
+  margin: 0;
 }
-.notice-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
-}
-.fields {
-  display: grid;
-  gap: 24px;
-  max-width: 760px;
-}
-.field {
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 16px;
-  align-items: start;
-}
-.field .lab {
-  color: var(--muted);
+.grow {
+  flex: 1;
+  min-width: 0;
 }
 .field-row {
   display: flex;
-  gap: 8px;
   align-items: center;
+  gap: var(--sp-2);
 }
-.form {
+.field-row.between {
+  justify-content: space-between;
+}
+.stack-sm {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
 }
-td.act {
-  text-align: right;
-  white-space: nowrap;
-  width: 1%;
+.stack-lg {
+  display: grid;
+  gap: var(--sp-6);
 }
-td.act > * {
-  vertical-align: middle;
+.kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+}
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.code-row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: flex-start;
+}
+.code-row textarea {
+  flex: 1;
+  min-width: 0;
+}
+.changes li {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: baseline;
+}
+.changes .i {
+  color: var(--text-2);
+}
+.changes .i.ok {
+  color: var(--ok);
+}
+.changes .i.danger {
+  color: var(--stop);
 }
 @media (max-width: 760px) {
-  .body {
-    padding: 24px 16px;
-  }
-  .top {
-    padding: 16px;
-  }
-  .field {
-    grid-template-columns: 1fr;
+  .srv th,
+  .srv td {
+    padding-left: var(--sp-2);
+    padding-right: var(--sp-2);
   }
 }
-button.link {
-  border: none;
-  background: none;
-  padding: 0;
-  color: var(--toggle-on);
-  font: inherit;
-  cursor: pointer;
-}
-button.link:hover {
-  text-decoration: underline;
+output.note-out {
+  display: block;
 }

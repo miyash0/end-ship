@@ -589,6 +589,9 @@ button.empty-add .i {
 .dialog.wide {
   width: min(720px, 100%);
 }
+.dialog.xl {
+  width: min(960px, 100%);
+}
 .dialog .dhead {
   display: flex;
   justify-content: space-between;
@@ -625,9 +628,27 @@ button.empty-add .i {
 .reveal {
   animation: pop-in var(--dur-swap) var(--ease-in);
 }
+.scrim[data-leaving] {
+  animation: fade-out var(--dur-out) var(--ease-out) forwards;
+  pointer-events: none;
+}
+.scrim[data-leaving] .dialog {
+  animation: pop-out var(--dur-out) var(--ease-out) forwards;
+}
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--shift));
   }
 }
 @keyframes pop-in {

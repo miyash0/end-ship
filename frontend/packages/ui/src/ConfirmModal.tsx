@@ -35,7 +35,7 @@ export function ConfirmModal(props: {
       }
     >
       <div className="stack">
-        <p>{props.body}</p>
+        {typeof props.body === "string" ? <p>{props.body}</p> : props.body}
         {props.requireText && (
           <label className="field">
             <span className="s muted">{props.requireText.label}</span>
