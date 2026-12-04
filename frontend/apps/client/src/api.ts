@@ -144,7 +144,21 @@ export type ProgressEvent = {
   files_done: number;
   files_total: number;
 };
-export type SyncOut = { conflicts: boolean };
+export type Edit = { kind: "same" | "removed" | "added"; token: string };
+export type JvmArgsView = {
+  recommended: string;
+  /** null は上書きしていない。"" は引数を何も渡さない */
+  override_value: string | null;
+  effective: string;
+  diff: Edit[];
+};
+export type SyncOut = {
+  conflicts: boolean;
+  /** Java の引数の推奨が前回の同期から変わった */
+  jvm_args_change: { diff: Edit[] } | null;
+  /** 上書きしているため、推奨の更新は反映していない */
+  jvm_args_overridden: boolean;
+};
 
 export const api = {
   list: () => invoke<GatewayRow[]>("list_gateways"),
@@ -181,6 +195,10 @@ export const api = {
   removeUserMod: (key: string, file: string) => invoke<void>("remove_user_mod", { key, file }),
   forceUserMod: (key: string, file: string, on: boolean) =>
     invoke<void>("force_user_mod", { key, file, on }),
+  jvmArgs: (key: string) => invoke<JvmArgsView>("get_jvm_args", { key }),
+  /** 上書きを保存する（null で外す） */
+  setJvmArgs: (key: string, value: string | null) =>
+    invoke<JvmArgsView>("set_jvm_args", { key, value }),
   openFolder: (key: string, user: boolean) => invoke<void>("open_folder", { key, user }),
   onProgress: (f: (e: ProgressEvent) => void) =>
     listen<ProgressEvent>("sync-progress", (e) => f(e.payload)),

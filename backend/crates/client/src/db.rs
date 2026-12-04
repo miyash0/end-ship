@@ -56,7 +56,13 @@ const V3: &str = r#"
 ALTER TABLE optional_choices ADD COLUMN keep INTEGER NOT NULL DEFAULT 0;
 "#;
 
-const MIGRATIONS: &[&str] = &[V1, V2, V3];
+/// Java の引数（Gateway の推奨と、利用者の上書き）
+const V4: &str = r#"
+ALTER TABLE profiles ADD COLUMN jvm_args_recommended TEXT;
+ALTER TABLE profiles ADD COLUMN jvm_args_override TEXT;
+"#;
+
+const MIGRATIONS: &[&str] = &[V1, V2, V3, V4];
 
 /// 任意 MOD の選択
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -136,9 +142,21 @@ pub struct ProfileRow {
     pub instance_id: String,
     pub created_at: i64,
     pub updated_at: i64,
+    /// 直近に取得した Gateway の推奨（無ければ `None`）
+    pub jvm_args_recommended: Option<String>,
+    /// 利用者が書いた全体の文字列。`None` は未設定、`Some("")` は引数を何も渡さない
+    pub jvm_args_override: Option<String>,
 }
 
 impl ProfileRow {
+    /// インスタンスに書く Java の引数
+    pub fn effective_jvm_args(&self) -> &str {
+        self.jvm_args_override
+            .as_deref()
+            .or(self.jvm_args_recommended.as_deref())
+            .unwrap_or("")
+    }
+
     /// 表示する名前（利用者が付けた名前を優先する）
     pub fn name(&self) -> &str {
         self.custom_name.as_deref().unwrap_or(&self.server_name)
@@ -148,7 +166,7 @@ impl ProfileRow {
 pub mod profiles {
     use super::*;
 
-    const COLS: &str = "key, base_url, gateway_id, server_name, target_json, server_address, instance_id, created_at, updated_at, custom_name";
+    const COLS: &str = "key, base_url, gateway_id, server_name, target_json, server_address, instance_id, created_at, updated_at, custom_name, jvm_args_recommended, jvm_args_override";
 
     fn read(r: &rusqlite::Row) -> rusqlite::Result<(ProfileRow, String)> {
         let target_json: String = r.get(4)?;
@@ -169,6 +187,8 @@ pub mod profiles {
                 instance_id: r.get(6)?,
                 created_at: r.get(7)?,
                 updated_at: r.get(8)?,
+                jvm_args_recommended: r.get(10)?,
+                jvm_args_override: r.get(11)?,
             },
             target_json,
         ))
@@ -183,7 +203,7 @@ pub mod profiles {
     pub fn insert(c: &Connection, p: &ProfileRow) -> DbResult<()> {
         c.execute(
             &format!(
-                "INSERT INTO profiles ({COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+                "INSERT INTO profiles ({COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
             ),
             params![
                 p.key,
@@ -195,7 +215,9 @@ pub mod profiles {
                 p.instance_id,
                 p.created_at,
                 p.updated_at,
-                p.custom_name
+                p.custom_name,
+                p.jvm_args_recommended,
+                p.jvm_args_override
             ],
         )?;
         Ok(())
@@ -245,6 +267,26 @@ pub mod profiles {
         c.execute(
             "UPDATE profiles SET server_name = ?2, server_address = ?3, updated_at = ?4 WHERE key = ?1",
             params![key, server_name, server_address, now_ms()],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_jvm_args_recommended(
+        c: &Connection,
+        key: &str,
+        value: Option<&str>,
+    ) -> DbResult<()> {
+        c.execute(
+            "UPDATE profiles SET jvm_args_recommended = ?2 WHERE key = ?1",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_jvm_args_override(c: &Connection, key: &str, value: Option<&str>) -> DbResult<()> {
+        c.execute(
+            "UPDATE profiles SET jvm_args_override = ?2 WHERE key = ?1",
+            params![key, value],
         )?;
         Ok(())
     }

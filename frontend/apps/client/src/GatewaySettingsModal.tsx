@@ -1,7 +1,15 @@
 import { useTranslation } from "@end-ship/i18n";
 import { Button, ConfirmModal, Modal, Seg } from "@end-ship/ui";
+import { Icon } from "@end-ship/ui";
 import { useEffect, useState } from "react";
-import { type GatewayDetails, api, connectionError, displayName, errorMessage } from "./api";
+import {
+  type GatewayDetails,
+  type JvmArgsView,
+  api,
+  connectionError,
+  displayName,
+  errorMessage,
+} from "./api";
 import { type Endpoint, formatEndpoint, parseEndpoint } from "./endpoint";
 
 const blank: Endpoint = { scheme: "https", host: "", port: "", path: "" };
@@ -21,6 +29,33 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
   const [warning, setWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [jvm, setJvm] = useState<JvmArgsView | null>(null);
+  const [jvmText, setJvmText] = useState("");
+  const [jvmBusy, setJvmBusy] = useState(false);
+  const [jvmError, setJvmError] = useState<string | null>(null);
+
+  const showJvm = (v: JvmArgsView) => {
+    setJvm(v);
+    setJvmText(v.effective);
+  };
+  useEffect(() => {
+    api
+      .jvmArgs(gwKey)
+      .then((v) => {
+        setJvm(v);
+        setJvmText(v.effective);
+      })
+      .catch((e) => setJvmError(errorMessage(t, e)));
+  }, [gwKey, t]);
+  const saveJvm = (value: string | null) => {
+    setJvmBusy(true);
+    setJvmError(null);
+    api
+      .setJvmArgs(gwKey, value)
+      .then(showJvm)
+      .catch((e) => setJvmError(errorMessage(t, e)))
+      .finally(() => setJvmBusy(false));
+  };
 
   useEffect(() => {
     api
@@ -212,6 +247,41 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
               </p>
             )}
 
+            <h3 className="s muted">{t("settings.jvm")}</h3>
+            <div style={{ display: "grid", gap: 4 }}>
+              <textarea
+                rows={3}
+                className="mono s"
+                aria-label={t("settings.jvm")}
+                disabled={!jvm}
+                value={jvmText}
+                onChange={(e) => setJvmText(e.target.value)}
+              />
+              {jvm && jvm.override_value === null && (
+                <span className="muted s">{t("settings.jvmRecommended")}</span>
+              )}
+              {jvm?.diff.some((x) => x.kind !== "same") && <JvmDiff diff={jvm.diff} />}
+              {jvmError && (
+                <p className="error s" role="alert">
+                  {jvmError}
+                </p>
+              )}
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button
+                  busy={jvmBusy}
+                  disabled={!jvm || jvmText.trim() === jvm.effective}
+                  onClick={() => saveJvm(jvmText)}
+                >
+                  {t("settings.jvmSave")}
+                </Button>
+                {jvm && jvm.override_value !== null && (
+                  <Button disabled={jvmBusy} onClick={() => saveJvm(null)}>
+                    {t("settings.jvmReset")}
+                  </Button>
+                )}
+              </div>
+            </div>
+
             <h3 className="s muted">{t("settings.state")}</h3>
             <table className="kv" style={{ width: "100%" }}>
               <tbody>
@@ -277,5 +347,31 @@ export function GatewaySettingsModal({ gwKey, onClose }: { gwKey: string; onClos
         />
       )}
     </>
+  );
+}
+
+/** 推奨と今の値の、トークンごとの差分。色だけに頼らず、アイコンと語でも示す */
+export function JvmDiff({ diff }: { diff: { kind: string; token: string }[] }) {
+  const { t } = useTranslation("client");
+  const join = (kind: string) =>
+    diff
+      .filter((x) => x.kind === kind)
+      .map((x) => x.token)
+      .join(" ");
+  const added = join("added");
+  const removed = join("removed");
+  return (
+    <div className="diff">
+      {removed && (
+        <span className="ln del">
+          <Icon name="minus" /> {t("settings.jvmRemoved", { tokens: removed })}
+        </span>
+      )}
+      {added && (
+        <span className="ln add">
+          <Icon name="plus" /> {t("settings.jvmAdded", { tokens: added })}
+        </span>
+      )}
+    </div>
   );
 }

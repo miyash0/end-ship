@@ -84,6 +84,23 @@ const details = {
   } as Record<string, unknown> | null,
   remote_error: null as string | null,
 };
+const jvmDiff = (to: string) =>
+  to === "-Xmx4G -A"
+    ? [
+        { kind: "same", token: "-Xmx4G" },
+        { kind: "same", token: "-A" },
+      ]
+    : [
+        { kind: "removed", token: "-Xmx4G" },
+        { kind: "added", token: to },
+        { kind: "same", token: "-A" },
+      ];
+let jvmView = {
+  recommended: "-Xmx4G -A",
+  override_value: null as string | null,
+  effective: "-Xmx4G -A",
+  diff: jvmDiff("-Xmx4G -A"),
+};
 const plan = {
   download_count: 6,
   download_bytes: 18_400_000,
@@ -106,6 +123,12 @@ const called = (cmd: string) => calls.filter((c) => c.cmd === cmd);
 
 beforeEach(() => {
   calls.length = 0;
+  jvmView = {
+    recommended: "-Xmx4G -A",
+    override_value: null,
+    effective: "-Xmx4G -A",
+    diff: jvmDiff("-Xmx4G -A"),
+  };
   handlers = {
     update_available: () => null,
     get_locale: () => ({ setting: "auto", system: "ja" }),
@@ -131,7 +154,22 @@ beforeEach(() => {
     ],
     set_optional: () => null,
     prepare_launch: () => plan,
-    sync_gateway: () => ({ conflicts: false }),
+    sync_gateway: () => ({
+      conflicts: false,
+      jvm_args_change: null,
+      jvm_args_overridden: false,
+    }),
+    get_jvm_args: () => jvmView,
+    set_jvm_args: (a) => {
+      const v = a?.value as string | null;
+      jvmView = {
+        recommended: "-Xmx4G -A",
+        override_value: v,
+        effective: v ?? "-Xmx4G -A",
+        diff: jvmDiff(v ?? "-Xmx4G -A"),
+      };
+      return jvmView;
+    },
     launch: () => null,
     discard_plan: () => null,
     change_list: () => [{ kind: "updated", title: "Sodium", from: "0.5.11", to: "0.6.0" }],
@@ -714,4 +752,59 @@ test("dependency rows are folded until asked for", async () => {
   fireEvent.click(fold);
   expect(within(d).getByText("Fabric API")).toBeInTheDocument();
   expect(within(d).getByRole("button", { name: "依存を折りたたむ" })).toHaveTextContent(/^−1$/);
+});
+
+test("the Java arguments start from the recommendation without a reset button", async () => {
+  const d = await openSettings();
+  const box = (await within(d).findByRole("textbox", {
+    name: "Java の引数",
+  })) as HTMLTextAreaElement;
+  await waitFor(() => expect(box.value).toBe("-Xmx4G -A"));
+  expect(within(d).getByText("推奨")).toBeInTheDocument();
+  expect(within(d).queryByRole("button", { name: "推奨に戻す" })).toBeNull();
+  expect(within(d).getByRole("button", { name: "Java の引数を保存" })).toBeDisabled();
+});
+
+test("saving the Java arguments overrides them and shows the difference", async () => {
+  const d = await openSettings();
+  const box = await within(d).findByRole("textbox", { name: "Java の引数" });
+  await waitFor(() => expect(box).toHaveValue("-Xmx4G -A"));
+  fireEvent.change(box, { target: { value: "-Xmx6G -A" } });
+  fireEvent.click(within(d).getByRole("button", { name: "Java の引数を保存" }));
+  await waitFor(() =>
+    expect(called("set_jvm_args")[0]?.args).toMatchObject({ key: "survival", value: "-Xmx6G -A" }),
+  );
+  expect(await within(d).findByText("追加: -Xmx6G -A")).toBeInTheDocument();
+  expect(within(d).getByText("削除: -Xmx4G")).toBeInTheDocument();
+  fireEvent.click(await within(d).findByRole("button", { name: "推奨に戻す" }));
+  await waitFor(() => expect(called("set_jvm_args")[1]?.args).toMatchObject({ value: null }));
+  await waitFor(() => expect(within(d).queryByRole("button", { name: "推奨に戻す" })).toBeNull());
+});
+
+test("an empty override is saved as an empty string", async () => {
+  const d = await openSettings();
+  const box = await within(d).findByRole("textbox", { name: "Java の引数" });
+  await waitFor(() => expect(box).toHaveValue("-Xmx4G -A"));
+  fireEvent.change(box, { target: { value: "" } });
+  fireEvent.click(within(d).getByRole("button", { name: "Java の引数を保存" }));
+  await waitFor(() => expect(called("set_jvm_args")[0]?.args).toMatchObject({ value: "" }));
+});
+
+test("a sync reports an updated recommendation, noting an override", async () => {
+  handlers.sync_gateway = () => ({
+    conflicts: false,
+    jvm_args_change: {
+      diff: [
+        { kind: "removed", token: "-Xmx4G" },
+        { kind: "added", token: "-Xmx6G" },
+      ],
+    },
+    jvm_args_overridden: true,
+  });
+  handlers.prepare_launch = () => ({ ...plan, download_count: 0, delete_count: 1 });
+  await ready();
+  fireEvent.click(sync(0));
+  expect(await screen.findByText(/Java の引数の推奨が更新されました/)).toBeInTheDocument();
+  expect(screen.getByText(/-Xmx6G/)).toBeInTheDocument();
+  expect(screen.getByText(/上書きしているため/)).toBeInTheDocument();
 });

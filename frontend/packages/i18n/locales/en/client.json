@@ -57,6 +57,8 @@
     "alreadyAdded": "This Gateway has already been added"
   },
   "sync": {
+    "jvmChanged": "The recommended Java arguments were updated (added: {{added}} / removed: {{removed}})",
+    "jvmChangedOverridden": "The recommended Java arguments were updated (added: {{added}} / removed: {{removed}}). Because you override them, the change is not applied.",
     "titleSync": "Sync",
     "titleLaunch": "Launch",
     "optionalTitle": "Optional mods",
@@ -140,6 +142,12 @@
     "path": "Path",
     "token": "Token",
     "tokenPlaceholder": "Enter only to change it",
+    "jvm": "Java arguments",
+    "jvmRecommended": "Recommended",
+    "jvmSave": "Save Java arguments",
+    "jvmReset": "Back to recommended",
+    "jvmAdded": "Added: {{tokens}}",
+    "jvmRemoved": "Removed: {{tokens}}",
     "state": "Connection status",
     "gatewayId": "Gateway ID",
     "distribution": "Distribution",

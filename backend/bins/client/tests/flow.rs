@@ -73,7 +73,7 @@ async fn fake(base_holder: std::sync::Arc<std::sync::OnceLock<String>>, prism: V
                 if !ok(&h) {
                     return axum::http::StatusCode::UNAUTHORIZED.into_response();
                 }
-                Json(serde_json::json!({"gateway_id":"survival","display_name":"みんなのサバイバル","target":{"mc_version":"1.21.1","loader":"fabric","loader_version":"0.16.5"},"server_address":"mc.example.com","revision":5})).into_response()
+                Json(serde_json::json!({"gateway_id":"survival","display_name":"みんなのサバイバル","target":{"mc_version":"1.21.1","loader":"fabric","loader_version":"0.16.5"},"server_address":"mc.example.com","revision":5,"jvm_args":"-Xms1G -Xmx4G -XX:+UseG1GC"})).into_response()
             }),
         )
         .route(
@@ -407,4 +407,49 @@ async fn optional_disable_works_offline() {
     let (c, so, se) = run(&data, &["optional", "disable", "X"]);
     assert_eq!(c, 0, "{so}{se}");
     assert!(!instance_dir(&data).join("minecraft/mods/x.jar").exists());
+}
+
+fn cfg_value(inst: &std::path::Path, key: &str) -> Option<String> {
+    std::fs::read_to_string(inst.join("instance.cfg"))
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix(&format!("{key}=")).map(str::to_string))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn jvm_set_show_reset() {
+    let (_t, data, _) = added().await;
+    let (c, so, se) = run(&data, &["sync", "-y"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let inst = instance_dir(&data);
+    assert_eq!(
+        cfg_value(&inst, "JvmArgs").as_deref(),
+        Some("-Xms1G -Xmx4G -XX:+UseG1GC")
+    );
+    assert_eq!(cfg_value(&inst, "MaxMemAlloc").as_deref(), Some("4096"));
+
+    let (c, so, se) = run(&data, &["jvm", "set", "-Xmx6G  -A"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert_eq!(cfg_value(&inst, "JvmArgs").as_deref(), Some("-Xmx6G -A"));
+    assert_eq!(cfg_value(&inst, "MinMemAlloc"), None);
+    let (c, so, se) = run(&data, &["jvm", "show"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert!(so.contains("+ -Xmx6G") && so.contains("- -Xmx4G"), "{so}");
+    let (c, so, se) = run(&data, &["jvm", "show", "--json"]);
+    assert_eq!(c, 0, "{so}{se}");
+    let v: serde_json::Value = serde_json::from_str(&so).unwrap();
+    assert_eq!(v["override_value"], "-Xmx6G -A");
+    assert_eq!(v["recommended"], "-Xms1G -Xmx4G -XX:+UseG1GC");
+
+    let (c, so, se) = run(&data, &["jvm", "set", ""]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert_eq!(cfg_value(&inst, "JvmArgs"), None);
+    assert_eq!(cfg_value(&inst, "OverrideJavaArgs"), None);
+
+    let (c, so, se) = run(&data, &["jvm", "reset"]);
+    assert_eq!(c, 0, "{so}{se}");
+    assert_eq!(
+        cfg_value(&inst, "JvmArgs").as_deref(),
+        Some("-Xms1G -Xmx4G -XX:+UseG1GC")
+    );
 }

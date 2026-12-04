@@ -56,6 +56,8 @@
     "alreadyAdded": "この Gateway は追加済みです"
   },
   "sync": {
+    "jvmChanged": "Java の引数の推奨が更新されました（追加: {{added}} / 削除: {{removed}}）",
+    "jvmChangedOverridden": "Java の引数の推奨が更新されました（追加: {{added}} / 削除: {{removed}}）。上書きしているため、反映されていません。",
     "titleSync": "同期",
     "titleLaunch": "起動",
     "optionalTitle": "任意 MOD",
@@ -136,6 +138,12 @@
     "path": "パス",
     "token": "token",
     "tokenPlaceholder": "変えるときだけ入力",
+    "jvm": "Java の引数",
+    "jvmRecommended": "推奨",
+    "jvmSave": "Java の引数を保存",
+    "jvmReset": "推奨に戻す",
+    "jvmAdded": "追加: {{tokens}}",
+    "jvmRemoved": "削除: {{tokens}}",
     "state": "接続の状態",
     "gatewayId": "Gateway ID",
     "distribution": "配布",

@@ -181,6 +181,19 @@ function Main() {
         .syncGateway(key)
         .then((r) => {
           end(key);
+          if (r.jvm_args_change) {
+            const join = (kind: string) =>
+              r.jvm_args_change?.diff
+                .filter((x) => x.kind === kind)
+                .map((x) => x.token)
+                .join(" ") ?? "";
+            toast.success(
+              t(r.jvm_args_overridden ? "sync.jvmChangedOverridden" : "sync.jvmChanged", {
+                added: join("added") || "—",
+                removed: join("removed") || "—",
+              }),
+            );
+          }
           if (r.conflicts) setDialog({ kind: "diff", key, launchAfter: thenLaunch });
           else if (thenLaunch) launch(key);
           else {
@@ -194,7 +207,7 @@ function Main() {
           load().catch(fail);
         });
     },
-    [begin, end, launch, highlight, fail, load],
+    [begin, end, launch, highlight, fail, load, toast, t],
   );
 
   const play = useCallback(

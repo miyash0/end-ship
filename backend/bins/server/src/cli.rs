@@ -205,7 +205,7 @@ pub enum JvmArgsCmd {
     Set {
         #[arg(help = tr!("help.server.id"))]
         id: String,
-        #[arg(help = tr!("help.server.jvm_args.set.args"))]
+        #[arg(allow_hyphen_values = true, help = tr!("help.server.jvm_args.set.args"))]
         args: String,
     },
 }

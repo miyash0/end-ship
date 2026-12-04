@@ -4,14 +4,16 @@ use std::sync::Arc;
 
 use es_client::db::{Choice, ProfileRow};
 use es_client::gateway::GatewayError;
-use es_client::launch::{ChangeEntry, ConflictView, Prepared, Resolution};
+use es_client::launch::{
+    ChangeEntry, ConflictView, JvmArgsChange, JvmArgsView, Prepared, Resolution,
+};
 use es_client::mods::{self, Applied, Inspector, ModCounts};
 use es_client::paths::DataDir;
 use es_client::prism::{self, PrismBackend, PrismPin};
 use es_client::state::State;
 use es_client::sync::{self, Progress};
 use es_client::{Client, Error};
-use es_core::{ConnectionCode, Language, Locale, Requirement, Target};
+use es_core::{ConnectionCode, Language, Locale, Requirement, Target, jvm_args};
 use serde::Serialize;
 use tauri::{Emitter, Manager};
 use tokio::sync::Mutex;
@@ -623,8 +625,8 @@ async fn discard_plan(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<()> {
     Ok(())
 }
 
-/// 確認した計画で同期する。進み具合は `sync-progress` で知らせる
-async fn apply_plan(app: &tauri::AppHandle, g: &Gui, key: &str) -> Res<()> {
+/// 確認した計画で同期する。進み具合は `sync-progress` で知らせる。Java の引数の推奨が更新されていれば返す
+async fn apply_plan(app: &tauri::AppHandle, g: &Gui, key: &str) -> Res<Option<JvmArgsChange>> {
     let prep = g
         .prepared
         .lock()
@@ -664,13 +666,46 @@ async fn apply_plan(app: &tauri::AppHandle, g: &Gui, key: &str) -> Res<()> {
         })
         .await
         .map_err(err)?;
-    Ok(())
+    Ok(prep.jvm_args_change)
 }
 
 #[derive(Serialize)]
 pub struct SyncOut {
     /// 設定ファイルの差分が残っていて、選んでもらう必要がある
     conflicts: bool,
+    /// Java の引数の推奨が前回の同期から変わった
+    jvm_args_change: Option<JvmArgsChangeOut>,
+    /// 上書きしているため、推奨の更新はインスタンスに反映していない
+    jvm_args_overridden: bool,
+}
+
+#[derive(Serialize)]
+pub struct JvmArgsChangeOut {
+    diff: Vec<jvm_args::Edit>,
+}
+
+#[tauri::command]
+async fn get_jvm_args(g: tauri::State<'_, Arc<Gui>>, key: String) -> Res<JvmArgsView> {
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    Ok(JvmArgsView::from(&p))
+}
+
+/// 上書きを保存してインスタンスに書く（`None` で上書きを外す）。引数の中身は検証しない
+#[tauri::command]
+async fn set_jvm_args(
+    g: tauri::State<'_, Arc<Gui>>,
+    key: String,
+    value: Option<String>,
+) -> Res<JvmArgsView> {
+    let _busy = g.lock(&key)?;
+    let value = value.map(|v| jvm_args::normalize(&v));
+    g.client
+        .set_jvm_args_override(&key, value.as_deref())
+        .await
+        .map_err(err)?;
+    g.client.sync_instance_config(&key).await.map_err(err)?;
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
+    Ok(JvmArgsView::from(&p))
 }
 
 /// 確認した計画で同期だけを行う（起動しない）
@@ -681,9 +716,14 @@ async fn sync_gateway(
     key: String,
 ) -> Res<SyncOut> {
     let _busy = g.lock(&key)?;
-    apply_plan(&app, &g, &key).await?;
+    let jvm_args_change = apply_plan(&app, &g, &key).await?;
+    let p = g.client.find(Some(&key)).await.map_err(err)?;
     Ok(SyncOut {
         conflicts: !g.client.conflicts(&key).await.map_err(err)?.is_empty(),
+        jvm_args_change: jvm_args_change.map(|c| JvmArgsChangeOut {
+            diff: jvm_args::diff(&c.from, &c.to),
+        }),
+        jvm_args_overridden: p.jvm_args_override.is_some(),
     })
 }
 
@@ -831,7 +871,9 @@ pub fn run(data_dir: Option<std::path::PathBuf>) {
             add_user_mod,
             remove_user_mod,
             force_user_mod,
-            open_folder
+            open_folder,
+            get_jvm_args,
+            set_jvm_args
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the End Ship GUI");
