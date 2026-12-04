@@ -245,3 +245,102 @@ async fn gateway_to_end_ship() {
         .unwrap_err();
     assert!(matches!(e, Error::Gateway(GatewayError::Unauthorized)));
 }
+
+fn cfg_value(inst: &Path, key: &str) -> Option<String> {
+    std::fs::read_to_string(inst.join("instance.cfg"))
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix(&format!("{key}=")).map(str::to_string))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn java_arguments_flow_from_gateway_to_instance() {
+    let fake = modrinth().start().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let server_dir = tmp.path().join("server");
+    std::fs::create_dir_all(server_dir.join("mods")).unwrap();
+    let app: Arc<App<ModrinthClient>> = App::new(
+        es_server::paths::DataDir::at(&tmp.path().join("gw")),
+        ModrinthClient::new(&fake.base_url()),
+    )
+    .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let public = format!("http://{}", listener.local_addr().unwrap());
+    app.set_config("public_url", &public).await.unwrap();
+    let router = es_server::http::public_router(app.clone());
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let code = app
+        .register(RegisterRequest {
+            gateway_id: "survival".into(),
+            dir: server_dir.to_string_lossy().into(),
+            display_name: "みんなのサバイバル".into(),
+            target: Some(Target {
+                mc_version: "1.21.1".into(),
+                loader: Loader::Fabric,
+                loader_version: "0.16.5".into(),
+            }),
+            server_address: None,
+        })
+        .await
+        .unwrap()
+        .connection_code;
+    app.set_jvm_args("survival", "# gc\n-Xms1G -Xmx4G\n-XX:+UseG1GC\n")
+        .await
+        .unwrap();
+
+    unsafe { std::env::set_var("END_SHIP_TOKEN_STORE", "file") };
+    unsafe { std::env::set_var("END_SHIP_MODRINTH_URL", fake.base_url()) };
+    let client = Client::open(es_client::paths::DataDir::resolve(Some(
+        tmp.path().join("es"),
+    )))
+    .await
+    .unwrap();
+    let profile = client
+        .add_gateway(ConnectionCode::parse(&code).unwrap(), None)
+        .await
+        .unwrap()
+        .profile;
+    let rec = Recorder::default();
+    let sync = || async {
+        let p = client.find(None).await.unwrap();
+        let prep = client.prepare(&p, &rec).await.unwrap();
+        client.apply(&prep, &|_| {}).await.unwrap();
+        prep.jvm_args_change
+    };
+    let inst = client.data().instance(&profile.instance_id);
+
+    assert!(sync().await.is_none());
+    assert_eq!(
+        cfg_value(&inst, "JvmArgs").as_deref(),
+        Some("-Xms1G -Xmx4G -XX:+UseG1GC")
+    );
+    assert_eq!(cfg_value(&inst, "MinMemAlloc").as_deref(), Some("1024"));
+    assert_eq!(cfg_value(&inst, "MaxMemAlloc").as_deref(), Some("4096"));
+
+    app.set_jvm_args("survival", "-Xmx6G").await.unwrap();
+    let ch = sync().await.unwrap();
+    assert_eq!(
+        (ch.from.as_str(), ch.to.as_str()),
+        ("-Xms1G -Xmx4G -XX:+UseG1GC", "-Xmx6G")
+    );
+    assert_eq!(cfg_value(&inst, "JvmArgs").as_deref(), Some("-Xmx6G"));
+    assert_eq!(cfg_value(&inst, "MinMemAlloc"), None);
+
+    client
+        .set_jvm_args_override(&profile.key, Some("-Xmx2G -A"))
+        .await
+        .unwrap();
+    client.sync_instance_config(&profile.key).await.unwrap();
+    app.set_jvm_args("survival", "-Xmx8G").await.unwrap();
+    let ch = sync().await.unwrap();
+    assert_eq!(ch.to, "-Xmx8G");
+    assert_eq!(cfg_value(&inst, "JvmArgs").as_deref(), Some("-Xmx2G -A"));
+    assert_eq!(cfg_value(&inst, "MaxMemAlloc").as_deref(), Some("2048"));
+
+    client
+        .set_jvm_args_override(&profile.key, None)
+        .await
+        .unwrap();
+    client.sync_instance_config(&profile.key).await.unwrap();
+    assert_eq!(cfg_value(&inst, "JvmArgs").as_deref(), Some("-Xmx8G"));
+}
