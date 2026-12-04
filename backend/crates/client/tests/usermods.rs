@@ -90,7 +90,6 @@ async fn user_mods_are_checked_and_can_be_forced() {
     in_mods.sort();
     assert_eq!(in_mods, vec!["a.jar", "ok.jar", "withdep.jar"]);
 
-    // それでも使う
     c.force_user_mod(&key, "dup.jar", true).await.unwrap();
     assert_eq!(
         state_of(&c.user_mods(&key).await.unwrap(), "dup.jar"),
@@ -98,7 +97,6 @@ async fn user_mods_are_checked_and_can_be_forced() {
     );
     assert!(inst.join("minecraft/mods/dup.jar").exists());
 
-    // ファイルを差し替えると、承知の選択は外れる
     std::fs::write(
         inst.join(".end-ship/user/dup.jar"),
         fabric_jar("a", "*", &["x"]),
@@ -142,7 +140,6 @@ async fn user_mods_added_before_the_first_sync_are_listed_and_duplicates_flagged
         enabled, 1,
         "two user mods with the same mod id: only one is used"
     );
-    // 記録に無い名前は消せない
     assert!(c.remove_user_mod(&key, "../../x").await.is_err());
 }
 

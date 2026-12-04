@@ -1,4 +1,4 @@
-//! カスタム MOD（mod-source-and-launch 5.3）: アップロードした jar を保存し、ロックファイルの項目を作る
+//! カスタム MOD: アップロードした jar を保存し、ロックファイルの項目を作る
 use es_api::admin::{JarMetaView, UploadResponse};
 use es_core::*;
 

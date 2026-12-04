@@ -18,6 +18,8 @@ fn profile(key: &str) -> ProfileRow {
         instance_id: format!("es-{key}"),
         created_at: 1,
         updated_at: 1,
+        jvm_args_recommended: None,
+        jvm_args_override: None,
     }
 }
 
@@ -113,7 +115,7 @@ fn v1_database_is_migrated() {
     let v: i64 = rt
         .block_on(d.call(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?)))
         .unwrap();
-    assert_eq!(v, 3);
+    assert_eq!(v, 4);
 }
 
 #[test]
@@ -128,6 +130,8 @@ fn v2_choices_are_migrated() {
         c.execute_batch(
             "INSERT INTO profiles (key, base_url, gateway_id, server_name, target_json, instance_id, created_at, updated_at) VALUES ('k1', 'https://h', 'survival', 'S', '{\"mc_version\":\"1.21.1\",\"loader\":\"fabric\",\"loader_version\":\"0.16.5\"}', 'es-k1', 1, 1);
              ALTER TABLE optional_choices DROP COLUMN keep;
+             ALTER TABLE profiles DROP COLUMN jvm_args_recommended;
+             ALTER TABLE profiles DROP COLUMN jvm_args_override;
              INSERT INTO optional_choices (profile_key, item_id, enabled) VALUES ('k1', 'modrinth:A', 1), ('k1', 'modrinth:B', 0);
              PRAGMA user_version = 2;",
         )
@@ -138,4 +142,68 @@ fn v2_choices_are_migrated() {
     let ch = rt.block_on(d.call(|c| db::choices::list(c, "k1"))).unwrap();
     assert_eq!(ch.get(&ItemId::modrinth("A")), Some(&Choice::On));
     assert_eq!(ch.get(&ItemId::modrinth("B")), Some(&Choice::Off));
+}
+
+#[test]
+fn v3_profiles_get_null_jvm_args() {
+    let t = tempfile::tempdir().unwrap();
+    let path = t.path().join("end-ship.db");
+    {
+        let d = Db::open(&path).unwrap();
+        drop(d);
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.execute_batch(
+            "INSERT INTO profiles (key, base_url, gateway_id, server_name, target_json, instance_id, created_at, updated_at) VALUES ('k1', 'https://h', 'survival', 'S', '{\"mc_version\":\"1.21.1\",\"loader\":\"fabric\",\"loader_version\":\"0.16.5\"}', 'es-k1', 1, 1);
+             ALTER TABLE profiles DROP COLUMN jvm_args_recommended;
+             ALTER TABLE profiles DROP COLUMN jvm_args_override;
+             PRAGMA user_version = 3;",
+        )
+        .unwrap();
+    }
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let d = Db::open(&path).unwrap();
+    let p = rt
+        .block_on(d.call(|c| db::profiles::get(c, "k1")))
+        .unwrap()
+        .unwrap();
+    assert_eq!(p.jvm_args_recommended, None);
+    assert_eq!(p.jvm_args_override, None);
+}
+
+#[test]
+fn effective_jvm_args_prefers_the_override_even_when_empty() {
+    let mut p = profile("k1");
+    assert_eq!(p.effective_jvm_args(), "");
+    p.jvm_args_recommended = Some("-Xmx4G".into());
+    assert_eq!(p.effective_jvm_args(), "-Xmx4G");
+    p.jvm_args_override = Some("-Xmx6G".into());
+    assert_eq!(p.effective_jvm_args(), "-Xmx6G");
+    p.jvm_args_override = Some(String::new());
+    assert_eq!(p.effective_jvm_args(), "");
+}
+
+#[tokio::test]
+async fn jvm_args_override_is_saved_and_cleared() {
+    let d = Db::open_memory().unwrap();
+    d.call(|c| db::profiles::insert(c, &profile("k1")))
+        .await
+        .unwrap();
+    d.call(|c| db::profiles::set_jvm_args_override(c, "k1", Some("")))
+        .await
+        .unwrap();
+    let p = d
+        .call(|c| db::profiles::get(c, "k1"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(p.jvm_args_override.as_deref(), Some(""));
+    d.call(|c| db::profiles::set_jvm_args_override(c, "k1", None))
+        .await
+        .unwrap();
+    let p = d
+        .call(|c| db::profiles::get(c, "k1"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(p.jvm_args_override, None);
 }

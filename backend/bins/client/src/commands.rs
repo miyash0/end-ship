@@ -3,7 +3,7 @@ use std::io::Read;
 use es_client::db::Choice;
 use es_client::db::ProfileRow;
 use es_client::gateway::GatewayError;
-use es_client::launch::Prepared;
+use es_client::launch::{JvmArgsView, Prepared};
 use es_client::mods::{Applied, ModState};
 use es_client::paths::DataDir;
 use es_client::prism::{self, PrismBackend, PrismPin};
@@ -11,6 +11,7 @@ use es_client::state::State;
 use es_client::sync::Progress;
 use es_client::{Client, Error};
 use es_core::ConnectionCode;
+use es_core::jvm_args::{self, Edit};
 use rust_i18n::t;
 use serde::Serialize;
 
@@ -369,6 +370,63 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
                 }
             }
         }
+        Command::Jvm(JvmCmd::Show { gw }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            let v = JvmArgsView::from(&p);
+            if g.json {
+                json(&v);
+            } else {
+                let shown = |s: &str| {
+                    if s.is_empty() {
+                        t!("client.jvm.empty").to_string()
+                    } else {
+                        s.to_string()
+                    }
+                };
+                println!(
+                    "{}",
+                    t!("client.jvm.recommended", value = shown(&v.recommended))
+                );
+                println!(
+                    "{}",
+                    t!(
+                        "client.jvm.override",
+                        value = v
+                            .override_value
+                            .as_deref()
+                            .map_or_else(|| t!("client.jvm.none").to_string(), shown)
+                    )
+                );
+                println!(
+                    "{}",
+                    t!("client.jvm.effective", value = shown(&v.effective))
+                );
+                for e in &v.diff {
+                    match e {
+                        Edit::Removed(x) => println!("- {x}"),
+                        Edit::Added(x) => println!("+ {x}"),
+                        Edit::Same(_) => {}
+                    }
+                }
+            }
+        }
+        Command::Jvm(JvmCmd::Set { args }) => {
+            let (p, rest) = split_gw(c, &args).await?;
+            let value = es_core::jvm_args::normalize(&rest[0]);
+            c.set_jvm_args_override(&p.key, Some(&value)).await.ex()?;
+            c.sync_instance_config(&p.key).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.updated"));
+            }
+        }
+        Command::Jvm(JvmCmd::Reset { gw }) => {
+            let p = c.find(gw.as_deref()).await.ex()?;
+            c.set_jvm_args_override(&p.key, None).await.ex()?;
+            c.sync_instance_config(&p.key).await.ex()?;
+            if !g.quiet {
+                println!("{}", t!("client.updated"));
+            }
+        }
         Command::Usermod(UsermodCmd::Enable { args }) => {
             let (p, rest) = split_gw(c, &args).await?;
             c.set_user_mod_disabled(&p.key, &rest[0], false)
@@ -440,14 +498,7 @@ pub async fn run(g: Global, cmd: Command) -> CmdResult {
             let p = c.find(gw.as_deref()).await.ex()?;
             let dir = es_client::state::game_dir(&c.data().instance(&p.instance_id));
             std::fs::create_dir_all(&dir)?;
-            let opener = if cfg!(windows) {
-                "explorer"
-            } else if cfg!(target_os = "macos") {
-                "open"
-            } else {
-                "xdg-open"
-            };
-            std::process::Command::new(opener).arg(&dir).spawn()?;
+            es_client::host::open_folder(&dir)?;
             if !g.quiet {
                 println!("{}", dir.display());
             }
@@ -583,15 +634,41 @@ async fn ensure_prism(g: &Global, c: &Client) -> Result<prism::PrismInstall, Exi
         .ex()
 }
 
+/// 同期で取得した Java の引数の推奨が変わっていれば、差分を出す（上書きしていれば反映されていないことも添える）
+fn jvm_change_notice(g: &Global, p: &Prepared) {
+    let Some(ch) = &p.jvm_args_change else { return };
+    if g.quiet || g.json {
+        return;
+    }
+    let overridden = p.profile.jvm_args_override.is_some();
+    println!(
+        "{}",
+        if overridden {
+            t!("client.jvm.changed_overridden")
+        } else {
+            t!("client.jvm.changed")
+        }
+    );
+    for e in jvm_args::diff(&ch.from, &ch.to) {
+        match e {
+            Edit::Removed(x) => println!("- {x}"),
+            Edit::Added(x) => println!("+ {x}"),
+            Edit::Same(_) => {}
+        }
+    }
+}
+
 async fn sync(g: &Global, c: &Client, p: &Prepared) -> CmdResult {
     let plan = &p.plan;
     let nothing = plan.download.is_empty()
         && plan.delete.is_empty()
         && p.state.revision == p.manifest.revision;
     if nothing {
+        c.sync_instance_config(&p.profile.key).await.ex()?;
         if !g.quiet && !g.json {
             println!("{}", t!("client.nothing_to_sync"));
         }
+        jvm_change_notice(g, p);
         return Ok(());
     }
     if !g.json {
@@ -622,6 +699,7 @@ async fn sync(g: &Global, c: &Client, p: &Prepared) -> CmdResult {
         })
         .await
         .ex()?;
+    jvm_change_notice(g, p);
     if g.json {
         json(&serde_json::json!({ "revision": st.revision }));
     } else if !g.quiet {
@@ -670,7 +748,6 @@ async fn choose(g: &Global, c: &Client, args: Vec<String>, choice: Choice) -> Cm
     Ok(())
 }
 
-/// MOD の状態の文言
 fn state_text(s: &ModState) -> String {
     let k = match s {
         ModState::Present => "present",
@@ -693,7 +770,7 @@ fn state_text(s: &ModState) -> String {
     t!(k.as_str()).into_owned()
 }
 
-/// 設定ファイルの差分（file-sync 4.4）。対話では変更箇所ごとに y / n で選ぶ
+/// 設定ファイルの差分。対話では変更箇所ごとに y / n で選ぶ
 async fn conflicts(g: &Global, c: &Client, key: &str, mode: OnConflict) -> CmdResult {
     use es_client::diff::{By, Side};
     use es_client::launch::Resolution;

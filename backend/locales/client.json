@@ -315,5 +315,33 @@
   "client.mods.state.kept_because_used": {
     "en": "Enabled because %{by} uses it",
     "ja": "%{by} が使っているため有効"
+  },
+  "client.jvm.recommended": {
+    "en": "Recommended: %{value}",
+    "ja": "推奨: %{value}"
+  },
+  "client.jvm.override": {
+    "en": "Override: %{value}",
+    "ja": "上書き: %{value}"
+  },
+  "client.jvm.effective": {
+    "en": "Written: %{value}",
+    "ja": "書く値: %{value}"
+  },
+  "client.jvm.none": {
+    "en": "(none)",
+    "ja": "（なし）"
+  },
+  "client.jvm.empty": {
+    "en": "(empty)",
+    "ja": "（空）"
+  },
+  "client.jvm.changed": {
+    "en": "The recommended Java arguments were updated:",
+    "ja": "Java の引数の推奨が更新されました:"
+  },
+  "client.jvm.changed_overridden": {
+    "en": "The recommended Java arguments were updated, but you override them, so the change is not applied:",
+    "ja": "Java の引数の推奨が更新されましたが、上書きしているため反映されていません:"
   }
 }

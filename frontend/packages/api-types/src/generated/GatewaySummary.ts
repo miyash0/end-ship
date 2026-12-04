@@ -5,4 +5,8 @@ export type GatewaySummary = { gateway_id: string, display_name: string, dir: st
 /**
  * 書き込み済みで未公開のリビジョン
  */
-written_revision: number | null, mod_count: number, };
+written_revision: number | null, mod_count: number, 
+/**
+ * 配布ファイルの数
+ */
+file_count: number, };

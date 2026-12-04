@@ -60,7 +60,7 @@ impl Config {
         toml::from_str(&s).map_err(|e| ConfigError::Parse(e.to_string()))
     }
 
-    /// 設定ファイルを作らずに言語の設定だけを読む（CLI の引数を解釈する前に言語を決めるため）。
+    /// 設定ファイルを作らずに言語の設定だけを読む。
     /// 読めないときは Auto
     pub fn read_locale(data: &DataDir) -> Locale {
         #[derive(Deserialize)]

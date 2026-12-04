@@ -73,6 +73,8 @@ pub enum Command {
     Optional(OptionalCmd),
     #[command(subcommand, about = tr!("help.client.usermod"))]
     Usermod(UsermodCmd),
+    #[command(subcommand, about = tr!("help.client.jvm"))]
+    Jvm(JvmCmd),
     #[command(about = tr!("help.client.open"))]
     Open {
         #[arg(help = tr!("help.client.gw"))]
@@ -158,6 +160,25 @@ pub enum OptionalCmd {
     Remove {
         #[arg(required = true, value_name = "GW ITEM", help = tr!("help.client.optional.items"))]
         args: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum JvmCmd {
+    #[command(about = tr!("help.client.jvm.show"))]
+    Show {
+        #[arg(help = tr!("help.client.gw"))]
+        gw: Option<String>,
+    },
+    #[command(about = tr!("help.client.jvm.set"), override_usage = "end-ship jvm set [OPTIONS] [GW] <ARGS>")]
+    Set {
+        #[arg(required = true, num_args = 1..=2, allow_hyphen_values = true, value_name = "GW ARGS", help = tr!("help.client.jvm.args"))]
+        args: Vec<String>,
+    },
+    #[command(about = tr!("help.client.jvm.reset"))]
+    Reset {
+        #[arg(help = tr!("help.client.gw"))]
+        gw: Option<String>,
     },
 }
 

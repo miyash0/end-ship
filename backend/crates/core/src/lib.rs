@@ -1,9 +1,10 @@
-//! es-core: End Ship と End Ship Gateway が共有する型と規則。
+//! es-core: End Ship と End Gateway が共有する型と規則。
 
 mod check;
 mod connection;
 mod hash;
 mod item;
+pub mod jvm_args;
 mod locale;
 mod lock;
 mod path;

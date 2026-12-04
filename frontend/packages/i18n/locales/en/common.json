@@ -1,7 +1,7 @@
 {
   "product": {
     "client": "End Ship",
-    "server": "End Ship Gateway"
+    "server": "End Gateway"
   },
   "locale": {
     "label": "Language",
@@ -12,5 +12,17 @@
     "auto": "Auto (system setting)",
     "light": "Light",
     "dark": "Dark"
-  }
+  },
+  "settings": {
+    "title": "Settings",
+    "button": "Settings",
+    "language": "Language",
+    "motion": "Reduce motion",
+    "motionAuto": "Auto",
+    "motionReduce": "On",
+    "motionFull": "Off"
+  },
+  "undo": "Undo",
+  "cancel": "Cancel",
+  "close": "Close"
 }

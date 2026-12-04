@@ -5,7 +5,7 @@
 | 用語 | 意味 |
 |---|---|
 | End Ship | プレイヤーが使うアプリ（`end-ship`）。GUI と CLI がある |
-| End Ship Gateway（Gateway） | サーバ管理者が MC サーバと同じマシンで動かす常駐プログラム（`end-ship-gateway`）。MOD の構成を管理し、End Ship に配る |
+| End Gateway（Gateway） | サーバ管理者が MC サーバと同じマシンで動かす常駐プログラム（`end-gateway`）。MOD の構成を管理し、End Ship に配る |
 | MC サーバ | Minecraft Java 版のサーバ。Gateway とは別のプログラム |
 | Prism Launcher（Prism） | Minecraft を起動するランチャー。End Ship が取得して使う |
 | Modrinth | MOD の配布サイト。Gateway は Modrinth の API で MOD を探し、版を選ぶ |
@@ -34,6 +34,7 @@
 | マニフェスト | 公開したリビジョンのロックファイルから、End Ship に配る項目だけを取り出したもの |
 | 管理外のファイル | MC サーバの `mods/` にある、Gateway が置いていないファイル |
 | 配布の停止 | 登録を無効にし、End Ship への配布を止めること（「無効」と表示する） |
+| 推奨の実行時引数 | 管理者が MC サーバの `end-gateway/jvm-args.txt` に書く、サーバ推奨の Java の引数 |
 | 公開 URL | End Ship から見た Gateway のアドレス（設定 `public_url`） |
 | 公開 API | End Ship が使う HTTP API |
 | 管理 API | 管理画面と CLI が使う HTTP API |
@@ -55,10 +56,12 @@
 | プロファイル | End Ship が追加した Gateway 1 つ分の記録 |
 | インスタンス | プロファイルごとの Prism のインスタンス（Minecraft のフォルダ一式） |
 | 同期 | マニフェストに合わせて、インスタンスの MOD と配布ファイルを揃えること |
-| 予約 | ダウンロードが必要なため、次の起動の同期で反映する変更 |
+| 予約 | ダウンロードが必要なため、次の同期で反映する変更 |
 | ユーザ MOD | プレイヤーが自分で入れる MOD。Gateway の構成とは別に扱う |
+| 上書き | プレイヤーが End Ship で書いた Java の引数。推奨の代わりに全体で使う |
 | 表示名 | 一覧に出す名前。プレイヤーが付けた名前があればそれ、無ければ Gateway が付けた名前 |
 | 設定ファイルの差分 | プレイヤーと Gateway の両方が変えた配布ファイル。どちらの内容を使うかをプレイヤーが選ぶ |
-| MOD インスペクタ | MOD のバージョン・依存関係・状態を確かめ、任意 MOD とユーザ MOD を操作する画面 |
-| サーバインスペクタ | MC サーバの情報（Minecraft のバージョン、Loader、アドレス）を表示する画面 |
-| Gateway の設定 | プロファイルの表示名・エンドポイント URL・token を変える画面 |
+| MOD のモーダル | 行の「MOD」で開く。MOD のバージョン・依存関係・状態を確かめ、任意 MOD とユーザ MOD を操作する |
+| サーバの情報 | 行の ⓘ で開く。MC サーバの情報（Minecraft のバージョン、Loader、アドレス）とインスタンスのフォルダ |
+| 接続の設定 | 行の ⚙ で開く。プロファイルの表示名・エンドポイント URL・token を変え、プロファイルを削除する |
+| 未反映の変更 | 前回同期したあとの Gateway の構成の変更と、予約。⟳ か「同期して起動」で反映する |

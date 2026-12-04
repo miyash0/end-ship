@@ -1,4 +1,4 @@
-//! 公開 API（gateway-api-and-auth 4.5）
+//! 公開 API
 use std::sync::Arc;
 
 use axum::Json;
@@ -92,12 +92,14 @@ async fn profile<S: ModSource + 'static>(
 ) -> Result<Json<GatewayProfile>> {
     let s = authorize(&app, &id, &h).await?;
     let rev = app.published(&id).await?;
+    let jvm_args = crate::jvm_args::read(&s.dir).await.effective;
     Ok(Json(GatewayProfile {
         gateway_id: s.gateway_id,
         display_name: s.display_name,
         target: rev.lock.target,
         server_address: s.server_address,
         revision: rev.revision,
+        jvm_args,
     }))
 }
 

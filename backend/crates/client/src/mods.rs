@@ -1,4 +1,4 @@
-//! MOD の数と MOD インスペクタの中身、その場で反映する切り替え（mod-counts-and-inspector 5 章）
+//! MOD の数と MOD インスペクタの中身、その場で反映する切り替え
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -154,17 +154,31 @@ pub struct ModView {
     pub title: String,
     pub version: Option<String>,
     pub mod_id: Option<String>,
-    /// 依存として入った
     pub dependency: bool,
     pub state: ModState,
     pub tags: Vec<String>,
     pub comment: Option<String>,
     /// インストールで増える依存の数（任意だけ）
     pub extra: usize,
-    /// 依存先の名前
+    /// 前回の同期のあとに Gateway の構成へ加わった任意 MOD（直接指定のもの）
+    pub new: bool,
     pub depends_on: Vec<String>,
-    /// この MOD を使っている MOD の名前
     pub used_by: Vec<String>,
+}
+
+/// 前回同期した構成にはなく、最新の構成に加わった任意 MOD（直接指定のもの）。まだ同期していなければ空
+pub fn new_optional(saved: Option<&Manifest>, latest: &Manifest) -> BTreeSet<ItemId> {
+    let Some(saved) = saved else {
+        return BTreeSet::new();
+    };
+    let known: BTreeSet<&ItemId> = saved.items.iter().map(|i| &i.item_id).collect();
+    latest
+        .items
+        .iter()
+        .filter(|i| i.requirement == Requirement::Optional && i.reason == InstallReason::Explicit)
+        .filter(|i| !known.contains(&i.item_id))
+        .map(|i| i.item_id.clone())
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -192,6 +206,7 @@ fn views(
     m: &Manifest,
     st: &State,
     choices: &BTreeMap<ItemId, Choice>,
+    fresh: &BTreeSet<ItemId>,
 ) -> (Vec<ModView>, Vec<ModView>) {
     let title: BTreeMap<&ItemId, &str> = m
         .items
@@ -237,6 +252,7 @@ fn views(
         tags: i.tags.clone(),
         comment: i.comment.clone(),
         extra,
+        new: fresh.contains(&i.item_id),
         depends_on: deps_in(i, &title).into_iter().map(name).collect(),
         used_by: used_by.get(&i.item_id).cloned().unwrap_or_default(),
     };
@@ -324,6 +340,7 @@ fn user_views(st: &State, user_dir: &Path) -> Vec<ModView> {
                 tags: vec![],
                 comment: None,
                 extra: 0,
+                new: false,
                 depends_on: meta.map(|j| j.depends).unwrap_or_default(),
                 used_by: vec![],
             }
@@ -346,7 +363,7 @@ impl Client {
         let st = State::load(&inst)?;
         let managed = state::managed_dir(&inst);
         let on_disk = |i: &Item| present(&st, i) && managed.join(i.file_name()).exists();
-        // この MOD とその依存先のファイルが残っていなければ、次の同期まで待つ（ほかの予約は関係ない）
+        // この MOD とその依存先のファイルが残っていなければ、次の同期まで待つ
         let missing = !m.items.iter().any(|i| &i.item_id == item)
             || sync::closure(&m, std::iter::once(item)).iter().any(|id| {
                 m.items
@@ -428,8 +445,12 @@ impl Client {
         let st = State::load(&inst)?;
         let choices = self.choices(&p.key).await?;
         let counts = counts(saved.as_ref(), latest.as_ref(), &st, &choices);
+        let fresh = latest
+            .as_ref()
+            .map(|l| new_optional(saved.as_ref(), l))
+            .unwrap_or_default();
         let (required, optional) = match latest.as_ref().or(saved.as_ref()) {
-            Some(m) => views(m, &st, &choices),
+            Some(m) => views(m, &st, &choices, &fresh),
             None => (vec![], vec![]),
         };
         let managed = state::managed_dir(&inst);

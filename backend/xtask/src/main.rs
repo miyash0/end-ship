@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// 生成先（ワークディレクトリに依存させないため、このクレートの位置から組み立てる）
+/// 生成先
 fn generated_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../frontend/packages/api-types/src/generated")
@@ -47,7 +47,7 @@ fn gen_types() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// 生成した型をまとめて再エクスポートする index.ts を書く（順番を固定して決定的にする）
+/// 生成した型をまとめて再エクスポートする index.ts を書く
 fn write_index(dir: &PathBuf) -> io::Result<()> {
     let mut names: Vec<String> = fs::read_dir(dir)?
         .filter_map(|e| e.ok())

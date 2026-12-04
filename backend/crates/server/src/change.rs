@@ -1,4 +1,4 @@
-//! 構成の変更（config-change 3 章）: 操作 → entries → 解決 → プレビュー → 書き込みとリビジョン。
+//! 構成の変更: 操作 → entries → 解決 → プレビュー → 書き込みとリビジョン。
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -183,7 +183,7 @@ impl<S: ModSource + 'static> App<S> {
                                     format!("{name} is already added"),
                                 ));
                             }
-                            // 置かれている jar の版に固定する（server-mod-apply 4 章）
+                            // 置かれている jar の版に固定する
                             let mut e = EntryRow::modrinth(
                                 &new_entry_id(),
                                 &v.project_id,
@@ -452,7 +452,7 @@ impl<S: ModSource + 'static> App<S> {
             }
         };
 
-        // jar を取得して mod_id を埋める（サーバに置くものはどのみち必要）
+        // jar を取得して mod_id を埋める
         let mut sources: BTreeMap<String, PathBuf> = BTreeMap::new();
         for item in next.items.iter_mut().filter(|i| i.kind == ItemKind::Mod) {
             let path = match &item.download {
@@ -571,6 +571,25 @@ impl<S: ModSource + 'static> App<S> {
             "item_not_found",
             format!("{item_id} is not in this gateway"),
         ))
+    }
+
+    /// 公開済みのリビジョンから、書き込み済みのリビジョンまでの変更。書き込み済みが無ければ空
+    pub async fn pending(&self, id: &str) -> Result<Preview> {
+        self.server(id).await?;
+        let id2 = id.to_string();
+        let (latest, published) = self
+            .db
+            .call(move |c| {
+                Ok((
+                    db::revisions::latest(c, &id2)?,
+                    db::revisions::latest_published(c, &id2)?,
+                ))
+            })
+            .await?;
+        Ok(match latest.filter(|r| r.state == "written") {
+            Some(w) => preview(published.as_ref().map(|p| &p.lock), &w.lock),
+            None => Preview::default(),
+        })
     }
 
     pub async fn publish(&self, id: &str) -> Result<u64> {

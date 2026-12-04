@@ -9,7 +9,7 @@ pub fn command() -> clap::Command {
 
 // 説明文は実行時に今の言語で引く（backend/locales/help.json）
 #[derive(Parser)]
-#[command(name = "end-ship-gateway", about = tr!("help.server.about"))]
+#[command(name = "end-gateway", about = tr!("help.server.about"))]
 pub struct Cli {
     #[command(flatten)]
     pub g: Global,
@@ -143,6 +143,8 @@ pub enum Command {
     Revision(RevisionCmd),
     #[command(subcommand, about = tr!("help.server.token"))]
     Token(TokenCmd),
+    #[command(subcommand, name = "jvm-args", about = tr!("help.server.jvm_args"))]
+    JvmArgs(JvmArgsCmd),
     #[command(about = tr!("help.server.serve"))]
     Serve {
         #[arg(long, help = tr!("help.server.serve.listen"))]
@@ -189,6 +191,22 @@ pub enum ConfigCmd {
         key: String,
         #[arg(help = tr!("help.server.config.set.value"))]
         value: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum JvmArgsCmd {
+    #[command(about = tr!("help.server.jvm_args.show"))]
+    Show {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+    },
+    #[command(about = tr!("help.server.jvm_args.set"))]
+    Set {
+        #[arg(help = tr!("help.server.id"))]
+        id: String,
+        #[arg(allow_hyphen_values = true, help = tr!("help.server.jvm_args.set.args"))]
+        args: String,
     },
 }
 

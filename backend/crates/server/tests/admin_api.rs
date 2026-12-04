@@ -153,6 +153,7 @@ async fn register_list_detail_update_delete() {
 
     let (_, d) = a.call("GET", "/admin/api/v1/gateways/s", None).await;
     assert_eq!(d["summary"]["mod_count"], 1);
+    assert_eq!(d["summary"]["file_count"], 0);
     assert_eq!(d["revisions"].as_array().unwrap().len(), 2);
 
     let (s, u) = a
@@ -253,7 +254,6 @@ async fn connection_code_follows_listen_override() {
         .set_listen_override("127.0.0.1:25600".parse().unwrap());
     let code = register(&env, "a").await;
     assert!(code.starts_with("endship://127.0.0.1:25600/a?"), "{code}");
-    // 設定ファイルの値は変えない
     assert_eq!(env.app.config_response().listen, "127.0.0.1:25590");
 }
 
@@ -272,4 +272,36 @@ async fn public_url_wins_over_listen_override() {
         "{code}"
     );
     assert!(code.ends_with("&tls=1"), "{code}");
+}
+
+#[tokio::test]
+async fn jvm_args_round_trip_and_validation() {
+    let env = setup().await;
+    register(&env, "a").await;
+    let a = Admin::new(&env);
+    let path = "/admin/api/v1/gateways/a/jvm-args";
+    let (s, r) = a.call("GET", path, None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(r["raw"], "");
+    assert_eq!(r["effective"], Value::Null);
+
+    let (s, r) = a
+        .call("PUT", path, Some(json!({"raw": "# x\n-Xmx4G\n"})))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(r["effective"], "-Xmx4G");
+    let (_, r) = a.call("GET", path, None).await;
+    assert_eq!(r["raw"], "# x\n-Xmx4G\n");
+
+    let long = format!("-D{}", "x".repeat(999));
+    let (s, r) = a.call("PUT", path, Some(json!({"raw": long}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(r["code"], "invalid_jvm_args");
+
+    let (s, _) = a.send("GET", path, None, "127.0.0.1:25591", false).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = a
+        .call("GET", "/admin/api/v1/gateways/nope/jvm-args", None)
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
 }

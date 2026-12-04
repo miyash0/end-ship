@@ -138,7 +138,6 @@ async fn profile_manifest_and_disabled() {
     assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "gateway_disabled");
     assert_eq!(body["message"], "maintenance");
-    // token が違えば無効であることも分からない
     assert_eq!(
         get(&r, "/api/v1/gateways/a/manifest", Some("es_x")).await.0,
         StatusCode::UNAUTHORIZED
@@ -178,4 +177,27 @@ async fn rotating_the_token_revokes_the_old_one() {
             .last_used_at
             .is_some()
     );
+}
+
+#[tokio::test]
+async fn profile_serves_the_recommended_java_arguments() {
+    let env = setup().await;
+    let a = token_of(&register(&env, "a").await);
+    let r = es_server::http::public_router(env.app.clone());
+    let (_, p) = get(&r, "/api/v1/gateways/a", Some(&a)).await;
+    assert!(p.get("jvm_args").is_none());
+    let rev = p["revision"].clone();
+
+    env.app
+        .set_jvm_args("a", "# gc\n-Xmx4G\n-XX:+UseG1GC\n")
+        .await
+        .unwrap();
+    let (_, p) = get(&r, "/api/v1/gateways/a", Some(&a)).await;
+    assert_eq!(p["jvm_args"], "-Xmx4G -XX:+UseG1GC");
+    assert_eq!(p["revision"], rev);
+
+    env.app.set_jvm_args("a", "-Xmx6G").await.unwrap();
+    let (_, p) = get(&r, "/api/v1/gateways/a", Some(&a)).await;
+    assert_eq!(p["jvm_args"], "-Xmx6G");
+    assert_eq!(p["revision"], rev);
 }

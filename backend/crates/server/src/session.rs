@@ -1,4 +1,4 @@
-//! 管理画面のログイン（gateway-admin-ui 4.3）: `gui` が出す一時トークンを cookie のセッションに交換する。
+//! 管理画面のログイン: `gui` が出す一時トークンを cookie のセッションに交換する。
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

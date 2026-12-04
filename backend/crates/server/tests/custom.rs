@@ -57,14 +57,12 @@ async fn upload_and_add_a_custom_mod() {
         matches!(&item.download, Download::Url(u) if u.ends_with(&format!("/api/v1/gateways/s/files/{}", up.sha512)))
     );
 
-    // 同じものは二重に追加できない
     let e = env
         .app
         .change("s", req(vec![add_custom(&up.sha512)]))
         .await
         .unwrap_err();
     assert_eq!(e.code, "already_added");
-    // 存在しないファイル
     let e = env
         .app
         .change("s", req(vec![add_custom(&"0".repeat(128))]))
@@ -72,7 +70,6 @@ async fn upload_and_add_a_custom_mod() {
         .unwrap_err();
     assert_eq!(e.code, "file_not_found");
 
-    // 削除するとサーバからも消える
     env.app
         .change(
             "s",

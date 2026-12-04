@@ -1,4 +1,4 @@
-//! 管理 API（gateway-admin-ui 4.2、4.3）。127.0.0.1 宛ての Host と管理用トークンを要求する。
+//! 管理 API。127.0.0.1 宛ての Host と管理用トークンを要求する。
 use std::sync::Arc;
 
 use axum::Json;
@@ -45,7 +45,12 @@ pub fn admin_router_with_ui<S: ModSource + 'static>(
             "/gateways/{id}/token",
             get(token_info::<S>).post(rotate::<S>),
         )
+        .route(
+            "/gateways/{id}/jvm-args",
+            get(jvm_args::<S>).put(set_jvm_args::<S>),
+        )
         .route("/gateways/{id}/changes", post(change::<S>))
+        .route("/gateways/{id}/pending", get(pending::<S>))
         .route("/gateways/{id}/publish", post(publish::<S>))
         .route("/gateways/{id}/discard", post(discard::<S>))
         .route("/gateways/{id}/revisions", get(revisions::<S>))
@@ -262,6 +267,19 @@ async fn token_info<S: ModSource + 'static>(
 ) -> Result<Json<TokenInfo>> {
     Ok(Json(app.token_info(&id).await?))
 }
+async fn jvm_args<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+) -> Result<Json<JvmArgsResponse>> {
+    Ok(Json(app.jvm_args(&id).await?))
+}
+async fn set_jvm_args<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+    Json(req): Json<SetJvmArgsRequest>,
+) -> Result<Json<JvmArgsResponse>> {
+    Ok(Json(app.set_jvm_args(&id, &req.raw).await?))
+}
 async fn rotate<S: ModSource + 'static>(
     State(app): St<S>,
     Path(id): Path<String>,
@@ -296,6 +314,12 @@ async fn revisions<S: ModSource + 'static>(
     Path(id): Path<String>,
 ) -> Result<Json<Vec<RevisionInfo>>> {
     Ok(Json(app.revisions(&id).await?))
+}
+async fn pending<S: ModSource + 'static>(
+    State(app): St<S>,
+    Path(id): Path<String>,
+) -> Result<Json<Preview>> {
+    Ok(Json(app.pending(&id).await?))
 }
 async fn detect(Json(r): Json<DetectRequest>) -> Result<Json<DetectResponse>> {
     let dir = std::path::PathBuf::from(&r.dir);

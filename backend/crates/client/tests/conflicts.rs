@@ -74,7 +74,6 @@ async fn conflicts_are_listed_and_resolved_hunk_by_hunk() {
         "a\nsize:2\nmid\nzoom:c\n"
     );
     assert!(c.conflicts(&key).await.unwrap().is_empty());
-    // 解決後は、サーバが変わらない限りそのまま
     sync(&c).await;
     assert_eq!(
         std::fs::read_to_string(&file).unwrap(),

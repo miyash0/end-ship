@@ -1,11 +1,11 @@
 #[test]
 fn version_prints_name_and_version() {
-    assert_cmd::Command::cargo_bin("end-ship-gateway")
+    assert_cmd::Command::cargo_bin("end-gateway")
         .unwrap()
         .arg("version")
         .assert()
         .success()
-        .stdout(format!("end-ship-gateway {}\n", env!("CARGO_PKG_VERSION")));
+        .stdout(format!("end-gateway {}\n", env!("CARGO_PKG_VERSION")));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -22,7 +22,7 @@ async fn version_reports_a_newer_release_and_never_fails_offline() {
         }),
     );
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
-    let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("end-ship-gateway"))
+    let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("end-gateway"))
         .arg("version")
         .env("END_SHIP_RELEASES_API", &url)
         .output()
@@ -30,11 +30,11 @@ async fn version_reports_a_newer_release_and_never_fails_offline() {
     assert!(out.status.success());
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(
-        s.starts_with(&format!("end-ship-gateway {}\n", env!("CARGO_PKG_VERSION")))
+        s.starts_with(&format!("end-gateway {}\n", env!("CARGO_PKG_VERSION")))
             && s.contains("9.9.9"),
         "{s}"
     );
-    let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("end-ship-gateway"))
+    let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("end-gateway"))
         .arg("version")
         .env("END_SHIP_RELEASES_API", "http://127.0.0.1:9/x")
         .output()
@@ -43,7 +43,7 @@ async fn version_reports_a_newer_release_and_never_fails_offline() {
 }
 
 fn gateway(data: &std::path::Path, lang: &str, args: &[&str]) -> std::process::Output {
-    std::process::Command::new(assert_cmd::cargo::cargo_bin("end-ship-gateway"))
+    std::process::Command::new(assert_cmd::cargo::cargo_bin("end-gateway"))
         .arg("--data-dir")
         .arg(data)
         .args(args)
@@ -63,14 +63,12 @@ fn locale_is_saved_in_config_without_a_running_gateway() {
         String::from_utf8_lossy(&o.stdout),
         "Language: auto (using en)\n"
     );
-    // Gateway が止まっていても設定ファイルに書く
     let o = gateway(d, "en_US.UTF-8", &["locale", "ja"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let config = std::fs::read_to_string(d.join("config.toml")).unwrap();
     assert!(config.contains("locale = \"ja\""), "{config}");
     let help = gateway(d, "en_US.UTF-8", &["--help"]);
     assert!(String::from_utf8_lossy(&help.stdout).contains("使い方:"));
-    // config set でも変えられる
     let o = gateway(d, "ja_JP.UTF-8", &["config", "set", "locale", "en"]);
     assert!(o.status.success());
     let help = gateway(d, "ja_JP.UTF-8", &["--help"]);
@@ -83,6 +81,6 @@ fn version_flag_prints_the_version() {
     let o = gateway(t.path(), "en_US.UTF-8", &["-V"]);
     assert_eq!(
         String::from_utf8_lossy(&o.stdout),
-        format!("end-ship-gateway {}\n", env!("CARGO_PKG_VERSION"))
+        format!("end-gateway {}\n", env!("CARGO_PKG_VERSION"))
     );
 }

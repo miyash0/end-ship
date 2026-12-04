@@ -5,8 +5,8 @@
 場所は次の順で決める。
 
 1. `--data-dir <path>`
-2. 環境変数 `END_SHIP_GATEWAY_DATA_DIR`
-3. OS のアプリケーションデータの場所の下の `end-ship-gateway`
+2. 環境変数 `END_GATEWAY_DATA_DIR`
+3. OS のアプリケーションデータの場所の下の `end-gateway`
 
 中身は [data.md](data.md#gateway) にまとめる。
 
@@ -19,7 +19,7 @@
 | `public_url` | 未設定 | 公開 URL。末尾の `/` は除いて保存する。リバースプロキシのサブパスも書ける |
 | `locale` | `auto` | CLI と管理画面の言語（`auto`・`ja`・`en`。[cli.md](cli.md#表示の言語)）。管理画面の `auto` はブラウザの言語に従う |
 
-`end-ship-gateway config set <key> <value>` で変える。`public_url` は空の値で未設定に戻る。
+`end-gateway config set <key> <value>` で変える。`public_url` は空の値で未設定に戻る。
 
 ### 接続コードとマニフェストに入れるアドレス
 
@@ -31,7 +31,7 @@
 
 ## 常駐（`serve`）
 
-`end-ship-gateway serve` で公開 API と管理 API を待ち受ける。
+`end-gateway serve` で公開 API と管理 API を待ち受ける。
 
 - `--listen` / `--admin-listen` で、その起動の間だけ待ち受けアドレスを変える
 - 起動時に、次の場合は警告をログに出す
@@ -42,11 +42,11 @@
 
 ## OS のサービスとして登録する（`service`）
 
-`end-ship-gateway service install` は `serve` を常駐させる定義を書き、起動する。
+`end-gateway service install` は `serve` を常駐させる定義を書き、起動する。
 
 | OS | 登録先 |
 |---|---|
-| Linux（システム） | `/etc/systemd/system/` の systemd サービス。`--run-as <user>` で動かすユーザを指定し、データディレクトリは `/var/lib/end-ship-gateway` |
+| Linux（システム） | `/etc/systemd/system/` の systemd サービス。`--run-as <user>` で動かすユーザを指定し、データディレクトリは `/var/lib/end-gateway` |
 | Linux（`--user`） | ユーザの systemd サービス |
 | macOS（root） | `/Library/LaunchDaemons/` の LaunchDaemon（`UserName` 付き） |
 | macOS（root 以外） | `~/Library/LaunchAgents/` の LaunchAgent |
@@ -58,11 +58,11 @@
 
 ## 管理画面へのログイン
 
-1. `end-ship-gateway gui` が一時トークン付きの URL（`http://127.0.0.1:25591/#t=…`）を表示し、ブラウザで開く（`--no-open` で開かない）
+1. `end-gateway gui` が一時トークン付きの URL（`http://127.0.0.1:25591/#t=…`）を表示し、ブラウザで開く（`--no-open` で開かない）
 2. 一時トークンは 300 秒有効で、1 回だけセッションに交換できる
 3. セッションは cookie（`HttpOnly`、`SameSite=Strict`）で持つ
 
-ログインすると、画面の右上のプルダウンで表示の言語（自動・日本語・English）を選べる。設定は `config.toml` の `locale` に保存する。その右のボタンでカラーテーマを切り替える（[end-ship-ui.md](end-ship-ui.md#カラーテーマ)。ブラウザごとに保存する）。
+画面は [gateway-ui.md](gateway-ui.md)。表示の言語は設定のモーダルで選び、`config.toml` の `locale` に保存する。カラーテーマはブラウザごとに保存する（[ui.md](ui.md#設定)）。
 
 ## 管理 API の受け付け条件
 

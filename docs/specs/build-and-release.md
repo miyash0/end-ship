@@ -6,7 +6,7 @@
 
 ## CI（`.github/workflows/ci.yml`）
 
-push と pull request で、`scripts/check.sh` を次の 3 つに分けて動かす。
+stage への push と、main へのプルリクエストで、`scripts/check.sh` を次の 3 つに分けて動かす。作業ブランチは手元で `scripts/check.sh` を通してから stage にマージする。
 
 | ジョブ | 内容 |
 |---|---|
@@ -28,20 +28,21 @@ push と pull request で、`scripts/check.sh` を次の 3 つに分けて動か
 
 `v` で始まるタグの push、または手動の実行（公開するタグを指定）で動く。
 
-1. タグ（`v` を除いたもの）と `backend/Cargo.toml` の `workspace.package.version` が一致するか確かめる
+1. タグ（`v` を除いたもの）と `backend/Cargo.toml` の `workspace.package.version` が一致するか確かめる。あわせて、そのタグのリリースが公開済みなら止める（成果物が差し替わり、中身とハッシュが変わるため）。前のランが公開の前に失敗して残した draft は、そのまま使い直す
 2. Gateway と End Ship を OS ごとにビルドする
 
    | 成果物 | ビルドの方法 |
    |---|---|
-   | `end-ship-gateway-<version>-linux-x86_64`、`-linux-aarch64` | musl で静的リンク |
-   | `end-ship-gateway-<version>-windows-x86_64.exe` | |
-   | `end-ship-gateway-<version>-macos-universal` | Apple Silicon 用と Intel 用をまとめる |
+   | `end-gateway-<version>-linux-x86_64`、`-linux-aarch64` | musl で静的リンク |
+   | `end-gateway-<version>-windows-x86_64.exe` | |
+   | `end-gateway-<version>-macos-universal` | Apple Silicon 用と Intel 用をまとめる |
    | `end-ship-<version>-windows-x86_64.exe` | `tauri build --no-bundle` |
    | `end-ship-<version>-macos-universal.app.zip` | `tauri build --target universal-apple-darwin` |
    | `end-ship-<version>-linux-x86_64.AppImage` | `tauri build --bundles appimage`（Ubuntu 22.04 でビルドする） |
 
 3. Gateway の成果物は、ビルドしたマシンで `version` を実行して確かめる
-4. `SHA256SUMS` を作り、GitHub のリリースに成果物と一緒に公開する。タグに `-` を含む（`v0.2.0-rc.1` など）ときはプレリリースにする
+4. パッチノートを作る。直前のタグから今のタグまでの、stage へのマージコミットの件名（`Merge <branch> into stage (v0.2.0: パッチノート)`）の、パッチノートの部分を箇条書きにし（`scripts/release-notes.sh`）、末尾に直前のタグとの比較へのリンクを付ける。stage から main へのプルリクエストは、スカッシュせず通常のマージコミットで取り込む（件名が履歴に残らなくなるため）
+5. `SHA256SUMS` を作り、GitHub のリリースに成果物とパッチノートを付けて公開する。タグに `-` を含む（`v0.2.0-rc.1` など）ときはプレリリースにする
 
 ## ビルドに埋め込む値
 

@@ -209,8 +209,8 @@
     "ja": "MC サーバの MOD の構成を管理し、End Ship に配る"
   },
   "help.server.data_dir": {
-    "en": "Data directory (or set END_SHIP_GATEWAY_DATA_DIR)",
-    "ja": "データディレクトリ（環境変数 END_SHIP_GATEWAY_DATA_DIR でも指定できる）"
+    "en": "Data directory (or set END_GATEWAY_DATA_DIR)",
+    "ja": "データディレクトリ（環境変数 END_GATEWAY_DATA_DIR でも指定できる）"
   },
   "help.server.verbose": {
     "en": "Log more detail while serving (-vv for even more)",
@@ -567,5 +567,41 @@
   "help.server.config.set.value": {
     "en": "Value (empty resets public_url to unset)",
     "ja": "値（public_url は空にすると未設定に戻る）"
+  },
+  "help.server.jvm_args": {
+    "en": "Manage the recommended Java arguments",
+    "ja": "推奨する Java の引数を管理する"
+  },
+  "help.server.jvm_args.show": {
+    "en": "Show the recommended Java arguments file",
+    "ja": "推奨する Java の引数のファイルを表示する"
+  },
+  "help.server.jvm_args.set": {
+    "en": "Write the recommended Java arguments file (\"\" empties it)",
+    "ja": "推奨する Java の引数のファイルを書く（\"\" で空にする）"
+  },
+  "help.server.jvm_args.set.args": {
+    "en": "The file content, written as is",
+    "ja": "ファイルの内容（そのまま書く）"
+  },
+  "help.client.jvm": {
+    "en": "Show and change the Java arguments",
+    "ja": "Java の引数を表示・変更する"
+  },
+  "help.client.jvm.show": {
+    "en": "Show the recommended, overridden and written Java arguments, and the difference",
+    "ja": "推奨・上書き・実際に書く値と、推奨との差分を表示する"
+  },
+  "help.client.jvm.set": {
+    "en": "Override the Java arguments as a whole (\"\" passes none)",
+    "ja": "Java の引数を全体で上書きする（\"\" で何も渡さない）"
+  },
+  "help.client.jvm.args": {
+    "en": "The whole Java arguments",
+    "ja": "Java の引数の全体"
+  },
+  "help.client.jvm.reset": {
+    "en": "Remove the override and follow the recommendation",
+    "ja": "上書きを外して推奨に従う"
   }
 }

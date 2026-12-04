@@ -32,13 +32,11 @@ fn stdout(o: &std::process::Output) -> String {
 fn language_follows_the_environment_until_set() {
     let t = tempfile::tempdir().unwrap();
     let d = t.path();
-    // auto: 環境の言語に従う。ヘルプも翻訳する
     assert!(stdout(&end_ship(d, "ja_JP.UTF-8", &["--help"])).contains("使い方:"));
     let en = stdout(&end_ship(d, "en_US.UTF-8", &["--help"]));
     assert!(en.contains("Usage:"), "{en}");
     assert!(stdout(&end_ship(d, "de_DE.UTF-8", &["locale"])).contains("Language: auto (using en)"));
 
-    // 設定すると環境の言語より優先する
     let o = end_ship(d, "en_US.UTF-8", &["locale", "ja"]);
     assert!(o.status.success());
     assert!(
@@ -51,7 +49,6 @@ fn language_follows_the_environment_until_set() {
     let v: serde_json::Value = serde_json::from_slice(&j.stdout).unwrap();
     assert_eq!(v, serde_json::json!({ "locale": "ja", "language": "ja" }));
 
-    // auto に戻す
     assert!(
         end_ship(d, "en_US.UTF-8", &["locale", "auto"])
             .status

@@ -19,13 +19,13 @@ pub struct App<S> {
     pub http: reqwest::Client,
     admin_token: String,
     pub(crate) sessions: crate::session::Sessions,
-    /// 新しい版（serve が起動時に確認して入れる。管理画面に出す）
+    /// 新しい版
     pub update: RwLock<Option<es_api::admin::UpdateInfo>>,
     /// 構成の変更は 1 つずつ行う
     pub(crate) change_lock: tokio::sync::Mutex<()>,
-    /// token の最終使用日時を書いた時刻（毎リクエストで書かないため）
+    /// token の最終使用日時を書いた時刻
     pub(crate) touched: Mutex<HashMap<i64, i64>>,
-    /// `serve --listen` で変えた待ち受けアドレス（この起動の間だけ。設定ファイルには書かない）
+    /// `serve --listen` で変えた待ち受けアドレス
     listen_override: RwLock<Option<std::net::SocketAddr>>,
 }
 
@@ -43,7 +43,7 @@ impl<S: ModSource + 'static> App<S> {
         let config = Config::load(&data).map_err(|e| Error::internal(e.to_string()))?;
         let db = Db::open(&data.db())?;
         let http = reqwest::Client::builder()
-            .user_agent(concat!("end-ship-gateway/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("end-gateway/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| Error::internal(e.to_string()))?;
         let admin_token = crate::admin_token::load_or_create(&data)?;
@@ -223,15 +223,13 @@ impl<S: ModSource + 'static> App<S> {
             .as_ref()
             .filter(|r| r.state == "written")
             .map(|r| r.revision);
-        let mod_count = latest
-            .map(|r| {
-                r.lock
-                    .items
-                    .iter()
-                    .filter(|i| i.kind == ItemKind::Mod)
-                    .count() as u32
-            })
-            .unwrap_or(0);
+        let count = |kind: ItemKind| {
+            latest
+                .as_ref()
+                .map(|r| r.lock.items.iter().filter(|i| i.kind == kind).count() as u32)
+                .unwrap_or(0)
+        };
+        let (mod_count, file_count) = (count(ItemKind::Mod), count(ItemKind::File));
         Ok(GatewaySummary {
             gateway_id: s.gateway_id,
             display_name: s.display_name,
@@ -243,7 +241,19 @@ impl<S: ModSource + 'static> App<S> {
             published_revision: published.map(|r| r.revision),
             written_revision: written,
             mod_count,
+            file_count,
         })
+    }
+
+    pub async fn jvm_args(&self, id: &str) -> Result<JvmArgsResponse> {
+        let s = self.server(id).await?;
+        Ok(crate::jvm_args::read(&s.dir).await)
+    }
+
+    pub async fn set_jvm_args(&self, id: &str, raw: &str) -> Result<JvmArgsResponse> {
+        let s = self.server(id).await?;
+        crate::jvm_args::write(&s.dir, raw).await?;
+        Ok(crate::jvm_args::read(&s.dir).await)
     }
 
     pub async fn detail(&self, id: &str) -> Result<GatewayDetail> {
@@ -328,6 +338,7 @@ impl<S: ModSource + 'static> App<S> {
     }
 
     pub async fn rotate_token(&self, id: &str) -> Result<TokenResponse> {
+        let _g = self.change_lock.lock().await;
         self.server(id).await?;
         let tok = token::generate();
         let hash = token::hash(&tok);

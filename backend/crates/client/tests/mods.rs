@@ -110,7 +110,6 @@ async fn install_is_reserved() {
     );
     let i = inst(&c, &key).await;
     assert_eq!(names(&i.join("minecraft/mods")), vec!["a.jar", "b.jar"]);
-    // 予約したまま mods/ を組み立て直しても失敗しない
     c.recheck(&key).await.unwrap();
     sync_now(&c, &key).await;
     assert_eq!(
@@ -210,7 +209,6 @@ async fn counts_and_stale_flags() {
     let o = n.optional.unwrap();
     assert_eq!((o.local, o.explicit, o.deps), (0, 1, 1));
     assert!(!n.required_stale && !n.optional_stale);
-    // Gateway で必須の A を更新した
     let mut latest_items = items(&g, b"X1");
     latest_items[0] = g.mod_item("A", "a.jar", b"A2", Requirement::Required, &["B"]);
     g.set_manifest(2, latest_items);
@@ -218,7 +216,6 @@ async fn counts_and_stale_flags() {
     let latest = gw.manifest().await.unwrap();
     let n = mods::counts(Some(&saved), Some(&latest), &st, &none);
     assert!(n.required_stale && !n.optional_stale);
-    // X のインストールを予約した
     let on: BTreeMap<_, _> = [(x(), Choice::On)].into();
     let n = mods::counts(Some(&saved), Some(&saved), &st, &on);
     assert!(n.optional_stale);
@@ -334,4 +331,33 @@ async fn optional_tab_lists_dependencies_too() {
     c.set_optional(&key, &x(), Choice::Off).await.unwrap();
     let v = c.inspector(&key).await.unwrap();
     assert_eq!(v.optional[1].state, ModState::Off);
+}
+
+#[tokio::test]
+async fn new_optional_marks_only_items_added_since_the_last_sync() {
+    let (g, _t, c, key) = setup().await;
+    sync_now(&c, &key).await;
+    let p = c.find(Some(&key)).await.unwrap();
+    let inst = c.data().instance(&p.instance_id);
+    let saved = sync::load_manifest(&inst).unwrap();
+    let gw = c.gateway(&p).await.unwrap();
+
+    assert!(mods::new_optional(saved.as_ref(), &gw.manifest().await.unwrap()).is_empty());
+
+    let mut more = items(&g, b"X1");
+    more.push(g.mod_item("Z", "z.jar", b"Z1", Requirement::Optional, &[]));
+    more.push(dep(g.mod_item(
+        "W",
+        "w.jar",
+        b"W1",
+        Requirement::Optional,
+        &[],
+    )));
+    g.set_manifest(2, more);
+    let latest = gw.manifest().await.unwrap();
+    let fresh = mods::new_optional(saved.as_ref(), &latest);
+    assert_eq!(fresh.len(), 1);
+    assert!(fresh.iter().all(|id| id.0.contains('Z')));
+
+    assert!(mods::new_optional(None, &latest).is_empty());
 }

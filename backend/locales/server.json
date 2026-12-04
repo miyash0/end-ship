@@ -77,8 +77,8 @@
     "ja": "ログアウトしても動かし続け、起動時に始めるには: loginctl enable-linger $USER"
   },
   "server.service.cli_hint": {
-    "en": "Run the CLI as the same user with the same data directory: sudo -u %{user} end-ship-gateway --data-dir %{data} <command>",
-    "ja": "CLI も同じユーザと同じデータディレクトリで実行してください: sudo -u %{user} end-ship-gateway --data-dir %{data} <command>"
+    "en": "Run the CLI as the same user with the same data directory: sudo -u %{user} end-gateway --data-dir %{data} <command>",
+    "ja": "CLI も同じユーザと同じデータディレクトリで実行してください: sudo -u %{user} end-gateway --data-dir %{data} <command>"
   },
   "server.service.agent_note": {
     "en": "A LaunchAgent runs only while this user is logged in. To run it without a login, run this with sudo (it installs a LaunchDaemon).",
@@ -97,12 +97,12 @@
     "ja": "%{command} が失敗しました（%{status}）"
   },
   "server.not_running": {
-    "en": "The Gateway is not running (%{addr}). Run `end-ship-gateway serve` first.",
-    "ja": "Gateway が起動していません（%{addr}）。先に `end-ship-gateway serve` を実行してください。"
+    "en": "The Gateway is not running (%{addr}). Run `end-gateway serve` first.",
+    "ja": "Gateway が起動していません（%{addr}）。先に `end-gateway serve` を実行してください。"
   },
   "server.list.empty": {
-    "en": "No servers registered yet. Register one with `end-ship-gateway register <id> --dir <path>`.",
-    "ja": "登録はまだありません。`end-ship-gateway register <id> --dir <path>` で登録します。"
+    "en": "No servers registered yet. Register one with `end-gateway register <id> --dir <path>`.",
+    "ja": "登録はまだありません。`end-gateway register <id> --dir <path>` で登録します。"
   },
   "server.list.header": {
     "en": "ID\tName\tVersion\tMods\tState\tRevision",
@@ -133,8 +133,8 @@
     "ja": "登録の対象バージョンと一致しています。"
   },
   "server.detect.differs": {
-    "en": "Differs from the registration's target version (%{confirmed}). Change it with `end-ship-gateway retarget`.",
-    "ja": "登録の対象バージョン（%{confirmed}）と違います。`end-ship-gateway retarget` で変えられます。"
+    "en": "Differs from the registration's target version (%{confirmed}). Change it with `end-gateway retarget`.",
+    "ja": "登録の対象バージョン（%{confirmed}）と違います。`end-gateway retarget` で変えられます。"
   },
   "server.register.confirm": {
     "en": "Register %{id} with these settings?",
@@ -149,8 +149,8 @@
     "ja": "接続コード（この 1 回しか表示しません。プレイヤーに共有してください）:"
   },
   "server.register.no_public_url": {
-    "en": "Note: The public URL is not set, so the connection code points to the listen address. Set it with `end-ship-gateway config set public_url <URL>`, then recreate the code with `end-ship-gateway token rotate`.",
-    "ja": "注意: 公開 URL が未設定のため、接続コードは待ち受けアドレスを指しています。`end-ship-gateway config set public_url <URL>` で設定し、`end-ship-gateway token rotate` で接続コードを作り直してください。"
+    "en": "Note: The public URL is not set, so the connection code points to the listen address. Set it with `end-gateway config set public_url <URL>`, then recreate the code with `end-gateway token rotate`.",
+    "ja": "注意: 公開 URL が未設定のため、接続コードは待ち受けアドレスを指しています。`end-gateway config set public_url <URL>` で設定し、`end-gateway token rotate` で接続コードを作り直してください。"
   },
   "server.preview.title": {
     "en": "Changes (from revision %{from}):",
@@ -197,8 +197,8 @@
     "ja": "リビジョン %{revision} を公開しました。サーバを再起動すると変更が有効になります。"
   },
   "server.change.written": {
-    "en": "Wrote revision %{revision} (not published). Restart the server, then publish it with `end-ship-gateway publish %{id}`.",
-    "ja": "リビジョン %{revision} を書き込みました（未公開）。サーバを再起動してから `end-ship-gateway publish %{id}` で公開してください。"
+    "en": "Wrote revision %{revision} (not published). Restart the server, then publish it with `end-gateway publish %{id}`.",
+    "ja": "リビジョン %{revision} を書き込みました（未公開）。サーバを再起動してから `end-gateway publish %{id}` で公開してください。"
   },
   "server.publish.done": {
     "en": "Published revision %{revision}.",
@@ -273,8 +273,8 @@
     "ja": "警告: 管理 API が 127.0.0.1 以外（%{addr}）で待ち受けています。"
   },
   "server.serve.public_url_missing": {
-    "en": "Note: The public URL (public_url) is not set, so connection codes point to http://%{addr}. Set an address End Ship can reach with `end-ship-gateway config set public_url <URL>`.",
-    "ja": "注意: 公開 URL（public_url）が未設定のため、接続コードは http://%{addr} を指します。End Ship から届くアドレスを `end-ship-gateway config set public_url <URL>` で設定してください。"
+    "en": "Note: The public URL (public_url) is not set, so connection codes point to http://%{addr}. Set an address End Ship can reach with `end-gateway config set public_url <URL>`.",
+    "ja": "注意: 公開 URL（public_url）が未設定のため、接続コードは http://%{addr} を指します。End Ship から届くアドレスを `end-gateway config set public_url <URL>` で設定してください。"
   },
   "server.serve.target_changed": {
     "en": "Warning: The server version of %{id} (%{detected}) differs from the registration's target version (%{confirmed}).",
@@ -283,5 +283,13 @@
   "server.config.saved": {
     "en": "Saved. Listen address changes take effect after the Gateway restarts.",
     "ja": "保存しました。待ち受けアドレスの変更は、Gateway を再起動すると有効になります。"
+  },
+  "server.jvm_args.empty": {
+    "en": "No recommended Java arguments.",
+    "ja": "推奨する Java の引数はありません。"
+  },
+  "server.jvm_args.warning": {
+    "en": "Warning: %{warning}",
+    "ja": "警告: %{warning}"
   }
 }

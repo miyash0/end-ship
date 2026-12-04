@@ -9,16 +9,16 @@ import { initI18n, languageOf, resolveLanguage, setLanguage } from "./index";
 test("translates product names", () => {
   const i18n = initI18n("ja");
   expect(i18n.t("common:product.client")).toBe("End Ship");
-  expect(i18n.t("common:product.server")).toBe("End Ship Gateway");
+  expect(i18n.t("common:product.server")).toBe("End Gateway");
 });
 
 test("switches the language", async () => {
   const i18n = initI18n("ja");
   await setLanguage("en");
-  expect(i18n.t("client:status.changes", { count: 1 })).toBe("1 setup change");
-  expect(i18n.t("client:status.changes", { count: 6 })).toBe("6 setup changes");
+  expect(i18n.t("client:status.note.changes", { count: 1 })).toBe("1 setup change");
+  expect(i18n.t("client:status.note.changes", { count: 6 })).toBe("6 setup changes");
   await setLanguage("ja");
-  expect(i18n.t("client:status.changes", { count: 6 })).toBe("構成の変更 6 件");
+  expect(i18n.t("client:status.note.changes", { count: 6 })).toBe("構成の変更 6 件");
 });
 
 test("auto follows the language tag", () => {

@@ -7,7 +7,7 @@ export type Theme = "auto" | "light" | "dark";
 export const themes: readonly Theme[] = ["auto", "light", "dark"];
 
 const KEY = "end-ship.theme";
-/** 切り替えた瞬間だけ色にトランジションを掛ける時間（components.css と合わせる） */
+/** 切り替えた瞬間だけ色にトランジションを掛ける時間（tokens.css の --dur-theme と合わせる） */
 const SWITCH_MS = 300;
 
 export function nextTheme(t: Theme): Theme {
@@ -42,7 +42,7 @@ function media(query: string): MediaQueryList | null {
 export function applyTheme(t: Theme, animate = false) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  if (animate && !media("(prefers-reduced-motion: reduce)")?.matches) {
+  if (animate) {
     root.classList.add("theme-switching");
     window.setTimeout(() => root.classList.remove("theme-switching"), SWITCH_MS + 50);
   }

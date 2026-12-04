@@ -1,4 +1,4 @@
-//! end-ship-gateway: `serve` で常駐し、その他のサブコマンドは管理 API を呼ぶ。
+//! end-gateway: `serve` で常駐し、その他のサブコマンドは管理 API を呼ぶ。
 
 /// 今の言語で翻訳を引き、clap の説明文に使える String にする
 macro_rules! tr {
@@ -22,7 +22,7 @@ use clap::FromArgMatches;
 
 rust_i18n::i18n!("../../locales", fallback = "en");
 
-/// 終了コード（cli-design 3 章）
+/// 終了コード
 pub enum Exit {
     Fail(String),
     /// 利用者の判断が必要で止まった

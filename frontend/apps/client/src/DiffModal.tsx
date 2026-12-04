@@ -1,9 +1,9 @@
 import { useTranslation } from "@end-ship/i18n";
-import { Modal, Seg } from "@end-ship/ui";
+import { Button, Modal, Seg } from "@end-ship/ui";
 import { useEffect, useState } from "react";
 import { type Conflict, type Side, api, bytes, errorMessage } from "./api";
 
-/** 設定ファイルの差分（file-sync 4.4）。変更箇所ごとに自分 / Gateway を選ぶ */
+/** 設定ファイルの差分。変更箇所ごとに自分 / Gateway を選ぶ */
 export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: () => void }) {
   const { t } = useTranslation("client");
   const [list, setList] = useState<Conflict[] | null>(null);
@@ -54,18 +54,22 @@ export function DiffModal(props: { gwKey: string; onLater: () => void; onDone: (
       wide
       lead={c ? t("diff.lead", { path: c.path }) : undefined}
       actions={
-        <button type="button" className="primary" disabled={!c} onClick={next}>
+        <Button variant="primary" disabled={!c} onClick={next}>
           {t("diff.continue")}
-        </button>
+        </Button>
       }
     >
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {c && !c.binary && (
         <p className="s" style={{ display: "flex", gap: 20, marginBottom: 20 }}>
-          <button type="button" className="link" onClick={() => all("mine")}>
+          <button type="button" onClick={() => all("mine")}>
             {t("diff.allMine")}
           </button>
-          <button type="button" className="link" onClick={() => all("theirs")}>
+          <button type="button" onClick={() => all("theirs")}>
             {t("diff.allTheirs")}
           </button>
         </p>

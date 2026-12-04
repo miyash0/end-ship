@@ -37,7 +37,7 @@ impl AdminClient {
         )
     }
 
-    /// Gateway が起動していないときのメッセージ（呼び出し側がこの場合だけ扱いを変えられるように）
+    /// Gateway が起動していないときのメッセージ
     pub fn not_running(&self) -> String {
         t!("server.not_running", addr = self.addr).into()
     }
@@ -89,6 +89,14 @@ impl AdminClient {
         body: &B,
     ) -> Result<T, Exit> {
         self.send(self.http.patch(format!("{}{path}", self.base)).json(body))
+            .await
+    }
+    pub async fn put<T: DeserializeOwned, B: Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, Exit> {
+        self.send(self.http.put(format!("{}{path}", self.base)).json(body))
             .await
     }
     pub async fn upload<T: DeserializeOwned>(&self, path: &str, body: Vec<u8>) -> Result<T, Exit> {

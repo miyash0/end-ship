@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
 /// SemVer の順序で比べる（`1.2.10` > `1.2.9`、`0.2.0` > `0.2.0-beta.1`）。
-/// どちらかが SemVer でなければ Equal（古いと決めつけて接続を断らない）
+/// どちらかが SemVer でなければ Equal
 pub fn cmp(a: &str, b: &str) -> Ordering {
     es_core::compare_versions(a, b).unwrap_or(Ordering::Equal)
 }

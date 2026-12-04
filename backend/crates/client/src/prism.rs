@@ -1,10 +1,10 @@
-//! Prism Launcher の取得とインスタンス（mod-source-and-launch 5.1）
+//! Prism Launcher の取得とインスタンス
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
-use es_core::{Loader, Target};
+use es_core::{Loader, Target, jvm_args};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -264,10 +264,51 @@ pub fn write_instance(instance: &Path, name: &str, target: &Target) -> Result<()
     Ok(())
 }
 
-/// 起動方式（将来、既存の Prism / MultiMC を使う方式を足せるようにする）
+const JVM_KEYS: [&str; 5] = [
+    "OverrideJavaArgs",
+    "JvmArgs",
+    "OverrideMemory",
+    "MinMemAlloc",
+    "MaxMemAlloc",
+];
+
+/// Java の引数を `instance.cfg` に書く。空なら関係するキーを消して Prism の既定に戻す（他のキーは残す）
+pub fn write_jvm_args(instance: &Path, jvm_args: &str) -> Result<()> {
+    let cfg_path = instance.join("instance.cfg");
+    if jvm_args.trim().is_empty() && !cfg_path.exists() {
+        return Ok(());
+    }
+    let mut lines: Vec<String> = std::fs::read_to_string(&cfg_path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| {
+            l.split_once('=')
+                .is_none_or(|(k, _)| !JVM_KEYS.contains(&k))
+        })
+        .map(str::to_string)
+        .collect();
+    let args = jvm_args::normalize(jvm_args).replace('\n', " ");
+    if !args.is_empty() {
+        let mem = jvm_args::memory(&args);
+        lines.push("OverrideJavaArgs=true".into());
+        lines.push(format!("JvmArgs={args}"));
+        if mem.min_mb.is_some() || mem.max_mb.is_some() {
+            lines.push("OverrideMemory=true".into());
+        }
+        if let Some(v) = mem.min_mb {
+            lines.push(format!("MinMemAlloc={v}"));
+        }
+        if let Some(v) = mem.max_mb {
+            lines.push(format!("MaxMemAlloc={v}"));
+        }
+    }
+    std::fs::write(&cfg_path, lines.join("\n") + "\n")?;
+    Ok(())
+}
+
+/// 起動方式
 pub trait LaunchBackend: Send + Sync {
     fn launch(&self, instance_id: &str, server: Option<&str>) -> Result<()>;
-    /// そのインスタンスのゲームが動いているか
     fn is_running(&self, instance_dir: &Path) -> bool;
 }
 
@@ -283,7 +324,7 @@ impl PrismBackend {
 
 impl LaunchBackend for PrismBackend {
     fn launch(&self, instance_id: &str, server: Option<&str>) -> Result<()> {
-        let mut c = Command::new(&self.install.exe);
+        let mut c = crate::host::command(&self.install.exe);
         c.arg("--dir")
             .arg(&self.install.dir)
             .arg("--launch")

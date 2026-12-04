@@ -3,16 +3,4 @@
 /**
  * `GET /api/v1/info`（認証不要）の応答
  */
-export type InfoResponse = { 
-/**
- * Gateway のバージョン
- */
-gateway_version: string, 
-/**
- * 公開 API のバージョン
- */
-api_version: number, 
-/**
- * 対応する End Ship の最低バージョン
- */
-min_client_version: string, };
+export type InfoResponse = { gateway_version: string, api_version: number, min_client_version: string, };

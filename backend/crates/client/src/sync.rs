@@ -1,4 +1,4 @@
-//! MOD の同期（mod-source-and-launch 5.5、5.7）
+//! MOD の同期
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -26,7 +26,7 @@ pub struct SyncPlan {
     /// 同期後の Gateway 管理の MOD の合計サイズ
     pub total_bytes: u64,
     pub changes: Changes,
-    /// 配布ファイルの扱い（file-sync 4.3）
+    /// 配布ファイルの扱い
     pub files: Vec<(es_core::Item, FileAction)>,
 }
 
@@ -55,7 +55,7 @@ impl FileAction {
     }
 }
 
-/// file-sync 4.3 の判定
+/// 配布ファイルの扱いを決める
 fn decide(i: &es_core::Item, st: &State, instance: &Path) -> FileAction {
     let abs = state::game_dir(instance).join(&i.path);
     // フォルダなどファイルでないものがあれば触らない
@@ -111,7 +111,15 @@ fn decide(i: &es_core::Item, st: &State, instance: &Path) -> FileAction {
 
 #[derive(Debug, Clone)]
 pub enum Progress {
-    Download { file: String, done: u64, total: u64 },
+    /// `done` は取れたバイト数（取っているファイルの途中を含む）、`total` は取る量の合計。
+    /// `files_done` は取り終えたファイルの数、`files_total` は取るファイルの数
+    Download {
+        file: String,
+        done: u64,
+        total: u64,
+        files_done: usize,
+        files_total: usize,
+    },
     Assemble,
 }
 
@@ -283,7 +291,7 @@ fn sha512_of(path: &Path) -> std::io::Result<String> {
 }
 
 /// 取得 → user/ への移動 → 不要分の削除 → mods/ の組み立て → state.json の保存
-#[allow(clippy::too_many_arguments)] // 同期に要る入力をそのまま受け取る（まとめる型を作るほどではない）
+#[allow(clippy::too_many_arguments)]
 pub async fn apply(
     plan: &SyncPlan,
     m: &Manifest,
@@ -307,42 +315,57 @@ pub async fn apply(
 
     // 1. すべて staging に取る。1 つでも失敗したら何も変えない
     let mut done = 0;
-    for i in &plan.download {
+    let files_total = plan.download.len()
+        + plan
+            .files
+            .iter()
+            .filter(|(_, a)| a.needs_download())
+            .count();
+    let mut files_done = 0;
+    let report = |file: &str, done: u64, files_done: usize| {
         progress(Progress::Download {
-            file: i.file_name().to_string(),
+            file: file.to_string(),
             done,
             total: plan.download_bytes,
-        });
+            files_done,
+            files_total,
+        })
+    };
+    for i in &plan.download {
+        report(i.file_name(), done, files_done);
         let url = match &i.download {
             es_core::Download::Url(u) => u.clone(),
             es_core::Download::GatewayFile(_) => {
                 return Err(Error::InvalidManifest(format!("{} has no URL", i.item_id)));
             }
         };
+        let base = done;
         if let Err(e) = gw
-            .download(&url, &i.hashes, &staging.join(i.file_name()))
+            .download_with(&url, &i.hashes, &staging.join(i.file_name()), &|n| {
+                report(i.file_name(), base + n, files_done)
+            })
             .await
         {
             let _ = std::fs::remove_dir_all(&staging);
             return Err(e.into());
         }
         done += i.size;
+        files_done += 1;
     }
     let file_staging = meta.join("staging-files");
     let _ = std::fs::remove_dir_all(&file_staging);
     std::fs::create_dir_all(&file_staging)?;
     for (i, action) in plan.files.iter().filter(|(_, a)| a.needs_download()) {
         let _ = action;
-        progress(Progress::Download {
-            file: i.path.clone(),
-            done,
-            total: plan.download_bytes,
-        });
+        report(&i.path, done, files_done);
         let es_core::Download::Url(url) = &i.download else {
             return Err(Error::InvalidManifest(format!("{} has no URL", i.item_id)));
         };
+        let base = done;
         if let Err(e) = gw
-            .download(url, &i.hashes, &file_staging.join(&i.hashes.sha512))
+            .download_with(url, &i.hashes, &file_staging.join(&i.hashes.sha512), &|n| {
+                report(&i.path, base + n, files_done)
+            })
             .await
         {
             let _ = std::fs::remove_dir_all(&staging);
@@ -350,6 +373,7 @@ pub async fn apply(
             return Err(e.into());
         }
         done += i.size;
+        files_done += 1;
     }
     progress(Progress::Assemble);
     // 3. 取ったものを managed/ に移し、不要なものを消す
@@ -581,7 +605,7 @@ pub fn assemble(
     Ok(st)
 }
 
-/// 前回同期したリビジョンからの変更の数（config-change 3.6）。何も取らずに数える。
+/// 前回同期したリビジョンからの変更の数。何も取らずに数える。
 pub fn changes_since(
     m: &Manifest,
     selected: &BTreeSet<ItemId>,

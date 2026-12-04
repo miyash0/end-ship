@@ -1,4 +1,4 @@
-//! launch の流れ（mod-source-and-launch 5.7）
+//! launch の流れ
 use std::collections::{BTreeMap, BTreeSet};
 
 use es_api::public::GatewayProfile;
@@ -20,7 +20,6 @@ pub struct LaunchOptions {
     pub no_sync: bool,
 }
 
-/// 状態の確認で Gateway から取ったもの
 /// ユーザ MOD の照合結果の 1 件（`.end-ship/modrinth-lookup.json`）
 #[derive(serde::Serialize, serde::Deserialize)]
 struct LookupEntry {
@@ -28,6 +27,35 @@ struct LookupEntry {
     checked_at: u64,
     /// Modrinth の版。見つからなければ None
     version: Option<es_core::Version>,
+}
+
+/// 同期で取得した Java の引数の推奨が、前回から変わったこと（空は「推奨なし」）
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct JvmArgsChange {
+    pub from: String,
+    pub to: String,
+}
+
+/// 推奨・上書き・実際に書く値と、推奨との差分
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct JvmArgsView {
+    pub recommended: String,
+    pub override_value: Option<String>,
+    pub effective: String,
+    pub diff: Vec<es_core::jvm_args::Edit>,
+}
+
+impl From<&ProfileRow> for JvmArgsView {
+    fn from(p: &ProfileRow) -> Self {
+        let recommended = p.jvm_args_recommended.clone().unwrap_or_default();
+        let effective = p.effective_jvm_args().to_string();
+        JvmArgsView {
+            diff: es_core::jvm_args::diff(&recommended, &effective),
+            recommended,
+            override_value: p.jvm_args_override.clone(),
+            effective,
+        }
+    }
 }
 
 pub struct RemoteStatus {
@@ -54,6 +82,7 @@ pub struct Prepared {
     pub kept: BTreeSet<ItemId>,
     pub plan: SyncPlan,
     pub state: State,
+    pub jvm_args_change: Option<JvmArgsChange>,
 }
 
 #[derive(Debug, Default)]
@@ -91,21 +120,7 @@ impl Client {
         let choices = self.choices(&profile.key).await?;
         let remote = match remote {
             Ok((p, m)) => {
-                // Gateway で表示名が変わっていたら、既定の名前として覚え直す（利用者が付けた名前は変えない）
-                if p.display_name != profile.server_name {
-                    profile.server_name = p.display_name.clone();
-                    let (k, name, target, addr) = (
-                        profile.key.clone(),
-                        profile.server_name.clone(),
-                        profile.target.clone(),
-                        profile.server_address.clone(),
-                    );
-                    self.db
-                        .call(move |c| {
-                            db::profiles::update_remote(c, &k, &name, &target, addr.as_deref())
-                        })
-                        .await?;
-                }
+                self.refresh_remote(&mut profile, &p, false).await?;
                 let sel = sync::selected(&m, &choices);
                 let changes = sync::changes_since(&m, &sel, &state, &inst)?;
                 Ok(RemoteStatus {
@@ -123,7 +138,56 @@ impl Client {
         })
     }
 
-    /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない（data-model 8.1）
+    /// Gateway の表示名と MC サーバのアドレスを記録し直す
+    async fn refresh_remote(
+        &self,
+        profile: &mut ProfileRow,
+        remote: &GatewayProfile,
+        record_jvm_args: bool,
+    ) -> Result<Option<JvmArgsChange>> {
+        let mut change = None;
+        if record_jvm_args {
+            let to = remote.jvm_args.clone().filter(|a| !a.is_empty());
+            if to != profile.jvm_args_recommended {
+                change = Some(JvmArgsChange {
+                    from: profile.jvm_args_recommended.clone().unwrap_or_default(),
+                    to: to.clone().unwrap_or_default(),
+                });
+                profile.jvm_args_recommended = to.clone();
+                let k = profile.key.clone();
+                self.db
+                    .call(move |c| db::profiles::set_jvm_args_recommended(c, &k, to.as_deref()))
+                    .await?;
+            }
+        }
+        if remote.display_name == profile.server_name
+            && remote.server_address == profile.server_address
+        {
+            return Ok(change);
+        }
+        profile.server_name = remote.display_name.clone();
+        profile.server_address = remote.server_address.clone();
+        let (k, name, addr) = (
+            profile.key.clone(),
+            profile.server_name.clone(),
+            profile.server_address.clone(),
+        );
+        self.db
+            .call(move |c| db::profiles::update_name_and_address(c, &k, &name, addr.as_deref()))
+            .await?;
+        Ok(change)
+    }
+
+    /// Java の引数の上書きを保存する（`None` で外す）。インスタンスへの書き込みは `sync_instance_config`
+    pub async fn set_jvm_args_override(&self, key: &str, value: Option<&str>) -> Result<()> {
+        let (k, v) = (key.to_string(), value.map(str::to_string));
+        Ok(self
+            .db
+            .call(move |c| db::profiles::set_jvm_args_override(c, &k, v.as_deref()))
+            .await?)
+    }
+
+    /// Gateway が最後に返した「無効」「token が無効」を覚えておき、`--offline` でも起動させない
     async fn remember(&self, key: &str, r: &std::result::Result<(), GatewayError>) -> Result<()> {
         let v = match r {
             Ok(()) => "ok".to_string(),
@@ -148,7 +212,7 @@ impl Client {
         }
     }
 
-    /// マニフェストを取り、同期の計画を立てる（何も書かない）
+    /// マニフェストを取り、同期の計画を立てる
     pub async fn prepare(
         &self,
         profile: &ProfileRow,
@@ -168,13 +232,15 @@ impl Client {
         )
         .await?;
         let (remote, manifest) = fetched?;
+        let mut profile = profile.clone();
+        let jvm_args_change = self.refresh_remote(&mut profile, &remote, true).await?;
         let choices = self.choices(&profile.key).await?;
         let selected = sync::selected(&manifest, &choices);
         let kept = sync::kept(&manifest, &choices);
         let state = State::load(&inst)?;
         let plan = sync::plan(&manifest, &selected, &kept, &state, &inst)?;
         Ok(Prepared {
-            profile: profile.clone(),
+            profile,
             gateway,
             remote,
             manifest,
@@ -182,6 +248,7 @@ impl Client {
             kept,
             plan,
             state,
+            jvm_args_change,
         })
     }
 
@@ -203,19 +270,28 @@ impl Client {
             progress,
         )
         .await?;
-        let (k, name, target, addr) = (
-            p.profile.key.clone(),
-            p.remote.display_name.clone(),
-            p.manifest.target.clone(),
-            p.remote.server_address.clone(),
-        );
+        let (k, target) = (p.profile.key.clone(), p.manifest.target.clone());
         self.db
-            .call(move |c| db::profiles::update_remote(c, &k, &name, &target, addr.as_deref()))
+            .call(move |c| db::profiles::update_target(c, &k, &target))
             .await?;
         // 同期の間に利用者が名前を変えていることがあるので、読み直してから書く
         let profile = self.find(Some(&p.profile.key)).await?;
         prism::write_instance(&inst, profile.name(), &profile.target)?;
+        prism::write_jvm_args(&inst, profile.effective_jvm_args())?;
         Ok(st)
+    }
+
+    /// 保存した Java の引数を `instance.cfg` に書き直す。未同期のインスタンスには何も書かない
+    pub async fn sync_instance_config(&self, key: &str) -> Result<()> {
+        let profile = self.find(Some(key)).await?;
+        let inst = self.data().instance(&profile.instance_id);
+        if prism::is_game_running(&inst) {
+            return Err(Error::GameRunning);
+        }
+        if State::load(&inst)?.revision == 0 {
+            return Ok(());
+        }
+        prism::write_jvm_args(&inst, profile.effective_jvm_args())
     }
 
     /// 前回同期した状態のまま起動する
@@ -255,7 +331,7 @@ impl Client {
                     synced: true,
                 })
             }
-            // 接続できないときだけ前回の状態で起動する。無効・token 無効では起動しない（data-model 8.1）
+            // 接続できないときだけ前回の状態で起動する。無効・token 無効では起動しない
             Err(Error::Gateway(GatewayError::Unreachable(_))) => {
                 self.start(&profile, backend).await?;
                 Ok(LaunchOutcome {
@@ -373,10 +449,10 @@ impl Client {
             return Err(Error::GameRunning);
         }
         let Some(m) = sync::load_manifest(&inst)? else {
-            // まだ同期していない: 一覧に出せるよう記録だけ合わせる（確認は同期のときに行う）
+            // まだ同期していない: 一覧に出せるよう記録だけ合わせる
             let mut st = State::load(&inst)?;
             sync::refresh_user(&mut st, &crate::state::user_dir(&inst))?;
-            // 自分で無効にした印だけは、一覧の数にすぐ反映する（自動の判定は同期のときに行う）
+            // 自分で無効にした印だけは、一覧の数にすぐ反映する
             for u in st.user.values_mut() {
                 u.enabled = !u.disabled_by_user;
             }
@@ -447,7 +523,7 @@ impl Client {
     }
 }
 
-/// 構成の変更の 1 件（GUI の「構成の変更」に出す）
+/// 構成の変更の 1 件
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ChangeEntry {
     /// added / updated / removed
@@ -577,7 +653,7 @@ impl Client {
         Ok(out)
     }
 
-    /// 選んだ内容で書き、base を Gateway の新しい版にする（file-sync 4.4）
+    /// 選んだ内容で書き、base を Gateway の新しい版にする
     pub async fn resolve(&self, key: &str, item_id: &es_core::ItemId, r: Resolution) -> Result<()> {
         let p = self.find(Some(key)).await?;
         let inst = self.data().instance(&p.instance_id);

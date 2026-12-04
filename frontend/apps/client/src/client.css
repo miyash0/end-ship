@@ -3,91 +3,72 @@
   min-height: 100vh;
   background: var(--bg);
 }
-.main {
-  padding: 32px 40px;
+.notice-row {
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--info-bg);
+  color: var(--text);
 }
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
+.gws {
+  margin: 0;
 }
-.head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.gws th,
 .gws td {
-  vertical-align: middle;
+  padding-left: var(--sp-4);
+  padding-right: var(--sp-4);
   white-space: nowrap;
+}
+.gws th.state,
+.gws td.state {
+  width: 280px;
 }
 .gws td.name {
   font-weight: 600;
 }
-.gws td.msg {
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.gws th.act,
 .gws td.act {
   text-align: right;
   width: 1%;
 }
-.gws td.act > * {
+.gws td.act {
+  display: table-cell;
+}
+.gws td.act > .tip-host {
   vertical-align: middle;
-}
-.gws progress {
-  width: 120px;
-  margin-left: 8px;
-  vertical-align: middle;
-}
-.gws tbody tr:not(:last-child) td {
-  border-bottom: 1px solid var(--line);
-}
-button.play {
-  padding: 4px 14px;
-}
-button.play .i {
-  width: 16px;
-  height: 16px;
 }
 .changes li {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-3);
   align-items: baseline;
 }
 .changes .i {
-  color: var(--muted);
+  color: var(--text-2);
 }
 .rows td {
   white-space: nowrap;
   vertical-align: middle;
 }
-.rows td:first-child input {
-  margin: 0;
-}
 .kv td {
-  padding: 4px 0;
+  padding: var(--sp-1) 0;
+  border-bottom: none;
 }
 .kv td:last-child {
   text-align: right;
 }
-button.link {
-  border: none;
-  background: none;
-  padding: 0;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
+.mods tr.sect th {
+  background: var(--main-soft);
+  color: var(--text);
+  font-size: var(--fs-m);
 }
-button.link.warn {
-  color: var(--warn);
+.mods .sect-title {
+  font-weight: 600;
 }
-button.link:hover {
-  text-decoration: underline;
+.mods td.chev {
+  width: 1%;
+  padding-right: 0;
 }
-@media (max-width: 760px) {
-  .main {
-    padding: 32px 16px;
-  }
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  justify-content: flex-end;
 }

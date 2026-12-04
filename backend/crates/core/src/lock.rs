@@ -4,7 +4,7 @@ use crate::{Download, EnvSupport, Item, Target};
 
 pub const FORMAT_VERSION: u32 = 1;
 
-/// Gateway 内部のロックファイル（data-model 5 章）。
+/// Gateway 内部のロックファイル。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Lockfile {
@@ -15,7 +15,7 @@ pub struct Lockfile {
     pub items: Vec<Item>,
 }
 
-/// 公開 API が End Ship に返すマニフェスト（data-model 6 章）。
+/// 公開 API が End Ship に返すマニフェスト。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Manifest {

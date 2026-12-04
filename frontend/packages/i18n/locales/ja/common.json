@@ -1,7 +1,7 @@
 {
   "product": {
     "client": "End Ship",
-    "server": "End Ship Gateway"
+    "server": "End Gateway"
   },
   "locale": {
     "label": "言語",
@@ -12,5 +12,17 @@
     "auto": "自動（システムの設定）",
     "light": "ライト",
     "dark": "ダーク"
-  }
+  },
+  "settings": {
+    "title": "設定",
+    "button": "設定",
+    "language": "言語",
+    "motion": "視差効果を減らす",
+    "motionAuto": "自動",
+    "motionReduce": "オン",
+    "motionFull": "オフ"
+  },
+  "undo": "元に戻す",
+  "cancel": "やめる",
+  "close": "閉じる"
 }

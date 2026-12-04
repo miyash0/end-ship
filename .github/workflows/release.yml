@@ -78,7 +78,7 @@ jobs:
     # ふだんは 15 分以内に終わる。固まったときに既定の 6 時間待たないための上限
     timeout-minutes: 60
     env:
-      OUT:end-ship-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
+      OUT:end-gateway-${{ needs.version.outputs.version }}-${{ matrix.name }}${{ matrix.ext }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -164,12 +164,12 @@ jobs:
             cargo build -p es-server-bin --release --target aarch64-apple-darwin
             cargo build -p es-server-bin --release --target x86_64-apple-darwin
             lipo -create -output "../dist/$OUT" \
-              target/aarch64-apple-darwin/release/end-ship-gateway \
-              target/x86_64-apple-darwin/release/end-ship-gateway
+              target/aarch64-apple-darwin/release/end-gateway \
+              target/x86_64-apple-darwin/release/end-gateway
             lipo -info "../dist/$OUT" | grep -q "x86_64 arm64"
           else
             cargo build -p es-server-bin --release --target ${{ matrix.target }}
-            cp "target/${{ matrix.target }}/release/end-ship-gateway${{ matrix.ext }}" "../dist/$OUT"
+            cp "target/${{ matrix.target }}/release/end-gateway${{ matrix.ext }}" "../dist/$OUT"
           fi
       - name: Smoke test
         if: matrix.target != 'universal' || runner.arch == 'ARM64'
@@ -299,10 +299,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      # stage へのマージコミットの件名のパッチノートを集める（直前のタグから）
+      - name: Release notes
+        run: scripts/release-notes.sh "$TAG" > release-notes.md && cat release-notes.md
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
@@ -313,5 +320,6 @@ jobs:
           name: End Ship ${{ needs.version.outputs.version }}
           # v0.2.0-rc.1 のように - を含むタグはプレリリースにする（releases/latest には出ない）
           prerelease: ${{ contains(env.TAG, '-') }}
+          body_path: release-notes.md
           files: dist/*
           fail_on_unmatched_files: true

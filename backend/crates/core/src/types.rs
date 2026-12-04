@@ -37,7 +37,7 @@ impl std::fmt::Display for Loader {
     }
 }
 
-/// Modrinth に問い合わせる Loader（data-model 2.1）。
+/// Modrinth に問い合わせる Loader。
 pub fn query_loaders(loader: Loader, mc_version: &str) -> Vec<&'static str> {
     match loader {
         Loader::Fabric => vec!["fabric"],

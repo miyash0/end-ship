@@ -9,6 +9,6 @@ import type { ModInfo } from "./ModInfo";
 import type { Requirement } from "./Requirement";
 
 /**
- * ロックファイルとマニフェストの項目（data-model 4 章）。
+ * ロックファイルとマニフェストの項目。
  */
 export type Item = { item_id: ItemId, kind: ItemKind, path: string, download: Download, hashes: Hashes, size: number, requirement: Requirement, reason: InstallReason, title: string, tags: Array<string>, comment: string | null, mod?: ModInfo | null, file?: FileInfo | null, };

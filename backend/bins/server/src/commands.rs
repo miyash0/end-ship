@@ -28,7 +28,7 @@ pub async fn run(cli: Cli) -> CmdResult {
             clap_complete::generate(
                 shell,
                 &mut crate::cli::command(),
-                "end-ship-gateway",
+                "end-gateway",
                 &mut std::io::stdout(),
             );
             Ok(())
@@ -477,6 +477,30 @@ async fn admin(g: &Global, c: &AdminClient, cmd: Command) -> CmdResult {
                 json(&r);
             } else {
                 println!("{}\n{}", t!("server.connection_code"), r.connection_code);
+            }
+        }
+        Command::JvmArgs(cmd) => {
+            let r: JvmArgsResponse = match cmd {
+                JvmArgsCmd::Show { id } => c.get(&format!("/gateways/{id}/jvm-args")).await?,
+                JvmArgsCmd::Set { id, args } => {
+                    c.put(
+                        &format!("/gateways/{id}/jvm-args"),
+                        &SetJvmArgsRequest { raw: args },
+                    )
+                    .await?
+                }
+            };
+            if g.json {
+                json(&r);
+            } else {
+                if let Some(w) = &r.warning {
+                    eprintln!("{}", t!("server.jvm_args.warning", warning = w));
+                }
+                if r.raw.is_empty() {
+                    println!("{}", t!("server.jvm_args.empty"));
+                } else {
+                    println!("{}", r.raw.trim_end());
+                }
             }
         }
         Command::Token(TokenCmd::Show { id }) => {

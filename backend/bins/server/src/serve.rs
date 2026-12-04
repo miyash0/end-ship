@@ -65,7 +65,7 @@ pub async fn serve(
             t!("server.serve.public_url_missing", addr = public_addr)
         );
     }
-    // 確定値と検出結果を比べる（version-detection 3.1）
+    // 確定値と検出結果を比べる
     for s in app.list().await? {
         let dir = std::path::PathBuf::from(&s.dir);
         let d = tokio::task::spawn_blocking(move || es_server::detect::detect(&dir)).await?;

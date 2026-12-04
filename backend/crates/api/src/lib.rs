@@ -9,7 +9,6 @@ pub use info::InfoResponse;
 use std::path::Path;
 use ts_rs::TS;
 
-/// TypeScript に書き出す型をすべて `dir` に書き出す
 pub fn export_types(dir: &Path) -> Result<(), ts_rs::ExportError> {
     InfoResponse::export_all_to(dir)?;
     public::GatewayProfile::export_all_to(dir)?;
@@ -36,6 +35,9 @@ pub fn export_types(dir: &Path) -> Result<(), ts_rs::ExportError> {
     UploadResponse::export_all_to(dir)?;
     UntrackedResponse::export_all_to(dir)?;
     IgnoreRequest::export_all_to(dir)?;
+    JvmArgsResponse::export_all_to(dir)?;
+    SetJvmArgsRequest::export_all_to(dir)?;
+    es_core::jvm_args::Edit::export_all_to(dir)?;
     OutdatedItem::export_all_to(dir)?;
     UpdateInfo::export_all_to(dir)?;
     ConfigSetRequest::export_all_to(dir)?;
