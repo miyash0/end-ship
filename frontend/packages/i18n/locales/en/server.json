@@ -16,6 +16,7 @@
     "invalid_dir": "Could not open the MC server directory. Check that it is an absolute path on the same machine as the Gateway.",
     "target_unknown": "Could not detect the MC server version. Check the directory.",
     "invalid_name": "The display name cannot be empty.",
+    "invalid_jvm_args": "The Java arguments must be at most 1000 characters.",
     "gateway_not_found": "That registration was not found. Reopen the list.",
     "public_url": "The public URL is not valid. Start it with http:// or https://.",
     "invalid_config": "The setting value is not valid.",
@@ -230,6 +231,11 @@
     "deleteBody": "This deletes the registration of {{id}}. The Gateway stops distributing it, and this cannot be undone. Files in the MC server's mods/ stay unless you turn on the toggle below.",
     "deleteType": "Type the Gateway ID to confirm",
     "purge": "Also delete the files placed on the MC server",
-    "deleteYes": "Delete"
+    "deleteYes": "Delete",
+    "jvmArgs": "Java arguments",
+    "jvmArgsHint": "Recommended for players. Saved to end-gateway/jvm-args.txt in the MC server. Lines starting with # are comments.",
+    "jvmArgsPlaceholder": "Example: -Xmx4G -XX:+UseG1GC",
+    "jvmArgsSave": "Save",
+    "jvmArgsSaved": "Saved the Java arguments"
   }
 }

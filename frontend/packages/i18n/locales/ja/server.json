@@ -16,6 +16,7 @@
     "invalid_dir": "MC サーバのディレクトリを開けませんでした。絶対パスで、Gateway と同じマシンにあるか確かめてください。",
     "target_unknown": "MC サーバのバージョンを検出できませんでした。ディレクトリを確かめてください。",
     "invalid_name": "表示名を空にはできません。",
+    "invalid_jvm_args": "Java の引数は 1000 文字以内にしてください。",
     "gateway_not_found": "その登録は見つかりません。一覧を開き直してください。",
     "public_url": "公開 URL の書き方が正しくありません。http:// か https:// で始めてください。",
     "invalid_config": "設定の値が正しくありません。",
@@ -230,6 +231,11 @@
     "deleteBody": "{{id}} の登録を削除します。この Gateway からは配られなくなり、元には戻せません。MC サーバの mods/ のファイルは、下のトグルをオンにしない限り残ります。",
     "deleteType": "確認のため Gateway ID を入力してください",
     "purge": "MC サーバに置いたファイルも削除する",
-    "deleteYes": "削除"
+    "deleteYes": "削除",
+    "jvmArgs": "Java の引数",
+    "jvmArgsHint": "プレイヤーへの推奨です。MC サーバの end-gateway/jvm-args.txt に保存します。# で始まる行はコメントです。",
+    "jvmArgsPlaceholder": "例: -Xmx4G -XX:+UseG1GC",
+    "jvmArgsSave": "保存",
+    "jvmArgsSaved": "Java の引数を保存しました"
   }
 }

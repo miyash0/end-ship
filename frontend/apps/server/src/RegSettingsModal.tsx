@@ -1,7 +1,7 @@
 import type { GatewaySummary } from "@end-ship/api-types";
 import { useTranslation } from "@end-ship/i18n";
 import { Button, ConfirmModal, Modal, Toggle, useToast } from "@end-ship/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./api";
 import { errorText, targetText } from "./util";
 
@@ -23,6 +23,41 @@ export function RegSettingsModal(props: {
   const [deleting, setDeleting] = useState(false);
   const [purge, setPurge] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [jvmRaw, setJvmRaw] = useState("");
+  const [jvmSaved, setJvmSaved] = useState<string | null>(null);
+  const [jvmWarning, setJvmWarning] = useState<string | null>(null);
+  const [jvmBusy, setJvmBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .jvmArgs(id)
+      .then((r) => {
+        if (!alive) return;
+        setJvmRaw(r.raw);
+        setJvmSaved(r.raw);
+        setJvmWarning(r.warning);
+      })
+      .catch((e) => alive && setError(errorText(t, e)));
+    return () => {
+      alive = false;
+    };
+  }, [id, t]);
+
+  const saveJvmArgs = async () => {
+    setError(null);
+    setJvmBusy(true);
+    try {
+      const r = await api.setJvmArgs(id, jvmRaw);
+      setJvmSaved(r.raw);
+      setJvmWarning(r.warning);
+      toast.success(t("regSettings.jvmArgsSaved"));
+    } catch (e) {
+      setError(errorText(t, e));
+    } finally {
+      setJvmBusy(false);
+    }
+  };
 
   const setDistribution = async (on: boolean) => {
     setError(null);
@@ -132,6 +167,31 @@ export function RegSettingsModal(props: {
               onBlur={saveMessage}
             />
           </label>
+        </section>
+        <section className="stack-sm">
+          <h3>{t("regSettings.jvmArgs")}</h3>
+          <label className="field">
+            <span className="s muted">{t("regSettings.jvmArgsHint")}</span>
+            <textarea
+              rows={4}
+              className="mono s"
+              aria-label={t("regSettings.jvmArgs")}
+              placeholder={t("regSettings.jvmArgsPlaceholder")}
+              value={jvmRaw}
+              disabled={jvmSaved === null}
+              onChange={(e) => setJvmRaw(e.target.value)}
+            />
+          </label>
+          {jvmWarning && <p className="s muted">{jvmWarning}</p>}
+          <div>
+            <Button
+              onClick={saveJvmArgs}
+              busy={jvmBusy}
+              disabled={jvmSaved === null || jvmRaw === jvmSaved}
+            >
+              {t("regSettings.jvmArgsSave")}
+            </Button>
+          </div>
         </section>
         <section>
           <button type="button" className="danger" onClick={() => setDeleting(true)}>

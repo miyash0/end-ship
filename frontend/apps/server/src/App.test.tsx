@@ -48,6 +48,8 @@ type Call = { method: string; path: string; body: unknown; headers: Record<strin
 let calls: Call[] = [];
 let current: typeof summary = summary;
 let publicUrl: string | null = null;
+let jvmRaw = "";
+let jvmWarning: string | null = null;
 
 function mockFetch(routes: (c: Call) => unknown) {
   calls = [];
@@ -125,6 +127,18 @@ function routes(c: Call): unknown {
       revision: (c.body as { dry_run: boolean }).dry_run ? null : 8,
       published: false,
     };
+  if (c.path === "/gateways/survival/jvm-args") {
+    if (c.method === "PUT") {
+      const raw = (c.body as { raw: string }).raw;
+      if (raw.length > 100) return new Failure(400, "invalid_jvm_args");
+      jvmRaw = raw;
+    }
+    return {
+      raw: jvmRaw,
+      effective: jvmRaw.replace(/^#.*$/gm, "").trim() || null,
+      warning: jvmWarning,
+    };
+  }
   if (c.path === "/gateways/survival/token" && c.method === "GET")
     return { created_at: "2026-11-20T00:00:00Z", last_used_at: null };
   if (c.path === "/gateways/survival/token" && c.method === "POST")
@@ -180,6 +194,8 @@ function routes(c: Call): unknown {
 beforeEach(() => {
   current = summary;
   publicUrl = "https://gw.example.com";
+  jvmRaw = "# gc\n-Xmx4G";
+  jvmWarning = null;
   mockFetch(routes);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -545,6 +561,45 @@ test("stopping the distribution is immediate and can be undone from the toast", 
   fireEvent.click(await screen.findByRole("button", { name: "元に戻す" }));
   await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").length).toBe(2));
   expect(calls.filter((c) => c.method === "PATCH")[1]?.body).toEqual({ enabled: true });
+});
+
+test("the Java arguments are loaded on open and saved only when changed", async () => {
+  render(<App />);
+  await row();
+  fireEvent.click(screen.getByRole("button", { name: "登録の設定" }));
+  await dialog("みんなのサバイバル の登録の設定");
+  const field = (await screen.findByRole("textbox", {
+    name: "Java の引数",
+  })) as HTMLTextAreaElement;
+  await waitFor(() => expect(field.value).toBe("# gc\n-Xmx4G"));
+  const save = screen.getByRole("button", { name: "保存" });
+  expect(save).toBeDisabled();
+  fireEvent.change(field, { target: { value: "-Xmx6G" } });
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ raw: "-Xmx6G" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "保存" })).toBeDisabled());
+});
+
+test("shows the warning for an unreadable Java arguments file", async () => {
+  jvmWarning = "jvm-args.txt is longer than 1000 characters, so it is ignored";
+  render(<App />);
+  await row();
+  fireEvent.click(screen.getByRole("button", { name: "登録の設定" }));
+  await dialog("みんなのサバイバル の登録の設定");
+  expect(await screen.findByText(/jvm-args.txt is longer/)).toBeInTheDocument();
+});
+
+test("a too long Java arguments value shows the translated error", async () => {
+  render(<App />);
+  await row();
+  fireEvent.click(screen.getByRole("button", { name: "登録の設定" }));
+  await dialog("みんなのサバイバル の登録の設定");
+  const field = await screen.findByRole("textbox", { name: "Java の引数" });
+  fireEvent.change(field, { target: { value: "x".repeat(101) } });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByText(/1000 文字以内/)).toBeInTheDocument();
 });
 
 test("deleting a registration needs the Gateway ID typed", async () => {

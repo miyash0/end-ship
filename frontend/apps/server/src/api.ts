@@ -5,6 +5,7 @@ import type {
   DetectResponse,
   GatewayDetail,
   GatewaySummary,
+  JvmArgsResponse,
   OutdatedItem,
   Preview,
   RegisterRequest,
@@ -65,6 +66,9 @@ export const api = {
     request<unknown>("DELETE", `/gateways/${id}?purge_files=${purge}`),
   change: (id: string, r: ChangeRequest) =>
     request<ChangeResponse>("POST", `/gateways/${id}/changes`, r),
+  jvmArgs: (id: string) => request<JvmArgsResponse>("GET", `/gateways/${id}/jvm-args`),
+  setJvmArgs: (id: string, raw: string) =>
+    request<JvmArgsResponse>("PUT", `/gateways/${id}/jvm-args`, { raw }),
   pending: (id: string) => request<Preview>("GET", `/gateways/${id}/pending`),
   publish: (id: string) => request<RevisionResponse>("POST", `/gateways/${id}/publish`),
   discard: (id: string) => request<RevisionResponse>("POST", `/gateways/${id}/discard`),
