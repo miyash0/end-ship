@@ -52,11 +52,11 @@ token は、OS の資格情報ストアにサービス名 `end-ship`、アカウ
 
 | テーブル | 主な列 | 意味 |
 |---|---|---|
-| `profiles` | `key`（ランダムな UUID）、`base_url`（エンドポイント URL）、`gateway_id`、`custom_name`（プレイヤーが付けた名前）、`server_name`（Gateway が付けた名前）、`target_json`、`server_address`、`instance_id` | プロファイル |
+| `profiles` | `key`（ランダムな UUID）、`base_url`（エンドポイント URL）、`gateway_id`、`custom_name`（プレイヤーが付けた名前）、`server_name`（Gateway が付けた名前）、`target_json`、`server_address`、`jvm_args_recommended`、`jvm_args_override`（`NULL` は未設定）、`instance_id` | プロファイル |
 | `optional_choices` | `profile_key`、`item_id`、`enabled`、`keep` | 任意 MOD の状態（`enabled` なら有効、`keep` なら無効、どちらも偽なら入れていない） |
 | `settings` | `key`、`value` | 設定（表示の言語 `locale`、平文 http の警告を出さない、Gateway から最後に受けた状態など） |
 
-`target_json`・`server_address`・`server_name` は、Gateway に接続できないときの起動と表示に使う。
+`target_json`・`server_address`・`server_name`・`jvm_args_recommended` は、Gateway に接続できないときの起動と表示に使う。
 
 ### インスタンス
 
